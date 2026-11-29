@@ -114,6 +114,26 @@ async function render1(keep, me, auto) {
   ppBadges();
 }
 window.addEventListener('hashchange', () => render());
+// Second check-up (Ben's pick 11): the 3-year time limit. A US copyright claim generally has to be
+// filed within 3 years. PageProof only knows the day it first found a copy, so it counts from that
+// day (the real start date is a question for the firm, and the tag says so). Only Stolen copies not
+// sent to legal (or closed) count, and only in their last 6 months (or once the 3 years are up).
+const PP_LIMIT_MS = 3 * 365.25 * 86400000, PP_LIMIT_WARN = PP_LIMIT_MS / 6;
+function ppLimit(c, claims) {
+  if (!c || c.status !== 'stolen' || !c.firstSeen) return null;
+  const cl = (claims || (typeof PP_CLAIMS !== 'undefined' ? PP_CLAIMS : null) || {})[c.id] || {};
+  if (cl.sent || cl.closed) return null;
+  const t = Date.parse(c.firstSeen);
+  if (isNaN(t)) return null;
+  const left = t + PP_LIMIT_MS - Date.now();
+  return left > PP_LIMIT_WARN ? null : { left, end: t + PP_LIMIT_MS };
+}
+function ppLimitWords(left) {
+  if (left <= 0) return '3-year limit passed';
+  const d = Math.ceil(left / 86400000);
+  if (d < 45) return `3-year limit: ${d} ${d === 1 ? 'day' : 'days'} left`;
+  return `3-year limit: ${Math.round(d / 30.44)} months left`;
+}
 const ppDaysSince = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000)); };
 // The number of new copies next to Find copies in the menu.
 async function ppBadges() {
@@ -219,7 +239,7 @@ function jobRow(j) {
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
 async function homeSum() {
   const got = await api.storage.local.get(['fcChanged', 'ppHomeSum']), log = await getLog();
-  const key = ['v2', (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v3', (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -241,10 +261,13 @@ async function homeSum() {
     if (c.status !== 'new' && c.answered && new Date(c.answered).toDateString() === todayStr) answered++;
     if (c.status !== 'removed' && c.status !== 'licensed') per.set(c.photo, (per.get(c.photo) || 0) + 1);
   }
+  const claims = (await FC.meta.get('claims').catch(() => null)) || {};
+  const lim = vis.map(c => ppLimit(c, claims)).filter(Boolean).sort((a, b) => a.left - b.left);
   const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || [])].some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   const sum = { key, at: Date.now(), nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
+    lim: { n: lim.length, soonest: lim.length ? lim[0].end : 0 },
     caps: { n: up.length, oldest: up.length ? (up[0].answered || up[0].firstSeen) : '', sites: [...new Set(up.map(c => c.site))].slice(0, 3) } };
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
   if (typeof FC.perf === 'function') FC.perf('homeSummary', Date.now() - t0, copies.length);
@@ -296,6 +319,13 @@ async function homeFinds() {
     const sb = Object.entries(S.strongBy).sort((a, b) => b[1] - a[1]);
     jobs.push({ lvl: 'bad', icon: 'copies', id: 'jobStrong', title: `${S.strong.toLocaleString()} ${S.strong === 1 ? 'copy looks' : 'copies look'} like a strong claim`,
       sub: 'Same photo, and a site that was stolen from before, sells something or took the credit off.' + homeChips(sb.slice(0, 4).map(([n, v]) => homeChip(n, v, '#found?strong=1&client=' + encodeURIComponent(n)))), btn: { href: '#found?strong=1', label: 'Look at these first', main: 1 } });
+  }
+  // Second check-up (pick 11): Stolen copies near the 3-year time limit.
+  if (S.lim && S.lim.n) {
+    const left = S.lim.soonest - Date.now();
+    jobs.push({ lvl: 'bad', icon: 'warn', id: 'jobLimit', title: `${S.lim.n.toLocaleString()} stolen ${S.lim.n === 1 ? 'copy is' : 'copies are'} near the 3-year time limit`,
+      sub: `${left <= 0 ? 'The oldest is past 3 years.' : 'The soonest ends ' + esc(new Date(S.lim.soonest).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '.'} Counted from the day PageProof found ${S.lim.n === 1 ? 'it' : 'them'}, so the real date may be earlier. Send ${S.lim.n === 1 ? 'it' : 'them'} to legal soon.`,
+      btn: { href: '#found?lim=1', label: 'See them', main: 1 } });
   }
   if (caps.up.length) jobs.push(capJob(caps.up));
   if (nNew) jobs.push({ lvl: 'warn', icon: 'copies', id: 'jobNew', title: S.strong ? `${(nNew - S.strong).toLocaleString()} other new ${nNew - S.strong === 1 ? 'copy' : 'copies'} to answer` : `${nNew.toLocaleString()} new ${nNew === 1 ? 'copy' : 'copies'} to answer`,

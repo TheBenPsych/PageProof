@@ -146,7 +146,7 @@ async function ppPagePic(force) {
   if (!(await allowFraming())) { box.innerHTML = `<div class="pgwait">Your browser can't show pages here. <a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">Open the page</a> instead.</div>`; return; }
   if ($id('pgbox') !== box) return;
   pageBusy = id;
-  box.innerHTML = `<div class="pglive"><iframe id="pgframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" loading="eager" title="Their page, live" src="${safeUrl(c.url)}"></iframe><div class="pgcover" id="pgcover">Loading their page…</div></div>${foot('This is their page, live. Scroll inside it to look around.')}`;
+  box.innerHTML = `<div class="pglive" tabindex="0" aria-label="Their page, scroll with the arrow keys"><iframe id="pgframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" loading="eager" title="Their page, live" src="${safeUrl(c.url)}"></iframe><div class="pgcover" id="pgcover">Loading their page…</div></div>${foot('This is their page, live. Scroll inside it to look around.')}`;
   const f = $id('pgframe'), live = box.querySelector('.pglive');
   const scale = live.clientWidth / 1280;
   f.style.transform = `scale(${scale})`; live.style.height = Math.round(800 * scale) + 'px';

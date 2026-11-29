@@ -175,3 +175,32 @@ const site = url => { try { return new URL(url).hostname.replace(/^www\./, ''); 
 // Only web links and pictures go into the page (never javascript: or other odd addresses).
 const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? esc(u) : '#');
 const safeImg = u => (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif|avif);|blob:)/i.test(String(u || '')) ? esc(u) : 'icons/icon48.png');
+
+// ---------- second check-up (Ben's pick 8): keyboard for folds ----------
+// Rows that open or fold something ("1 more from …", client headings) are reached with Tab.
+// Enter or Space works like a click, and the focus comes back to the same row after the page redraws.
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (!(t instanceof HTMLElement) || (e.key !== 'Enter' && e.key !== ' ') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (t.matches('button, a, input, select, textarea, summary') || t.getAttribute('role') !== 'button' || !t.hasAttribute('tabindex') || !t.dataset.act) return;
+  e.preventDefault(); e.stopPropagation();
+  const act = t.dataset.act, v = t.dataset.v;
+  t.click();
+  const back = () => { const el = document.querySelector(`[data-act="${CSS.escape(act)}"]${v != null ? `[data-v="${CSS.escape(v)}"]` : ''}[tabindex]`); if (el && document.activeElement !== el) el.focus({ preventScroll: true }); };
+  setTimeout(back, 60); setTimeout(back, 400);
+}, true);
+// A Settings fold's switch sits over its heading (outside it): keep it lined up with the stand-in.
+function ppSxCtl() {
+  for (const o of document.querySelectorAll('.sx-hold > .sx-ctlout')) {
+    const h = o.parentElement, g = h.querySelector(':scope > .sx-det > summary .sx-ghost');
+    if (!g) continue;
+    const w = Math.ceil(o.getBoundingClientRect().width);
+    if (w && g.style.width !== w + 'px') g.style.width = w + 'px';
+    const a = g.getBoundingClientRect(), b = h.getBoundingClientRect();
+    if (!a.height) continue;
+    o.style.top = Math.round(a.top - b.top) + 'px'; o.style.height = Math.round(a.height) + 'px';
+    o.style.right = Math.round(b.right - a.right) + 'px';
+  }
+}
+new MutationObserver(() => { if (document.querySelector('.sx-ctlout')) requestAnimationFrame(ppSxCtl); }).observe(document.documentElement, { childList: true, subtree: true });
+addEventListener('resize', () => requestAnimationFrame(ppSxCtl));
