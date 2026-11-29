@@ -53,6 +53,14 @@ function ppRenderSide(route) {
   // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is three small
   // tiles at the top right of every page (ppPlaceStatus below).
   document.getElementById('side').innerHTML = h;
+  // Check-up fix 13 (Ben, 2026-11-29): the browser tab names the page, so several PageProof tabs
+  // can be told apart. Copies found pages also show the new-copies number.
+  try {
+    const subOf = [].concat(...PP_MENU.map(m => m.subs || [])).find(x => x[1] === route);
+    const name = (subOf && subOf[0]) || String(PP_CRUMBS[route] || '').split(' › ').pop() || 'Home';
+    const n = sec === 'find' && PP_BADGES.newCopies ? ` (${Number(PP_BADGES.newCopies).toLocaleString()})` : '';
+    document.title = name + n + ' · PageProof';
+  } catch (e) { /* keep the old title */ }
   if (typeof ppSideLive === 'function') ppSideLive();
   ppPlaceStatus();
 }

@@ -20,8 +20,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#capture')); await page.waitForSelector('#ovEmpty', { timeout: 60000 });
   const e = await page.evaluate(() => ({ h1: document.querySelector('.head h1').textContent.replace(/\s+/g, ' ').trim(), subs: [...document.querySelectorAll('.subs a')].map(a => a.textContent.trim()), t: document.querySelector('#ovEmpty').textContent, steps: document.querySelectorAll('#ovEmpty .cpsteps > div').length, btns: [...document.querySelectorAll('.head .headact .btn')].map(b => b.textContent.trim()), tiles: !!document.querySelector('#ovTiles'), cap: document.querySelector('#capBtn').getAttribute('href') }));
   ok(/Overview/.test(e.h1) && e.subs.join('|') === 'All evidence|Overview|Weekly summary', 'Capture a page is now Evidence › Overview: ' + e.subs.join(' · '));
-  ok(/No captures yet/.test(e.t) && e.steps === 3 && !e.tiles && /captured by themselves/.test(e.t), 'With no captures it shows a calm first-time card with three steps');
-  ok(e.btns.join('|') === 'How to capture|Verify a pack|Open packs folder' && e.cap === '#capture?how=1', 'The top has How to capture, Verify a pack and Open packs folder: ' + e.btns.join(' · '));
+  ok(/No captures yet/.test(e.t) && e.steps === 3 && !e.tiles && /not captured by themselves/.test(e.t), 'With no captures it shows a calm first-time card with three steps, and says Stolen copies are not captured by themselves');
+  ok(e.btns.join('|') === 'How to capture|Open packs folder' && e.cap === '#capture?how=1', 'The top has How to capture and Open packs folder (Verify a pack lives in Tools): ' + e.btns.join(' · '));
 
   // ---- 24 captures: 12 of Stolen copies, 12 other; the newer ones carry the new counts
   const S = await page.evaluate(async () => {
@@ -44,7 +44,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---- tip + tiles
   const t = await page.evaluate(() => ({ tip: (document.querySelector('#ovTip') || {}).textContent || '', how: !!document.querySelector('#ovHow'), caphero: !!document.querySelector('.caphero'), packs: document.querySelector('#ovPacks').textContent.replace(/\s+/g, ' '), month: document.querySelector('#ovMonth').textContent.replace(/\s+/g, ' '), st: document.querySelector('#ovStamped').textContent.replace(/\s+/g, ' '), wait: document.querySelector('#ovWaiting').textContent.replace(/\s+/g, ' '), waitHref: document.querySelector('#ovWaiting a').getAttribute('href') }));
-  ok(/click the PageProof icon › Capture/.test(t.tip) && /Alt\+Shift\+P/.test(t.tip) && !t.how && !t.caphero, 'The capture tool is gone from the page: one tip bar says how to capture');
+  ok(/click the PageProof icon › Capture/.test(t.tip) && /not captured by themselves/.test(t.tip) && !t.how && !t.caphero, 'The capture tool is gone from the page: one tip bar says how to capture');
   ok(t.packs.startsWith(S.saved + 'Evidence packs saved') && t.packs.includes(Math.round(S.saved / S.N * 100) + '% of captures') && t.month.includes(`${S.week} this week · ${S.N} in all`) && t.st.startsWith(S.full + 'Fully timestamped') && t.st.includes(S.part + ' with fewer') && t.wait.startsWith(S.not + 'Waiting for a pack') && t.waitHref === '#library?filter=Pack%20not%20saved', `Four tiles: captures this month, packs saved (${S.saved}), fully timestamped (${S.full}), waiting for a pack (${S.not})`);
 
   // ---- chart

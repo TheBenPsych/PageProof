@@ -21,6 +21,17 @@ const FRAMES = {
 // own frame that is kept (hidden) while you look at other PageProof pages, so the search carries
 // on. Closing the PageProof tab stops it, as closing its window used to.
 const LIVE = new Map();
+// Check-up fix 6: inside PageProof the frame's own title line is hidden (the page title above it
+// says the same). A title line that also holds buttons keeps the buttons.
+function ppFrameInApp(f) {
+  try {
+    const d = f.contentDocument; if (!d || d.getElementById('ppInApp')) return;
+    d.documentElement.classList.add('inapp');
+    const st = d.createElement('style'); st.id = 'ppInApp';
+    st.textContent = '.inapp .nhead:not(:has(button,a.btn,.nbtn,select,input)){display:none!important}.inapp .nhead h1{display:none!important}.inapp body{background:transparent!important}';
+    d.head.append(st);
+  } catch (e) { /* not the same origin */ }
+}
 function showLive(id) {
   const box = document.getElementById('live');
   if (id && !LIVE.has(id)) {
@@ -83,7 +94,15 @@ async function render1(keep, me, auto) {
   if (FRAMES[r]) {
     const want = FRAMES[r];
     const f = view.querySelector('iframe.tool');
-    if (!f || f.dataset.src !== want) view.innerHTML = `<iframe class="tool" data-src="${want}" src="${want}" title="${esc(PP_CRUMBS[r])}"></iframe>`;
+    // Check-up fix 6 (Ben, 2026-11-29): New search, All searches and the tool pages get the same
+    // page title and status tiles as every other page. The title is drawn here, and the page's own
+    // smaller title inside the frame is hidden (ppFrameInApp).
+    if (!f || f.dataset.src !== want) {
+      const title = String(PP_CRUMBS[r] || '').split(' › ').pop();
+      view.innerHTML = head('', esc(title)) + `<iframe class="tool" data-src="${want}" src="${want}" title="${esc(PP_CRUMBS[r])}"></iframe>`;
+      const nf = view.querySelector('iframe.tool');
+      nf.addEventListener('load', () => ppFrameInApp(nf));
+    }
     if (typeof ppToolFrame === 'function') ppToolFrame(r, view.querySelector('iframe.tool'));   // Opened lately, and files handed over from All tools
   } else {
     view.classList.toggle('still', !!keep);
@@ -218,8 +237,9 @@ function jobRow(j) {
 // copy found (counts by client, most copied photos, strong claims, stolen copies still to capture)
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
 async function homeSum() {
-  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum']), log = await getLog();
-  const key = ['v2', (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam']), log = await getLog();
+  // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
+  const key = ['v3', JSON.stringify([got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '']), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -228,12 +248,15 @@ async function homeSum() {
   for (const e of log) if (e.saves && e.saves.some(x => x.at)) saved.add(FC.pageKey(e.url));
   const vis = copies.filter(c => !FC.hiddenCopy(c, RS_LISTS.hidden));
   const stolenBases = new Set(vis.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site)));
+  // Check-up fix 2 (Ben, 2026-11-29): Home counts exactly the new copies Copies found and the menu
+  // number show (hidden countries, spam blogs, reposts, personal and government accounts left out).
+  const shownNew = new Set((await FC.newShown()).map(c => c.id));
   const by = {}, per = new Map(), dayAgo = Date.now() - 86400000;
   let nNew = 0, newToday = 0, strong = 0, answered = 0;
   const todayStr = new Date().toDateString();
   const strongBy = {};
   for (const c of vis) {
-    if (c.status === 'new') {
+    if (c.status === 'new' && shownNew.has(c.id)) {
       nNew++; by[c.client || 'Client unknown'] = (by[c.client || 'Client unknown'] || 0) + 1;
       if (Date.parse(c.firstSeen || '') > dayAgo) newToday++;
       if (typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c, stolenBases)) { strong++; strongBy[c.client || 'Client unknown'] = (strongBy[c.client || 'Client unknown'] || 0) + 1; }
@@ -241,9 +264,26 @@ async function homeSum() {
     if (c.status !== 'new' && c.answered && new Date(c.answered).toDateString() === todayStr) answered++;
     if (c.status !== 'removed' && c.status !== 'licensed') per.set(c.photo, (per.get(c.photo) || 0) + 1);
   }
+  // Check-up pick 14 (Ben, 2026-11-29): photos that have copies, no registration number yet, and a
+  // 3-month window that closes in the next 14 days (after that only actual damages are possible).
+  const regWin = { n: 0, by: {}, end: '' };
+  if (typeof PP_CHECKS !== 'undefined' && typeof regSync === 'function') {
+    try {
+      const regs = (await FC.meta.get('regs')) || {}, soon = Date.now() + 14 * 864e5;
+      const pids = [...new Set(vis.filter(c => c.status === 'stolen' || c.status === 'later' || (c.status === 'new' && shownNew.has(c.id))).map(c => c.photo))].slice(0, 5000);
+      for (const id of pids) {
+        const p = await FC.DB.get('photos', id).catch(() => null), pub = p && PP_CHECKS.pubDate(p);
+        if (!pub) continue;
+        const d = PP_CHECKS.damages(pub, regSync(p, regs));
+        if (d.lvl !== 'warn' || !d.end || d.end.getTime() > soon) continue;
+        regWin.n++; const cl = p.client || 'Client unknown'; regWin.by[cl] = (regWin.by[cl] || 0) + 1;
+        if (!regWin.end || d.end.toISOString() < regWin.end) regWin.end = d.end.toISOString();
+      }
+    } catch (e) { console.warn('PageProof register in time:', e); }
+  }
   const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || [])].some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
-  const sum = { key, at: Date.now(), nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
+  const sum = { key, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
     caps: { n: up.length, oldest: up.length ? (up[0].answered || up[0].firstSeen) : '', sites: [...new Set(up.map(c => c.site))].slice(0, 3) } };
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
@@ -298,6 +338,13 @@ async function homeFinds() {
       sub: 'Same photo, and a site that was stolen from before, sells something or took the credit off.' + homeChips(sb.slice(0, 4).map(([n, v]) => homeChip(n, v, '#found?strong=1&client=' + encodeURIComponent(n)))), btn: { href: '#found?strong=1', label: 'Look at these first', main: 1 } });
   }
   if (caps.up.length) jobs.push(capJob(caps.up));
+  // Check-up pick 14: register in time.
+  const RW = S.regWin;
+  if (RW && RW.n) {
+    const by = Object.entries(RW.by).sort((a, b) => b[1] - a[1]), endTxt = new Date(RW.end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    jobs.push({ lvl: 'warn', icon: 'clock', id: 'jobRegister', title: `${RW.n.toLocaleString()} ${RW.n === 1 ? 'photo with copies needs' : 'photos with copies need'} registering, the first by ${esc(endTxt)}`,
+      sub: 'Filing within 3 months of publishing keeps statutory damages. After that, only actual damages are possible.' + homeChips(by.slice(0, 4).map(([n, v]) => homeChip(n, v, '#clients?client=' + encodeURIComponent(n)))), btn: { href: '#regs', label: 'Registrations' } });
+  }
   if (nNew) jobs.push({ lvl: 'warn', icon: 'copies', id: 'jobNew', title: S.strong ? `${(nNew - S.strong).toLocaleString()} other new ${nNew - S.strong === 1 ? 'copy' : 'copies'} to answer` : `${nNew.toLocaleString()} new ${nNew === 1 ? 'copy' : 'copies'} to answer`,
     sub: homeChips([...top.slice(0, 4).map(([n, v]) => homeChip(n, v, '#found?client=' + encodeURIComponent(n))), ...(top.length > 4 ? [`<a class="hchip hmore" href="#clients">+${top.length - 4} more clients</a>`] : [])]),
     btn: { href: '#review', label: 'Start', main: 1 } });

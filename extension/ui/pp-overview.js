@@ -29,9 +29,9 @@ const OVI = (() => {
 })();
 // Where a capture was started (saved with each capture from this version on).
 const OV_SRC = {
-  stolen: ['From Stolen', 'Marked Stolen', 'captured by itself', KC.red, OVI.stolen],
+  stolen: ['From Stolen', 'Marked Stolen', 'from its claim steps', KC.red, OVI.stolen],
   popup: ['Pop-up', 'Pop-up', 'Capture this page', KC.blue, OVI.pop],
-  key: ['Alt+Shift+P', 'Alt+Shift+P', 'keyboard shortcut', KC.purple, OVI.key],
+  key: ['Shortcut', 'Keyboard shortcut', 'one key press', KC.purple, OVI.key],
   menu: ['Right-click', 'Right-click menu', 'Capture this page or a link', KC.teal, OVI.mouse],
   app: ['PageProof page', 'From PageProof', 'How to capture, on this page', KC.green, OVI.cam],
   link: ['A link', 'A link in PageProof', 'Site owners, a search result, capture again', KC.amber, OVI.globe],
@@ -45,22 +45,31 @@ const ovDur = ms => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' 
 function ovHowCard(t) {
   const step = (n, c, i, b, s) => `<div><span class="chn">${n}</span>${kSq(c, i, 36)}<span class="kn1"><b>${b}</b><span>${s}</span></span></div>`;
   return `<section class="card cphow" id="ovHow"><div class="kh2">How to capture<button class="kx" data-act="ovhow" aria-label="Close" title="Close">✕</button></div>
-    <div class="cpsteps">${step(1, KC.blue, OVI.globe, 'Open the page', 'Let it finish loading')}${step(2, KC.purple, OVI.cam, 'Click the PageProof icon › Capture', 'Or press <span id="ovKey">Alt+Shift+P</span>. Don\'t scroll while it works')}${step(3, KC.green, OVI.save, 'Save the pack', 'Type the case number')}</div>
+    <div class="cpsteps">${step(1, KC.blue, OVI.globe, 'Open the page', 'Let it finish loading')}${step(2, KC.purple, OVI.cam, 'Click the PageProof icon › Capture', `${ovKeyLine(OV_KEY)}. Don't scroll while it works`)}${step(3, KC.green, OVI.save, 'Save the pack', 'Type the case number')}</div>
     <div class="cplast">${t ? `${evSl(site(t.url))}<span class="kn1"><b title="${esc(t.title || '')}">${esc(t.title || site(t.url))}</b><span>Your last tab · ${esc(site(t.url))}</span></span><button class="btn kbtn primary" data-act="capturelast">${OVI.cam}Capture this page</button>`
       : `<span class="esl" style="--h:0;background:var(--faint)">?</span><span class="kn1"><b>Open the web page you want in another tab first</b><span>Then come back here, or click the PageProof icon on that page.</span></span>`}</div></section>`;
 }
+// Check-up fixes 3 and 5 (Ben, 2026-11-29): the real capture shortcut (the browser may not have
+// given PageProof Alt+Shift+P; Settings › General then says Not set), and honest words about
+// Stolen copies: they are not captured by themselves.
+let OV_KEY = '';
+async function ovReadKey() { try { const c = (await api.commands.getAll()).find(x => x.name === 'capture-page'); OV_KEY = (c && c.shortcut) || ''; } catch (e) { OV_KEY = ''; } return OV_KEY; }
+const ovKeyLine = k => k ? `Or press ${esc(k)}` : 'No shortcut set yet · <a class="klink" href="#settings">Set one</a>';
+const ovStolenLine = n => n ? `Stolen copies are not captured by themselves. <b>${n.toLocaleString()} ${n === 1 ? 'is' : 'are'} waiting for a capture.</b> <a class="klink" href="#library">Capture the oldest ›</a>` : 'Stolen copies are not captured by themselves. Capture each one from its claim steps.';
 V.capture = async () => {
+  await ovReadKey();
   if (routeArg('how')) { state.ovHow = true; history.replaceState(null, '', '#capture'); }
   const [log, st, copies] = await Promise.all([getLog(), api.storage.local.get(['ppCapTip']), FC.allCopies().catch(() => [])]);
   const now = Date.now(), DY = 864e5, N = log.length;
-  const btn = `<button class="btn kbtn${state.ovHow ? ' on' : ''}" data-act="ovhow" aria-expanded="${!!state.ovHow}">${OVI.cam}How to capture</button><a class="btn kbtn" href="#verify">${OVI.shield}Verify a pack</a><button class="btn kbtn" data-act="evdownloads">${OVI.folder}Open packs folder</button>`;
+  const btn = `<button class="btn kbtn${state.ovHow ? ' on' : ''}" data-act="ovhow" aria-expanded="${!!state.ovHow}">${OVI.cam}How to capture</button><button class="btn kbtn" data-act="evdownloads">${OVI.folder}Open packs folder</button>`;
   const how = state.ovHow ? ovHowCard(await lastWebTab()) : '';
   const hd = head('Evidence', 'Overview', '', btn);
   if (!N) {
+    const waitN = typeof needsCapture === 'function' ? ((await needsCapture().catch(() => null)) || { up: [] }).up.length : 0;
     return hd + `<div class="rvn kpn cpn">${how}<section class="card cpempty" id="ovEmpty">${kSq(KC.blue, OVI.cam, 64)}<h2>No captures yet</h2>
       <p>Your captures, evidence packs and how they went will show here after your first capture.</p>
-      <div class="cpsteps">${[[KC.blue, OVI.globe, 'Open the page', 'Let it finish loading'], [KC.purple, OVI.cam, 'Click the PageProof icon › Capture', 'Or press Alt+Shift+P'], [KC.green, OVI.save, 'Save the pack', 'Type the case number']].map(([c, i, b, s], k) => `<div><span class="chn">${k + 1}</span>${kSq(c, i, 36)}<span class="kn1"><b>${b}</b><span>${s}</span></span></div>`).join('')}</div>
-      <p class="kfoot">Copies you mark Stolen in Copies found are captured by themselves.</p></section></div>`;
+      <div class="cpsteps">${[[KC.blue, OVI.globe, 'Open the page', 'Let it finish loading'], [KC.purple, OVI.cam, 'Click the PageProof icon › Capture', ovKeyLine(OV_KEY)], [KC.green, OVI.save, 'Save the pack', 'Type the case number']].map(([c, i, b, s], k) => `<div><span class="chn">${k + 1}</span>${kSq(c, i, 36)}<span class="kn1"><b>${b}</b><span>${s}</span></span></div>`).join('')}</div>
+      <p class="kfoot" id="ovStolenFoot">${ovStolenLine(waitN)}</p></section></div>`;
   }
   // a capture of a Stolen copy's page counts as "from Stolen" even if it was made before the count began
   const stolenKeys = new Set(); for (const c of copies) if (c.status === 'stolen') for (const u of [c.url, ...(c.alts || [])]) stolenKeys.add(FC.pageKey(u));
@@ -71,7 +80,7 @@ V.capture = async () => {
   const d0 = new Date(); const month = L.filter(r => { const d = new Date(r.t); return d.getMonth() === d0.getMonth() && d.getFullYear() === d0.getFullYear(); }).length, week = L.filter(r => now - r.t < 7 * DY).length;
   const lib = f => '#library?filter=' + encodeURIComponent(f);
 
-  const tip = st.ppCapTip === 0 ? '' : `<div class="kbar info" id="ovTip">${kSq(KC.blue, OVI.cam, 28)}<div><b>To capture a page, open it and click the PageProof icon › Capture, or press Alt+Shift+P</b><span>Copies you mark Stolen are captured by themselves. Captures and packs then show here and in All evidence.</span></div><button class="kx" data-act="ovtip" aria-label="Close this tip" title="Close">✕</button></div>`;
+  const tip = st.ppCapTip === 0 ? '' : `<div class="kbar info" id="ovTip">${kSq(KC.blue, OVI.cam, 28)}<div><b>To capture a page, open it and click the PageProof icon › Capture, ${OV_KEY ? 'or press ' + esc(OV_KEY) : ''}</b><span>Stolen copies are not captured by themselves: capture each one from its claim steps. Captures and packs then show here and in All evidence.</span></div><button class="kx" data-act="ovtip" aria-label="Close this tip" title="Close">✕</button></div>`;
   const tile = (c, i, b, l, s, id) => `<div class="card kt2" id="${id}">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${s}</span></span></div>`;
   const tiles = `<div class="ktiles2" id="ovTiles">${tile(KC.blue, OVI.cam, month.toLocaleString(), 'Captures this month', `${week.toLocaleString()} this week · ${N.toLocaleString()} in all`, 'ovMonth')}${tile(KC.green, OVI.pack, saved.length.toLocaleString(), 'Evidence packs saved', `${Math.round(saved.length / N * 100)}% of captures`, 'ovPacks')}${tile(KC.teal, OVI.clock, full.length.toLocaleString(), 'Fully timestamped', `3 of 3 services${part.length ? ' · ' + part.length + ' with fewer' : ''}`, 'ovStamped')}${tile(notSaved.length ? KC.amber : KC.grey, OVI.warn, notSaved.length.toLocaleString(), 'Waiting for a pack', notSaved.length ? `<a href="${lib('Pack not saved')}">See them ›</a>` : 'Every capture has its pack', 'ovWaiting')}</div>`;
 
