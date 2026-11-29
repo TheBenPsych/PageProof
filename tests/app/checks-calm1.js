@@ -45,9 +45,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const t = await page.evaluate(() => { const e = document.getElementById('statusLine'); return { inHead: !!e.closest('.head .headact'), first: e.parentNode.firstElementChild === e, n: e.querySelectorAll('.stile').length, names: [...e.querySelectorAll('.stile .stx > b')].map(b => b.textContent), signs: e.querySelectorAll('.stile .sico').length }; });
   ok(t.inHead && t.first && t.n === 3 && t.signs === 3, `Three status tiles sit at the top right beside the title (${t.n})`);
   ok(t.names.join('|') === 'Google Drive|Keep searching|Search sites', 'The tiles are Google Drive, Keep searching and Search sites: ' + t.names.join(', '));
-  // A page with no title line (a tool page) shows them in the top bar instead.
+  // Tool pages opened inside PageProof now get the same title line, so the tiles stay beside the title there too.
   await page.goto(url('app.html#inspect')); await page.waitForTimeout(2000);
-  ok(await page.evaluate(() => !!document.querySelector('.top .topr #statusLine .stile')), 'On a page without a title line the tiles move to the top bar');
+  ok(await page.evaluate(() => !!document.querySelector('.head .headact #statusLine .stile') && /Inspect a photo/.test((document.querySelector('.head h1') || {}).textContent || '')), 'A tool page has its own title line, with the tiles beside it');
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   ok(await page.evaluate(() => !!document.querySelector('.head #statusLine .stile') && !document.querySelector('.head h1 .bc')), 'Back on Home the tiles are beside the title again, and Home has no "›" in its title');
   // Tick boxes are Windows ones.
