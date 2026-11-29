@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.91.1** (26 Nov 2026).
+Last updated: version **4.92.0** (29 Nov 2026).
 
 ---
 
@@ -67,6 +67,7 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Health.** One page with three tabs: Right now (every light, with what needs you first on top), Stats, and Space used (what takes room and Free up space). (4.87)
 - **Stats.** A tab of Health: tiles with trends, a card per search site, speed bars, the checker test ring, a week grid for Keep searching, and "What is this?" on every card. (4.88)
 - **No timestamp, said plainly.** If no timestamp service answers, an amber bar says so and folds what each service said underneath. (4.91)
+- **Register in time.** Home lists photos with copies, no registration number yet, whose 3-month window closes in the next 14 days, by client. (4.92)
 
 ## 3. Look closer at pictures
 
@@ -185,6 +186,8 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Not finished shows the step.** A chip says which of the 5 claim steps a copy is on, and Continue opens it. Change answer is in the ··· menu. (4.90)
 - **Sweep questions fold away.** "N sites could be swept for more of your clients' photos" in one line, Look at them to see each. (4.90)
 - **"Worth a look" says why.** The yellow tag names its sign (new site, .info ending, odd name, copycat name); a hidden owner alone and popular sites never get it. (4.91.1)
+- **Stolen copies always show.** The country list never hides a Stolen copy; one from a country you don't show gets a grey country tag. (4.92)
+- **Home's numbers match Copies found.** New copies to answer leaves out exactly what Copies found and the menu number leave out. (4.92)
 
 ## 6. Social media accounts
 
@@ -237,6 +240,8 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Status tiles at the top right.** Google Drive, Keep searching and Search sites show as three small tiles beside every page title, and turn red with a Fix it link when something stopped. (4.65)
 - **Calm Home.** Number-first tiles (answered today, oldest capture wait in days), jobs and Most copied photos on one level, client and site chips, folded While you were away line, Clients board, photo panel from a most copied photo, red warning when a Stolen copy has waited 3 days or more for its capture. (4.74)
 - **Calm pop-up.** Blue Capture this page with the site and the shortcut, New copies / To capture / Searched today as rows, five tool buttons (Inspect, Compare, Mark up, Convert, Open file), Keep searching row with switch and Pause link, bottom bar with Open full PageProof and light/dark, slim warning bars that fold so the pop-up stays under the browser's height limit. (4.75)
+- **The browser tab names the page** ("All copies (145) · PageProof"), so several PageProof tabs can be told apart. (4.92)
+- **Same page title everywhere.** New search, All searches and the tool pages have the usual title and status tiles. (4.92)
 
 ## 9. Safety nets
 
@@ -423,3 +428,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.90 | 26 Nov | Not finished rows show the step and Continue, sweep questions fold into one line |
 | 4.91 | 26 Nov | Capture page: blue Save, one row of four, timestamp bar, Fit the window / Real size |
 | 4.91.1 | 26 Nov | Fix: "Worth a look" much rarer, and says why |
+| 4.92 | 29 Nov | Check-up: Stolen always shows, matching numbers, register-in-time card, tidier pages |
