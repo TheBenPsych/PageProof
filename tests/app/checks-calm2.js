@@ -31,7 +31,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(/All copies$/.test(h.title) && !h.lede && h.tabs, 'The title is "Copies found › All copies" with the Websites / Social media tabs beside it and no sentence under it (' + h.title + ')');
   ok(['Group', 'Filters', 'Sort', 'Download', 'Columns'].every(n => h.cmd.includes(n)) && h.dl && !h.dlHead, 'One command bar: Group, Filters, Sort, Download, Columns (' + h.cmd.join(', ') + ')');
-  ok(h.names.includes('Match') && h.names.includes('Damages') && h.rowLabels === 0, 'Column names show once above the list, not on every row (' + h.names.join(', ') + ')');
+  ok(h.names.includes('Match') && !h.names.includes('Damages') && h.rowLabels === 0, 'Column names show once above the list, not on every row; Damages steps aside when no copy has a value (' + h.names.join(', ') + ')');
   ok(h.hx > 0 && Math.abs(h.hx - h.rx) <= 1 && Math.abs(h.hd - h.rd) <= 1, `The names line up with their columns (${h.hx}/${h.rx}, ${h.hd}/${h.rd})`);
   ok(h.clock === 0 && !h.keys && !h.country, 'Rows have no clock button, the keys line is gone and Country starts hidden');
 

@@ -8,7 +8,7 @@ const PP_TOOL_LIST = [
   ['compare', 'Compare two photos', 'Lay a copy over the original and line them up.', 'Two photos', '#00818A', 'compare'],
   ['markup', 'Mark up a copy', 'Highlight, box and arrow on a capture. The pack is never changed.', 'A capture or picture', '#CA5010', 'markup'],
   ['files', 'Convert files', 'Turn photos and documents into JPG, PNG or one PDF.', 'Any photos or PDFs', '#0067C0', 'convert'],
-  ['openfiles', 'Open odd files', 'See HEIC, TIFF, RAW and other files your computer cannot open.', 'Any file', '#5B6A7A', 'open'],
+  ['openfiles', 'Open odd files', 'See HEIC and TIFF photos, ZIP, RAR and 7Z archives, and Mac Pages and Numbers files.', 'Any file', '#5B6A7A', 'open'],
   ['verify', 'Verify a pack', 'Show that an evidence pack has not changed since it was made.', 'An evidence pack (.zip)', '#0F7B0F', 'verify'],
 ];
 const TLI = (() => {
