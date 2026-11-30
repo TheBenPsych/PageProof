@@ -827,31 +827,11 @@ async function newBadge() {
     });
     // A red "!" wins: Google Drive is waiting for its one click (see driveNudge).
     if ((await api.storage.local.get('fcNeedsAllow')).fcNeedsAllow) { api.action.setBadgeBackgroundColor({ color: '#E11D48' }); api.action.setBadgeText({ text: '!' }); return; }
-    // 4.5 (Ben): a small red dot in the top-right corner of the logo instead of a number, so the
-    // logo stays visible. The count is in the icon's tooltip.
+    // No number and no red dot on the icon (Ben, 4.92: there are nearly always new copies, so a
+    // dot never went away). The count is only in the icon's tooltip. Don't add a dot back.
     api.action.setBadgeText({ text: '' });
-    await dotIcon(n > 0);
     api.action.setTitle({ title: n ? 'PageProof: ' + n + ' new ' + (n === 1 ? 'copy' : 'copies') + ' found' : 'PageProof' });
   } catch (e) { /* nothing found yet */ }
-}
-// The toolbar icon, with or without the red "new copies found" dot (top right, white ring).
-let dotNow = null;
-async function dotIcon(on) {
-  if (dotNow === on) return;
-  const imageData = {};
-  for (const size of [16, 32]) {
-    const bmp = await createImageBitmap(await (await fetch(api.runtime.getURL('icons/icon' + size + '.png'))).blob());
-    const c = new OffscreenCanvas(size, size), x = c.getContext('2d');
-    x.drawImage(bmp, 0, 0, size, size);
-    if (on) {
-      const r = size * 0.16, cx = size - r - size * 0.04, cy = r + size * 0.04;
-      x.beginPath(); x.arc(cx, cy, r + size * 0.06, 0, 7); x.fillStyle = '#fff'; x.fill();
-      x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = '#E11D48'; x.fill();
-    }
-    imageData[size] = x.getImageData(0, 0, size, size);
-  }
-  await api.action.setIcon({ imageData });
-  dotNow = on;
 }
 // ---------- after an update or a Reload: a fresh Keep searching tab (4.9.4, Ben) ----------
 // An update (or Reload on the extensions page) leaves the old pinned Keep searching tab running
