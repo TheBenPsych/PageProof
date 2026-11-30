@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.92.0** (29 Nov 2026).
+Last updated: version **4.92.1** (30 Nov 2026).
 
 ---
 
@@ -429,3 +429,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.91 | 26 Nov | Capture page: blue Save, one row of four, timestamp bar, Fit the window / Real size |
 | 4.91.1 | 26 Nov | Fix: "Worth a look" much rarer, and says why |
 | 4.92 | 29 Nov | Check-up: Stolen always shows, matching numbers, register-in-time card, tidier pages |
+| 4.92.1 | 30 Nov | Fix: Red "new copies" dot taken off the toolbar icon |
