@@ -1,5 +1,0 @@
-type: new
-title: Video controls on Instagram and Facebook Reels
-news: Hold your mouse over an Instagram video (or a Facebook Reel) and PageProof's own bar shows: play / pause, a seek bar you can drag, one frame back / on, the exact time, speed from 0.25× to 2× and sound. The camera button saves the frame as a JPG in Downloads › PageProof › Video frames (with "Search this frame"), the clock button copies "0:14 into <link>". Videos now wait for you instead of playing by themselves, and stop at the end instead of looping. Keys while the mouse is over a video: Space, ← →, comma and full stop, M, 0 to 9 and ?. Switch any of it off in Settings › General › Videos. The bar is never in a capture or the HTML backup.
-timeline: Video controls on Instagram and Facebook Reels
-feature 3: **Video controls on Instagram and Facebook Reels.** PageProof's own bar over the video: seek bar, one frame back / on, speed, sound, stop at the end, videos wait for you, keys, save the frame as a JPG (and search it), copy the time with the link. Never in a capture.
