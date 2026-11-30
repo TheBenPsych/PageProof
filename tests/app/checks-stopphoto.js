@@ -1,5 +1,5 @@
 // 4.52: "Stop searching this photo" from Copies found (details panel, More menu, One at a time).
-// Keep searching and Today's 50 skip it; copies stay; Undo (U) and the client's photos page
+// Keep searching and Daily batch skip it; copies stay; Undo (U) and the client's photos page
 // turn it back on.
 const { start } = require('./h.js');
 process.env.NP = 300; process.env.NC = 60;

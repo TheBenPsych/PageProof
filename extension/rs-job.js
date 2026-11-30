@@ -1,5 +1,5 @@
 // Making a reverse image search: getting photos ready and saving the search, so the results
-// window (revsearch.html?job=…) can run it. Used by New search, today's 50, Keep searching and
+// window (revsearch.html?job=…) can run it. Used by New search, the daily batch, Keep searching and
 // the right-click menu.
 const RS_JOB = (() => {
   const api = globalThis.browser || globalThis.chrome;
@@ -58,7 +58,7 @@ const RS_JOB = (() => {
     const job = {
       id: 'rs' + Date.now() + Math.random().toString(36).slice(2, 5), created: new Date().toISOString(), engines,
       speed: opts.speed || (opts.kind === 'keep' ? 'careful' : s.speed), closeTabs: true, kind: opts.kind || 'new', folder: opts.kind === 'fifty', auto: !!opts.auto, started: false,
-      // Searches you start (New search, today's 50, photos picked in Your photos) run in the pinned
+      // Searches you start (New search, the daily batch, photos picked in Your photos) run in the pinned
       // Keep searching tab, not in the page you started them from (4.11).
       bg: opts.kind !== 'keep',
       limits: { tabs: hw.limits.tabs, checks: hw.limits.checks },
@@ -75,7 +75,7 @@ const RS_JOB = (() => {
   // How long searches are kept (4.53.1). Before, only the last 40 searches were kept, so on a
   // busy day Keep searching's one-photo searches pushed every big search out of All searches in
   // under an hour. Now the two are kept apart:
-  //  - big searches (New search, Today's 50, photos you picked): 90 days, at most 300
+  //  - big searches (New search, Daily batch, photos you picked): 90 days, at most 300
   //  - Keep searching's one-photo searches: 2 days, at most 600
   // A search that is still running is never removed. Checked at most every 10 minutes.
   const KEEP = { bigDays: 90, bigMost: 300, smallDays: 2, smallMost: 600 };

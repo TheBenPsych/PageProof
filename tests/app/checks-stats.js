@@ -36,6 +36,18 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const st = await PP_STATS.all(), D = st.days[PP_STATS.dayKey()];
     return { c: D.c, s: D.s, t: Object.keys(D.t), raw: JSON.stringify(st) };
   });
+  // 2026-11-30 (Ben's stats: 29 of ~230 photos counted, none of a 10-photo daily batch): a search
+  // page never closes while a photo's copies and numbers are still being saved.
+  const ad = await rs.evaluate(async () => {
+    window.close = () => { window.__closed = true; };
+    const p = job.pics[0]; p.ingested = true; job.auto = true; R.running = false;
+    INGESTING.add(p); autoDone();
+    const waited = !autoClosing;
+    INGESTING.delete(p); autoDone();
+    await new Promise(r => setTimeout(r, 600));
+    return { waited, closed: !!window.__closed };
+  });
+  ok(ad.waited && ad.closed, 'A search page waits until its last photo is saved before it closes ' + JSON.stringify(ad));
   ok(s1.c.photos === 1 && s1.c['photos.keep'] === 1 && s1.c.links === 5 && s1.c['copies.new'] === 1, 'A finished photo counts as searched, with its links and new copies');
   ok(s1.c['kept.same'] === 1 && s1.c['drop.different'] === 1 && s1.c['drop.cant'] === 2 && s1.c['drop.forum'] === 1, 'Thrown-out links are counted by reason (different, could not check, forum) ' + JSON.stringify(s1.c));
   ok(s1.c['engv.bing.cant'] === 2 && s1.c['engv.bing.cantOnly'] === 2 && s1.c['engv.google.same'] === 1 && s1.c['engv.bing.different'] === 1, 'Each search site\'s links are counted by what they turned out to be');

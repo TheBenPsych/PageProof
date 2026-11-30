@@ -1,7 +1,7 @@
 // Keep searching: searches the photos in the shared Google Drive one at a time, all day, in this
 // small pinned PageProof tab. The background opens it when Keep searching is on.
 //  - Rests between photos (the pace), only in the hours you picked.
-//  - Keeps going (at half speed) while today's 50 run. Waits while Google Drive can't be reached, while the computer is busy
+//  - Keeps going (at half speed) while the daily batch runs. Waits while Google Drive can't be reached, while the computer is busy
 //    or on low battery, and gives a search site an hour's rest if it asks "are you a robot".
 //  - Looks for new photos every hour (this and last quarter's folders), every folder once a week
 //    (on a weekday, 8 AM to 6 PM, when the office computers are on).
@@ -78,14 +78,14 @@ async function status(state, text, extra = {}) {
 // Is the computer busy? (ui/hardware.js) Keep searching waits until it calms down.
 const computerBusy = () => ppBusy(S, true);   // waits only when under 5% of the memory is free
 
-// Today's 50 (or another big Drive search) is running: it says so every 20 seconds and says
+// Daily batch (or another big Drive search) is running: it says so every 20 seconds and says
 // "finished" at the end. 5 minutes of silence also counts as finished (its page was closed), so a
 // slow moment on a busy computer no longer lets Keep searching start in the middle of it.
 const fiftyRunning = f => !!(f && f.beat && f.running !== false && Date.now() - f.beat < 5 * 60000);
 const inHours = (k, d) => FC.inHours(k, d);
 
 // 4.30.2 : Pause stops everything at once. The one-photo search closes with its search site
-// tabs, a big search (today's 50, New search...) stops and closes its tabs too, and the account
+// tabs, a big search (the daily batch, New search...) stops and closes its tabs too, and the account
 // details reader closes its tab (ui/fc-social.js). Nothing is lost: the photo that was being
 // searched is still due, and the big search keeps the photos it finished and carries on with the
 // rest after Resume.
@@ -204,7 +204,7 @@ async function step() {
     if (BG.id) return status('fifty', 'A big search is running in this tab' + (BG.text ? ' (' + BG.text + ')' : '') + '. You can leave this tab and carry on working.');
     return status('off', 'Keep searching is off. Turn it on in Find copies › Keep searching.');
   }
-  // 4.42 one search line (pick): a big search (today's 50, New search, photos you picked)
+  // 4.42 one search line (pick): a big search (the daily batch, New search, photos you picked)
   // no longer stops Keep searching. Both run; Keep searching goes at half speed meanwhile, and
   // skips the photos the big search is doing.
   const big = !!BG.id || fiftyRunning(st.fcFifty);
@@ -333,7 +333,7 @@ async function step() {
 }
 
 // ---------------------------------------------------------------- big searches (4.11)
-// Searches you start yourself (New search, today's 50, photos picked in Your photos) run here, in a
+// Searches you start yourself (New search, the daily batch, photos picked in Your photos) run here, in a
 // hidden frame, one at a time, in the order they were started. Nothing opens in front of you, and
 // the page you started them from can be closed. All searches shows how far each one is.
 const BG = { id: null, frame: null, since: 0, text: '' };
@@ -401,7 +401,7 @@ async function closeIfIdle() {
   const k = await FC.keep();
   if (!k.on) window.close();
 }
-// Today's 50 at the time you picked: the background asks this tab to start it, so no PageProof
+// Daily batch at the time you picked: the background asks this tab to start it, so no PageProof
 // page has to open (4.11). Needs Google Drive's OK (once after each browser restart).
 async function fiftyWanted() {
   const w = (await api.storage.local.get('fcFiftyWant')).fcFiftyWant;
@@ -411,7 +411,7 @@ async function fiftyWanted() {
   if (ds !== 'granted') {
     if (ds === 'prompt' && Date.now() - S.allowAsked > 3 * 3600000 && api.notifications) {
       S.allowAsked = Date.now();
-      api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Today\'s 50 is waiting for one click', message: 'Your browser asks once after it restarts. Click here, then Allow, and today\'s 50 starts by itself.', priority: 1 });
+      api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily batch is waiting for one click', message: 'Your browser asks once after it restarts. Click here, then Allow, and the daily batch starts by itself.', priority: 1 });
     }
     return;
   }

@@ -72,7 +72,7 @@
       if (k.on && k.goal) {
         const F = (await api.storage.local.get('fcFirst')).fcFirst;
         const g = F && FC.goalPlan(k, F.never, (await ppHardware()).limits.pace);
-        if (g && !g.done && !g.onTrack) out.push({ lvl: 'warn', id: 'jobGoal', title: 'Behind your goal for every photo\'s first search', sub: g.never.toLocaleString() + ' photos to go by ' + esc(new Date(g.goal + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '. At the fastest safe pace it ends about ' + esc(new Date(g.eta + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '. Today\'s 50 helps catch up.', btn: { href: '#keep', label: 'Keep searching' } });
+        if (g && !g.done && !g.onTrack) out.push({ lvl: 'warn', id: 'jobGoal', title: 'Behind your goal for every photo\'s first search', sub: g.never.toLocaleString() + ' photos to go by ' + esc(new Date(g.goal + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '. At the fastest safe pace it ends about ' + esc(new Date(g.eta + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '. The daily batch helps catch up.', btn: { href: '#keep', label: 'Keep searching' } });
       }
     } catch (e) { /* no goal */ }
     return out;
