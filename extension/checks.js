@@ -114,7 +114,7 @@ const PP_CHECKS = (() => {
       if (!/html/i.test(r.headers.get('content-type') || 'html')) return { at, ok: false, why: 'Not a web page' };
       html = (await r.text()).slice(0, 3e6); final = r.url || c.url;
     } catch (e) { return { at, ok: false, why: 'The page did not answer' }; }
-    const doc = new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html');
+    const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
     const meta = n => { const m = doc.querySelector(`meta[property="${n}"], meta[name="${n}"]`); return m ? clean(m.getAttribute('content')) : ''; };
     const want = fileKey(c.img);
     const el = findImg(doc, want);

@@ -1618,7 +1618,7 @@ const FC = (() => {
         clearTimeout(t);
         if (!r || !r.ok || !/html/i.test(r.headers.get('content-type') || 'html')) continue;
         const html = (await r.text()).slice(0, 2e6);
-        res = countryFromDoc(new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1').replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/gi, ''), 'text/html'));
+        res = countryFromDoc(new DOMParser().parseFromString(ppInertHtml(html).replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/gi, ''), 'text/html'));
       } catch (e) { /* not reachable */ }
     }
     const f = (await DB.get('sites', site)) || { site, at: new Date().toISOString(), names: [], emails: [], phones: [], social: [], ids: [], pages: [], clues: [], partial: true };
@@ -2460,7 +2460,7 @@ const FC = (() => {
         f.pages.push({ url: r.url || url, label });
         // Nothing in it ever runs, but the browser still logs a red "inline event handler" error for every
         // onclick= / onload= on their page. Renaming those first keeps the Errors list clean.
-        return { html, doc: new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html'), url: r.url || url, label };
+        return { html, doc: new DOMParser().parseFromString(ppInertHtml(html), 'text/html'), url: r.url || url, label };
       } catch (e) { return null; }
     };
     const addClue = (kind, title, value, src) => { if (value && !f.clues.some(c => c.kind === kind && c.value === value)) f.clues.push({ kind, title, value, src }); };
