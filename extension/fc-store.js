@@ -622,14 +622,42 @@ const FC = (() => {
       const was = (await meta.get('missingPicks')) || [];
       const now = missing.map(rel => was.find(m => m.rel === rel) || { rel, since: new Date().toISOString() });
       if (JSON.stringify(now) !== JSON.stringify(was)) await meta.set('missingPicks', now);
+      // 4.97: a ticked YEAR folder ("…/Client/2025") belongs to the client folder above it, like a
+      // ticked "Registered images" folder. Some clients keep their years straight inside their own
+      // folder (no Registered images folder), and ticking just those years used to list each year
+      // as its own client called "2025", "2026". Now every ticked year of one client folder is read
+      // as ONE client, named by that folder (or its client_info.txt). Only folder names are used.
+      const groups = new Map();
       for (const [rel, h] of list) {
+        const parts = rel.split('/');
+        if (parts.length > 1 && YEAR_ONLY.test(parts[parts.length - 1])) {
+          const up = parts.slice(0, -1).join('/');
+          if (!groups.has(up)) groups.set(up, []);
+          groups.get(up).push([rel, h]);
+        }
+      }
+      for (const [up, yrs] of groups) {
+        let uh = null;
+        try { uh = await dirAt(up); } catch (e) { /* the client folder could not be opened: the years stay as they were */ }
+        if (!uh) { groups.delete(up); continue; }
+        const info = await readInfo(uh);
+        const name = info.id || up.split('/').pop();
+        out.push({ skip: unpick.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), force: force.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), name: tidyClient(name), folder: up, base: uh, baseName: '', rel: up, pick: yrs[0][0],
+          roots: yrs.map(([rel, h]) => ({ base: h, rel, year: yearOf(rel.split('/').pop()) })), years: yrs.map(([rel]) => rel.split('/').pop()), was: yrs.map(([rel]) => tidyClient(rel.split('/').pop())) });
+      }
+      const grouped = new Set([...groups.values()].flat().map(([rel]) => rel));
+      for (const [rel, h] of list) {
+        if (grouped.has(rel)) continue;
         const parts = rel.split('/');
         let base = null, baseName = '', name = parts[parts.length - 1], folderRel = rel;
         if (/^registered/i.test(name) && parts.length > 1) { base = h; name = parts[parts.length - 2]; folderRel = parts.slice(0, -1).join('/'); }
         else for (const [n2, h2] of await listDirs(h)) if (/^registered/i.test(n2)) { base = h2; baseName = n2; break; }
         const info = { ...(await readInfo(h)), ...(base && base !== h ? await readInfo(base) : {}) };
         if (info.id) name = info.id;
-        out.push({ skip: unpick.filter(r => r.startsWith(rel + '/')), force: force.filter(r => r.startsWith(rel + '/')), name: tidyClient(name), folder: folderRel, base: base || h, baseName: base === h ? '' : baseName, rel: rel + (baseName && base !== h ? '/' + baseName : ''), pick: rel });
+        // 4.97: no Registered images folder, so the whole client folder is read. Its "Case Evidence"
+        // folder (your own captures of the copies) is left out, so they are never searched as photos.
+        const noReg = !base;
+        out.push({ skip: unpick.filter(r => r.startsWith(rel + '/')), force: force.filter(r => r.startsWith(rel + '/')), name: tidyClient(name), folder: folderRel, base: base || h, baseName: base === h ? '' : baseName, rel: rel + (baseName && base !== h ? '/' + baseName : ''), pick: rel, noReg });
       }
       // Two ticked folders with the same name: add the folder above to tell them apart.
       const count = {};
@@ -638,6 +666,39 @@ const FC = (() => {
     }
     for (const x of await extraHandles()) out.push({ name: x.client, folder: x.h.name, base: x.h, baseName: '', rel: x.client, extra: true });
     return out;
+  }
+  // 4.97: clients that were saved under a year folder's name ("2025", "2026") before those years
+  // were read as one client are joined into that client once: on/off, priority, approved sites
+  // and accounts, last searched, and every photo and copy move over. Nothing in Drive changes.
+  async function joinYearClients(folders) {
+    const names = new Set(folders.map(f => f.name));
+    let moved = 0;
+    for (const cf of folders) {
+      for (const w of cf.was || []) {
+        if (!w || w === cf.name || names.has(w)) continue;
+        const old = await DB.get('clients', w);
+        if (!old) continue;
+        const t = (await DB.get('clients', cf.name)) || { name: cf.name, searching: null, priority: false, photos: 0, licensed: [] };
+        const on = [t.searching, old.searching];
+        t.searching = on.includes(true) ? true : on.includes(false) ? false : null;
+        t.priority = !!(t.priority || old.priority);
+        t.licensed = [...new Set([...(t.licensed || []), ...(old.licensed || [])])];
+        if (old.licensedAcc || t.licensedAcc) t.licensedAcc = [...new Set([...(t.licensedAcc || []), ...(old.licensedAcc || [])])];
+        if ((old.lastSearched || '') > (t.lastSearched || '')) t.lastSearched = old.lastSearched;
+        t.photos = (t.photos || 0) + (old.photos || 0);
+        await DB.put('clients', t);
+        await DB.del('clients', w);
+        const ph = await DB.by('photos', 'client', w);
+        for (const p of ph) p.client = cf.name;
+        if (ph.length) await DB.putMany('photos', ph);
+        const cp = (await DB.all('copies')).filter(c => c.client === w);
+        for (const c of cp) c.client = cf.name;
+        if (cp.length) await DB.putMany('copies', cp);
+        moved++;
+      }
+    }
+    if (moved) { COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true); backupCopiesSoon(); touch('clients'); touch('photos'); touch('copies'); }
+    return moved;
   }
   // Read one client's photos. "only" = a list of year/quarter keys to look in (the hourly check
   // looks at this quarter and last quarter only). onFile(photoFields) for each photo.
@@ -688,6 +749,7 @@ const FC = (() => {
         // 4.51.1: set-aside folders ("Image not to use", "recycled") are left
         // out unless ticked by hand in setup.
         if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
+        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
         const c2 = { ...ctx };
         const y = yearOf(name), q = quarterOf(name), d = dayOf(name);
         // A folder that is clearly a year ("2024", "2024 Q1", "Year 2024"), at any depth. Right
@@ -705,10 +767,23 @@ const FC = (() => {
         await walk(h, rel + '/' + name, depth + 1, c2);
       }
     };
+    // 4.97: a client made of ticked year folders is read one year folder at a time (each keeps
+    // its own address, so photo ids and search history stay the same). The hourly look only
+    // opens this and last quarter's years.
+    if (cf.roots) {
+      for (const r of cf.roots) {
+        if (only && r.year && !only.some(k => k.year === r.year)) continue;
+        await walk(r.base, r.rel, 1, { year: r.year, quarter: 0, day: 0, yearDir: true });
+      }
+      return regs;
+    }
     await walk(cf.base, cf.rel, 0, { year: 0, quarter: 0, day: 0 });
     return regs;
   }
   const YEAR_DIR = /^\s*(?:year|fy)?[\s._-]*(?:19|20)\d{2}(?!\d)/i;
+  // 4.97: a folder that is just a year ("2025", "Year 2025", "FY2025"), and a client's own evidence folder.
+  const YEAR_ONLY = /^\s*(?:year|fy)?[\s._-]*(?:19|20)\d{2}\s*$/i;
+  const EVIDENCE = /^\s*(case\s*)?evidence\b/i;
   const newness = p => p.year ? p.year * 1000 + (p.quarter || 0) * 200 + (p.day || 0) : (p.exifY || 0) * 1000 + (p.exifQ || 0) * 200;
   // This quarter and last quarter (for the hourly look for new photos).
   function recentQuarters(d = new Date()) {
@@ -736,6 +811,7 @@ const FC = (() => {
       const st = await driveState(true);
       if (st !== 'granted') return { state: st };
       const folders = await clientFolders();
+      await joinYearClients(folders).catch(e => console.warn('PageProof joining year clients:', e));
       const alias = (await meta.get('photoAlias')) || {};
       const pres = [];
       const known = new Map((await DB.all('clients')).map(c => [c.name, c]));
@@ -908,6 +984,7 @@ const FC = (() => {
   // Just the client folders and a photo count for each (setup step 3). Fast-ish.
   async function quickClients(progress) {
     const folders = await clientFolders();
+    await joinYearClients(folders).catch(e => console.warn('PageProof joining year clients:', e));
     const known = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const out = [];
     for (const cf of folders) {
@@ -2818,7 +2895,7 @@ const FC = (() => {
   }
 
   return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
-    regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

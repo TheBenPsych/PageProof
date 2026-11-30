@@ -212,6 +212,9 @@ function csWarnFor(rel) {
   if (!rel) return '';
   const name = rel.split('/').pop(), info = state.csInfo.get(rel) || {};
   if (info.id || info.ignore) return '';
+  // 4.97: a ticked year folder joins the client folder above it (all its ticked years = one client).
+  const up = rel.split('/').slice(-2, -1)[0];
+  if (up && FC.YEAR_ONLY.test(name)) return `<b>“${esc(name)}” is a year folder, so it is searched as part of the client “${esc(up)}”</b> (the folder above it), together with any other years you tick there. To search every year of “${esc(up)}”, tick “${esc(up)}” itself instead.`;
   if (CS_PART.test(name.trim())) return `<b>“${esc(name)}” looks like one ${/registered/i.test(name) ? 'part' : 'year, quarter or day'} of a client's photos, not the whole client.</b> Only the photos inside it would be searched, under the client name “${esc(name)}”. Usually you tick the client's own folder (the one above it) instead.`;
   const kids = state.csTree.get(rel);
   if (Array.isArray(kids) && kids.length >= 8 && !rel.includes('/')) return `<b>“${esc(name)}” holds ${kids.length} folders.</b> Ticked as it is, everything inside counts as ONE client called “${esc(name)}”, except folders inside that have their own client_info.txt. If these are separate clients, open it with ▸ and tick each client instead.`;
@@ -230,11 +233,12 @@ async function csCheckOne(cf) {
   const ls = async h => { const d = [], f = []; for await (const [n, x] of h.entries()) { if (/^[.$~]/.test(n)) continue; if (x.kind === 'directory') { if (!FC.SET_ASIDE.test(n)) d.push([n, x]); } else f.push(n); } return { d, f }; };
   const regFile = f => f.some(n => CK_SHEET.test(n) && FC.regIn(n));
   try {
-    if (!cf.extra && !cf.baseName && !/^registered/i.test(String(cf.rel || '').split('/').pop())) r.noReg = true;
+    if (!cf.roots && !cf.extra && !cf.baseName && !/^registered/i.test(String(cf.rel || '').split('/').pop())) r.noReg = true;
     const top = await ls(cf.base);
     if (top.f.some(n => CK_IMG.test(n))) r.photos = true;
     const upReg = !!(FC.regIn(cf.folder || '') || FC.regIn(cf.baseName || '') || regFile(top.f));
-    const years = top.d.filter(([n]) => CK_YEAR.test(n)).sort((a, b) => b[0].localeCompare(a[0]));
+    // 4.97: a client made of ticked year folders: only those years are checked.
+    const years = (cf.roots ? cf.roots.map(x => [x.rel.split('/').pop(), x.base]) : top.d).filter(([n]) => CK_YEAR.test(n)).sort((a, b) => b[0].localeCompare(a[0]));
     r.years = years.map(([n]) => +CK_YEAR.exec(n)[1]);
     for (const [yn, yh] of years.slice(0, 3)) {
       if (late()) { r.partial = true; break; }
@@ -273,7 +277,7 @@ function csCheckSay(r) {
   let lvl = 'ok';
   if (!r.years.length) { lvl = 'warn'; notes.push('No year folders, so PageProof can\'t tell which photos are newest. They are searched in name order.'); }
   if (r.missing.length) { lvl = 'warn'; notes.push(`${plural(r.missing.length, 'folder has', 'folders have')} no VA or 1- number in the name and no Excel file named with one: ${esc(r.missing.slice(0, 4).join(', '))}${r.missing.length > 4 ? ' and more' : ''}. Photos there are still searched; their evidence report will say "No registration number found".`); }
-  if (r.noReg) notes.push('No Registered images folder, so everything in the client folder is searched.');
+  if (r.noReg) notes.push('No Registered images folder, so everything in the client folder is searched (except a Case Evidence folder).');
   if (lvl === 'ok') {
     const ys = r.years.length ? `Years ${Math.min(...r.years)}${r.years.length > 1 ? '-' + Math.max(...r.years) : ''} found.` : '';
     notes.unshift(`${ys} ${r.quarters ? 'A registration number on every folder checked.' : ''}`.trim() || 'Photos found.');
