@@ -28,28 +28,50 @@ function ppHwLimits(level, cores, memGB) {
   L.dl = Math.max(L.dl, L.checks + 1);
   return L;
 }
+// Which level PageProof picks by itself (Ben, 2026-11-30, team PC checks; see TEAM-PCS.md).
+// Browsers count processor THREADS, not cores: a 4-core laptop chip with 2 threads per core shows
+// as 8. So 8 threads alone is a 4-core machine, which only counts as Strong with 16 GB or more of
+// memory; with 12 or more threads (6 or more real cores) 12 GB is enough. When the browser can't
+// tell the real memory size (Firefox: it never says more than 8 GB), the old rule is kept.
+function ppHwAuto(cores, memGB, memKnown) {
+  const strong = memKnown ? (cores >= 8 && memGB >= 16) || (cores >= 12 && memGB >= 12) : cores >= 8 && memGB >= 8;
+  return strong ? 'Strong' : cores >= 4 && memGB >= 4 ? 'Normal' : 'Light';
+}
+// Little memory free right now (Ben's team: a 12 GB laptop with only 2.5 GB free): the same
+// features, just fewer search tabs and photo checks at once. Under 3 GB free = no more than a
+// Normal computer does; under 1.5 GB free = no more than a Light one. Read again at every search.
+function ppHwTrim(L, freeGB) {
+  if (freeGB == null) return L;
+  const cap = freeGB < 1.5 ? PP_HW_LIMITS.Light : freeGB < 3 ? PP_HW_LIMITS.Normal : null;
+  if (!cap) return L;
+  const T = { ...L };
+  for (const k of ['checks', 'tabs', 'decode']) T[k] = Math.max(1, Math.min(T[k], cap[k]));
+  T.dl = Math.max(T.checks + 1, Math.min(T.dl, cap.dl));
+  T.ram = cap.ram; T.trim = freeGB < 1.5 ? 'very little memory free' : 'little memory free';
+  return T;
+}
 async function ppHardware() {
   const api = globalThis.browser || globalThis.chrome;
   const nav = globalThis.navigator || {};
   let cores = nav.hardwareConcurrency || 4;
   let memGB = nav.deviceMemory || 0;          // the browser rounds this and stops at 8
-  let freeGB = null;
+  let freeGB = null, memKnown = false;
   try { if (api.system && api.system.cpu) cores = (await api.system.cpu.getInfo()).numOfProcessors || cores; } catch (e) { /* not allowed */ }
   try {
     if (api.system && api.system.memory) {
       const m = await api.system.memory.getInfo();
-      memGB = Math.round(m.capacity / 1073741824);
+      memGB = Math.round(m.capacity / 1073741824); memKnown = memGB > 0;
       freeGB = Math.round(m.availableCapacity / 1073741824 * 10) / 10;
     }
   } catch (e) { /* not allowed */ }
   if (!memGB) memGB = 8;
   const ua = nav.userAgent || '';
   const system = /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /CrOS/.test(ua) ? 'Chromebook' : 'Linux PC';
-  const auto = cores >= 8 && memGB >= 8 ? 'Strong' : cores >= 4 && memGB >= 4 ? 'Normal' : 'Light';
+  const auto = ppHwAuto(cores, memGB, memKnown);
   let choice = 'auto';
   try { choice = ((await api.storage.local.get('ppHw')).ppHw || {}).choice || 'auto'; } catch (e) { /* default */ }
   const level = choice === 'auto' ? auto : choice;
-  return { cores, memGB, freeGB, system, auto, choice, level, limits: ppHwLimits(level, cores, memGB) };
+  return { cores, memGB, freeGB, system, auto, choice, level, limits: ppHwTrim(ppHwLimits(level, cores, memGB), freeGB) };
 }
 
 // Is the computer busy right now? Call it about every 30 seconds with the same state object.
