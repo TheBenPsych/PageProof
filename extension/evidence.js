@@ -19,7 +19,7 @@ const PP_EVIDENCE = (() => {
       if (!u) continue;
       try {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
-        const r = await fetch(u, { credentials: 'omit', signal: ctl.signal });
+        const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(u, 'pic', { signal: ctl.signal }) : fetch(u, { credentials: 'omit', signal: ctl.signal }));
         clearTimeout(t);
         if (!r.ok) continue;
         const bytes = new Uint8Array(await r.arrayBuffer());

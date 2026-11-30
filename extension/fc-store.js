@@ -166,7 +166,7 @@ const FC = (() => {
     try {
       if (await kept.get(c.id)) return true;
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
-      const r = await fetch(c.img, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+      const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(c.img, 'pic', { referrerPolicy: 'no-referrer', signal: ctl.signal }) : fetch(c.img, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }));
       clearTimeout(t);
       if (!r.ok) return false;
       const type = (r.headers.get('content-type') || '').split(';')[0];

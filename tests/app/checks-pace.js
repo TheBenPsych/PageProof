@@ -83,6 +83,47 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const p5 = await page.evaluate(async () => { await PP_PACE.load(); return typeof keepAcctInfo === 'function' ? (await keepAcctInfo()).now : 'none'; });
   ok(/Instagram until .*too many requests/.test(p5), 'Settings says Instagram is resting and why');
 
+  // ---- 6. 4.94 (detroitnews.com "Access Restricted" in Ben's Edge): every website gets a calm pace,
+  // a robot check makes the whole website rest 6 hours, pictures at most 2 at once per website.
+  let guard = 0, pics = 0, picMax = 0, picNow = 0;
+  await ctx.route('https://www.newsplace.com/**', r => { guard++; r.fulfill({ status: 403, headers: { server: 'AkamaiGHost' }, contentType: 'text/html', body: 'Access Denied' }); });
+  await ctx.route('https://pics.picplace.com/**', async r => { pics++; picNow++; picMax = Math.max(picMax, picNow); await new Promise(x => setTimeout(x, 150)); picNow--; r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }); });
+  await page.evaluate(() => chrome.storage.local.remove('ppSiteRest'));
+  const p6 = await page.evaluate(async () => {
+    await PP_PACE.load();
+    globalThis.PP_PACE_PAGE_GAP = 800;
+    const t0 = Date.now();
+    const a = await PP_PACE.turn('https://www.calmsite.com/a', 0);
+    const b = await PP_PACE.turn('https://img.calmsite.com/b', 0);          // same website, waits its turn (not refused)
+    const waited = Date.now() - t0;
+    globalThis.PP_PACE_PAGE_GAP = 0;
+    const r = await PP_PACE.fetch('https://www.newsplace.com/story', {});
+    await new Promise(x => setTimeout(x, 300)); await PP_PACE.load();
+    const hrs = Math.round((PP_PACE.restUntil('newsplace.com') - Date.now()) / 360000) / 10;
+    const again = await PP_PACE.fetch('https://cdn.newsplace.com/other', {});
+    const why = PP_PACE.rests().find(x => x.site === 'newsplace.com');
+    globalThis.PP_PACE_PIC_GAP = 0;
+    const got = await Promise.all(Array.from({ length: 6 }, (x, i) => ppCalmFetch('https://pics.picplace.com/' + i + '.png', 'pic').then(r => r.status)));
+    const hotlink = PP_PACE.guarded(403, () => '', 'pic'), page = PP_PACE.guarded(403, () => '', 'page'), cf = PP_PACE.guarded(403, n => n === 'cf-mitigated' ? 'challenge' : '', 'pic');
+    return { a, b, waited, status: r && r.status, hrs, again, why: why && why.why, got, hotlink, page, cf, base: ['https://www.bbc.co.uk/x', 'https://a.b.detroitnews.com/y', 'https://m.example.com.au/z'].map(u => PP_PACE.siteOf(u)) };
+  });
+  ok(p6.a && p6.b && p6.waited >= 650, 'any website: one page at a time, the next waits its turn instead of being refused: ' + p6.waited + ' ms');
+  ok(p6.status === 403 && p6.hrs === 6 && p6.again === null && guard === 1 && p6.why === 'robot check', 'an Akamai "Access Denied" makes the whole website rest 6 hours and it is not asked again: ' + JSON.stringify({ s: p6.status, h: p6.hrs, again: p6.again, guard, why: p6.why }));
+  ok(p6.got.every(x => x === 200) && pics === 6 && picMax <= 2, 'pictures: at most 2 at once from one website (most at once: ' + picMax + ')');
+  ok(!p6.hotlink && p6.page === 'blocked' && p6.cf === 'robot check', 'a plain 403 on a picture (no hotlinking) does not rest the site; a page 403 or a Cloudflare challenge does');
+  ok(p6.base.join() === 'bbc.co.uk,detroitnews.com,example.com.au', 'a website and its picture hosts count as one: ' + p6.base.join());
+  // your own tab shows a robot check: PageProof leaves that website alone
+  await page.evaluate(() => chrome.storage.local.remove('ppSiteRest'));
+  await ctx.route('https://www.guardedsite.com/**', r => r.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge', server: 'cloudflare' }, contentType: 'text/html', body: 'Just a moment' }));
+  const tab2 = await ctx.newPage();
+  await tab2.goto('https://www.guardedsite.com/article').catch(() => {});
+  await page.waitForTimeout(1500);
+  const p7 = await page.evaluate(async () => { await PP_PACE.load(); return PP_PACE.resting('https://img.guardedsite.com/a.jpg'); });
+  ok(p7, 'a robot check in your own tab makes PageProof leave that website alone');
+  await tab2.close();
+  const p8 = await page.evaluate(async () => { await PP_PACE.load(); return typeof keepAcctInfo === 'function' ? (await keepAcctInfo()).now : 'none'; });
+  ok(/guardedsite\.com until .*robot check/.test(p8), 'Settings names the resting website and says it showed a robot check: ' + p8.slice(0, 200));
+
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   process.exit(fails ? 1 : 0);
