@@ -56,7 +56,7 @@ async function ntKeepExtraRows() {
     else creditNow = (st.queue.length ? `<b>${plural(st.queue.length, 'credited page')} waiting to be read.</b> ` : '') + (last ? `Last search ${esc(shortDate(last.at))}: ${esc(last.client)}, <span class="mono">${esc(last.words)}</span> (${last.per ? esc(ntPer(last.per)) : plural(last.links, 'page') + ' listed'}).` : 'No searches yet.') + ` One wording on Google and Bing every ${cfg.every} minutes at most.`;
   } catch (e) { /* none */ }
   try {
-    const items = (await PP_WATCH.watchList()).filter(x => !x.off);
+    const items = (await PP_WATCH.watchList(await FC.allCopiesSoft())).filter(x => !x.off);   // 2026-11-30: the last copies at once, Keep searching opens faster
     const busy = items.find(x => x.pend && x.pend.length);
     const lastAt = Math.max(0, ...items.map(x => Date.parse(x.last || 0) || 0));
     watchNow = !items.length ? 'Nothing watched yet. Sites and accounts with 2 or more Stolen copies are added by themselves.'

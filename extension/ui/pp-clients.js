@@ -97,7 +97,7 @@ V.clients = async () => {
     .sort((a, b) => (off(a) - off(b)) || (state.cSort === 'new' ? (nNew[b.name] || 0) - (nNew[a.name] || 0) : state.cSort === 'photos' ? (b.photos || 0) - (a.photos || 0) : (b.priority - a.priority)) || a.name.localeCompare(b.name));
   const sc = await FC.meta.get('scan');
   const skAll = await FC.skipped(), nSkipped = skAll.length, skBy = {}; for (const x of skAll) skBy[x[2] || ''] = (skBy[x[2] || ''] || 0) + 1;
-  const F1 = ((await FC.coverage().catch(() => null)) || {}).first || {}, once = (F1.clients || {});
+  const F1 = ((await FC.coverageSoft(() => { if (state.shown === 'clients') renderAuto(); }).catch(() => null)) || {}).first || {}, once = (F1.clients || {});
   const spC = await FC.speed();
   const rateC = firstPerDay(await FC.keep(), await ppHardware(), F1.week || 0, spC, (await api.storage.local.get('fcLadder')).fcLadder || null);
   const doneBy = Object.fromEntries(firstClientRows(F1).map(r => [r.name, r.left <= 0 ? 'Done' : firstDoneBy(r.need, rateC)]));

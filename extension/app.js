@@ -57,7 +57,34 @@ function showLive(id) {
 let RENDER_N = 0, RENDER_P = null;
 // auto = a redraw nobody clicked for (Keep searching, a check finishing in the background). Copies
 // found and One at a time keep exactly what you are looking at then (4.60).
-function render(keep, auto) { const me = ++RENDER_N; const p = render1(keep, me, !!auto); RENDER_P = p; return p; }
+function render(keep, auto) {
+  const me = ++RENDER_N;
+  const stop = auto ? null : ppLoading(me, !!keep);
+  const p = render1(keep, me, !!auto);
+  RENDER_P = p;
+  if (stop) p.then(stop, stop);
+  return p;
+}
+// Ben, 2026-11-30 (a lag opening Keep searching and All copies): a page that takes a moment to draw
+// never looks frozen. Opening a page: after a fifth of a second its title shows with "Opening…"
+// and a spinner. A click on a page already showing: a thin moving line at the top. Background
+// redraws show nothing.
+function ppLoading(me, keep) {
+  const timer = setTimeout(() => {
+    if (me !== RENDER_N) return;
+    const r = route();
+    if (FRAMES[r]) return;
+    document.body.classList.add('ppbusy');
+    if (keep) return;
+    const name = String(PP_CRUMBS[r] || 'the page').split(' › ').pop().replace(/^All copies found$/, 'All copies');
+    view.classList.remove('still');
+    view.innerHTML = head('', esc(name)) + `<div class="pploading" role="status" aria-live="polite"><span class="ppspin" aria-hidden="true"></span><b>Opening ${esc(name)}…</b><span class="pplwhy" id="ppLoadWhy">Reading your photos and copies.</span></div>`;
+    if (typeof ppPlaceStatus === 'function') ppPlaceStatus();
+    // Still going after 4 seconds: say why, so nobody presses again.
+    setTimeout(() => { const w = document.getElementById('ppLoadWhy'); if (w && me === RENDER_N) w.textContent = 'A big library takes a few seconds the first time. Next time it opens straight away.'; }, 4000);
+  }, 200);
+  return () => { clearTimeout(timer); if (me === RENDER_N) document.body.classList.remove('ppbusy'); };
+}
 const renderAuto = () => render(true, true);
 // The row at the top of the screen stays at the same height after a redraw, even when rows above
 // it came or went (4.60).
@@ -133,6 +160,17 @@ async function render1(keep, me, auto) {
   ppBadges();
 }
 window.addEventListener('hashchange', () => render());
+// 2026-11-30: the mouse is over a menu item: start reading what that page needs, so it opens faster.
+document.getElementById('side').addEventListener('pointerover', e => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || a.dataset.warm) return;
+  a.dataset.warm = '1';   // once per menu drawing
+  const to = a.getAttribute('href');
+  try {
+    if ((to === '#found' || to === '#review') && typeof warmFC === 'function') warmFC();
+    else if ((to === '#keep' || to === '#clients') && FC.coverageSoft) FC.coverageSoft().catch(() => {});
+  } catch (x) { /* only a head start */ }
+});
 const ppDaysSince = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000)); };
 // The number of new copies next to Find copies in the menu.
 async function ppBadges() {

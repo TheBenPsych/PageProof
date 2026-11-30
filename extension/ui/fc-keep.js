@@ -77,7 +77,7 @@ async function keepUpNext(skipId) {
     })();
   }
   const late = Symbol('late');
-  const got = await Promise.race([KEEP_NEXT_P, new Promise(r => setTimeout(() => r(late), 1500))]);
+  const got = await Promise.race([KEEP_NEXT_P, new Promise(r => setTimeout(() => r(late), state.draw && state.draw.auto ? 1500 : 250))]);
   if (got !== late) return got;
   // Not ready yet: draw without it, and once more when it is there.
   KEEP_NEXT_P && KEEP_NEXT_P.then(() => { if (state.shown === 'keep' && (state.keepTab || 'now') === 'now') renderAuto(); });
@@ -101,12 +101,14 @@ async function keepAcctInfo() {
   return { on, now: now + (resting.length ? ' Resting now: ' + resting.join(', ') + '.' : '') };
 }
 
+// 2026-11-30: Keep searching opens with the last numbers at once; fresh ones are drawn when they are in.
+const keepFresh = () => { if (state.shown === 'keep') renderAuto(); };
 V.keep = async () => {
   if (routeArg('start50')) { history.replaceState(null, '', '#keep'); setTimeout(() => ACTS.fifty(), 300); }
   if (routeArg('clients')) history.replaceState(null, '', '#keep?tab=clients');
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverage(), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
+  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
   const alive = !!(st && Date.now() - st.beat < 90000);
   const s = !k.on ? 'off' : store.fcPause ? 'paused' : alive ? st.state : st && st.state === 'closed' ? 'closed' : 'waiting';
