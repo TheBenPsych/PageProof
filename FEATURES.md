@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.3** (30 Nov 2026).
+Last updated: version **4.96.4** (30 Nov 2026).
 
 ---
 
@@ -469,3 +469,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.1 | 30 Nov | Fix: Icons centered in their squares on every page |
 | 4.96.2 | 30 Nov | Fix: Downloads move to their own public page; new Update file; Help pages inside PageProof, no outside links |
 | 4.96.3 | 30 Nov | Fix: Answers and Stop searching show at once |
+| 4.96.4 | 30 Nov | Fix: Sweep of Stolen sites removed (found nothing in 30 days) |
