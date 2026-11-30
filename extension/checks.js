@@ -104,7 +104,7 @@ const PP_CHECKS = (() => {
     if (!/^https?:/i.test(c.url || '')) return { at, ok: false, why: 'No web address' };
     let html = '', final = c.url;
     try {
-      // 4.64 (Ben): Instagram pages at most one every 30 seconds, none while a site rests after a 429.
+      // 4.64 : Instagram pages at most one every 30 seconds, none while a site rests after a 429.
       if (globalThis.PP_PACE && !(await PP_PACE.turn(c.url))) return { at, ok: false, paced: true, why: PP_PACE.nameOf(PP_PACE.siteOf(c.url)) + ' asked PageProof to slow down. It is read again later.' };
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
       const r = await fetch(c.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
@@ -162,7 +162,7 @@ const PP_CHECKS = (() => {
       siteName: meta('og:site_name'), title: clean(meta('og:title') || (doc.querySelector('title') || {}).textContent || '').slice(0, 160),
     };
   }
-  // 4.35 (Ben): a social post that shares an article shows a link preview card (the article's
+  // 4.35 : a social post that shares an article shows a link preview card (the article's
   // title, picture and site). Its picture is the article's, not one the account posted. Returns
   // { site, pic, only } or null: only = the post has no picture of its own besides the card.
   function linkCard(doc, html, url, ogPic) {

@@ -59,7 +59,7 @@ const RS_JOB = (() => {
       id: 'rs' + Date.now() + Math.random().toString(36).slice(2, 5), created: new Date().toISOString(), engines,
       speed: opts.speed || (opts.kind === 'keep' ? 'careful' : s.speed), closeTabs: true, kind: opts.kind || 'new', folder: opts.kind === 'fifty', auto: !!opts.auto, started: false,
       // Searches you start (New search, today's 50, photos picked in Your photos) run in the pinned
-      // Keep searching tab, not in the page you started them from (4.11, Ben).
+      // Keep searching tab, not in the page you started them from (4.11).
       bg: opts.kind !== 'keep',
       limits: { tabs: hw.limits.tabs, checks: hw.limits.checks },
       pics: pics.map((p, i) => ({ ...p, i, links: [], runs: Object.fromEntries(engines.map(e => [e, { state: 'wait' }])) })),
@@ -72,7 +72,7 @@ const RS_JOB = (() => {
     try { await prune(); } catch (e) { /* ignore */ }
     return job;
   }
-  // How long searches are kept (4.53.1, Ben). Before, only the last 40 searches were kept, so on a
+  // How long searches are kept (4.53.1). Before, only the last 40 searches were kept, so on a
   // busy day Keep searching's one-photo searches pushed every big search out of All searches in
   // under an hour. Now the two are kept apart:
   //  - big searches (New search, Today's 50, photos you picked): 90 days, at most 300
@@ -100,7 +100,7 @@ const RS_JOB = (() => {
   }
   // Hand a search to the small pinned Keep searching tab, which runs it in the background (one big
   // search at a time, in the order they were started), so no page has to stay open and no new tab
-  // pulls you away from your work (4.11, Ben). Inside the full PageProof page you then see its
+  // pulls you away from your work (4.11). Inside the full PageProof page you then see its
   // progress (app.html#results?job=ID); from anywhere else nothing opens: All searches shows it.
   async function queue(id) {
     const q = (await api.storage.local.get('fcBgJobs')).fcBgJobs || [];

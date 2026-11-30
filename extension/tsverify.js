@@ -2,7 +2,7 @@
 //  1. the receipt is about this exact fingerprint list,
 //  2. the receipt's contents weren't altered,
 //  3. the digital signature is valid for the certificate inside the receipt.
-// (Checking that certificate against the service's official root is done with openssl; see VERIFYING.md.)
+// (Checking that certificate against the service's official root is done with openssl; see help/VERIFYING.md.)
 const PP_TSVERIFY = (() => {
   // --- A tiny reader for DER (the binary format these receipts use) ---
   function parse(bytes, pos = 0) {

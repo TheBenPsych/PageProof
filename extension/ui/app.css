@@ -728,7 +728,7 @@ dd q{quotes:"“" "”";font-style:italic}
 .rstep.done label b{text-decoration:line-through;color:var(--muted)}
 
 /* =====================================================================================
-   4.5 wide screens (Ben's picks 1, 2, 4, 5, 6): pages fill the window; on big windows the
+   4.5 wide screens (picks 1, 2, 4, 5, 6): pages fill the window; on big windows the
    details panel is wider, row pictures are bigger, row facts sit in lined-up columns and
    Home spreads into three columns. Sizes follow the page's own width (container "pg").
    ===================================================================================== */
@@ -757,7 +757,7 @@ dd q{quotes:"“" "”";font-style:italic}
   .homemain>*{break-inside:avoid;margin-bottom:20px}
 }
 
-/* ==============================================================================   4.7 calmer Copies found + details panel (Ben's picks 1-6, 8-12, 15, 16).
+/* ==============================================================================   4.7 calmer Copies found + details panel (picks 1-6, 8-12, 15, 16).
    Panel: pictures first, "Look at these", four tabs, answers pinned at the bottom.
    List: number tiles, one tidy filter line, lines-up bar, quiet icons, picked columns.
    ===================================================================================== */

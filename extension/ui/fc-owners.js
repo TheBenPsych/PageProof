@@ -188,7 +188,7 @@ V.who = async () => {
   const name = (g && g.name) || (f.names || [])[0] || '';
   const enc = encodeURIComponent;
   const base = FC.baseOf(w.site), q = name || f.siteName || base;
-  // 5b (Ben's way, in the firm's order): names it goes by, then brand to company, then is it active.
+  // 5b (the chosen way, in the firm's order): names it goes by, then brand to company, then is it active.
   // Ticks are kept per site on this computer.
   const research = await ntResearch(w, f, base, name, q);
   if (!f0) return `${hd}${form}<div class="grid g2"><section class="card pad" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><h2>${esc(w.site)}</h2><p class="muted" style="margin:0">Not read yet. PageProof opens the home page, the page with the copy, and the About, Contact and Privacy pages, and reads the domain record.</p><button class="btn primary" data-act="whoread"${state.whoBusy ? ' disabled data-why="PageProof is already reading a site. Wait a moment."' : ''}>${state.whoBusy ? 'Reading the site…' : 'Read the site now'}</button></section>

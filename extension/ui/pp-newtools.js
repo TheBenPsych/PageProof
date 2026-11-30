@@ -1,9 +1,9 @@
-// New tools and tabs (Ben's picks, 2026-11-24):
+// New tools and tabs (picks, 2026-11-24):
 //  1. Copies found › Credit search   (#credit)   PP_WATCH credit line search
 //  2. Copies found › Watching        (#watching) PP_WATCH watch list
 //  3. Registrations (inside Clients and photos, ui/pp-clients.js): photos with copies but no VA number yet
 //  5. Site panel and Who's behind this site: names it goes by, brand to company, is it active
-//     (Ben's way of finding the company behind a site; only actively registered companies are pursued)
+//     (the chosen way of finding the company behind a site; only actively registered companies are pursued)
 const NT = { regTab: 'none', regMore: 200, creditOpen: '' };
 const ntDate = iso => { if (!iso) return ''; const d = new Date(typeof iso === 'number' ? iso : iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US'); };
 async function ntCopy(text, what) {
@@ -19,7 +19,7 @@ async function ntKeepNote() {
 const ntPer = per => { const p = Object.entries(per || {}); return p.length ? p.map(([e, n]) => (PP_WATCH.ENG_NAME[e] || e) + ' listed ' + n).join(', ') : 'Nothing listed'; };
 
 // ================================================================ Extra searches: progress and "is it worth it?"
-// (Ben, 2026-11-25: "We need stats for almost everything".) Credit search and Watching each
+// (2026-11-25: "We need stats for almost everything".) Credit search and Watching each
 // count what they did and how long it took, in PP_STATS (numbers only). The same numbers show on
 // Keep searching (last 7 days) and on Settings › How PageProof is doing (Today / 7 / 30 days).
 function ntExtraRows(D) {
@@ -60,7 +60,7 @@ async function ntKeepExtraRows() {
   return ntExtraRows(await ntStatsDays(7)).map(r => ({ ...r, now: now[r.k], href: link[r.k] }));
 }
 
-// ================================================================ 4. Legal portal card (Ben, 2026-11-25)
+// ================================================================ 4. Legal portal card (2026-11-25)
 // The firm's "Add Infringement" form, field for field and in its order, filled from the copy, so
 // each value can be copied straight into the portal. Nothing is sent anywhere: it only copies.
 const ntBare = u => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/[#?].*$/, '').replace(/\/+$/, '').toLowerCase();
@@ -80,7 +80,7 @@ async function ntPortalValues(c, p, reg) {
   const pf = c.pf && c.pf.ok ? c.pf : null;
   const kinds = (await FC.meta.get('siteKinds')) || {};
   const kind = kinds[FC.baseOf(c.site)] || '';
-  // The portal's drop-down choices (Ben's screenshots, 2026-11-25), so the card says exactly which to pick.
+  // The portal's drop-down choices (the team lead's screenshots, 2026-11-25), so the card says exactly which to pick.
   const useKind = c.use || FC.useOf(c);
   const sells = !!(pf && pf.sells && (pf.sells.product || pf.sells.cart || pf.sells.price));
   const commercial = useKind === 'shop' || sells || kind === 'company';
@@ -199,7 +199,7 @@ async function ntRegRows() {
 // The Registrations panel is drawn in ui/pp-clients.js (calm look): it lives inside Clients and photos.
 
 
-// ================================================================ 5. Find the company (Ben's way)
+// ================================================================ 5. Find the company (the chosen way)
 // Names it goes by → brand to company → is it active. The firm only pursues companies that are
 // actively registered, so every site gets the firm's own status words, the same ones the firm's
 // system uses: Seemingly viable, Not a viable entity, Not checked yet.

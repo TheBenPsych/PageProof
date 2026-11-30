@@ -1,4 +1,4 @@
-// 4.47 (Ben's pick): your own real test set for the photo checker.
+// 4.47 (pick): your own real test set for the photo checker.
 // Every time you Remove a copy the checker called Same photo, or press "It is a copy" on one it
 // threw out (4.52: and every Stolen, Licensed or removed Maybe too, so both kinds of answer are kept), PageProof keeps a small pair (your photo and theirs, at most 800 pixels) in
 // Documents\PageProof\checker-tests, on this computer only. Nothing is uploaded and nothing goes

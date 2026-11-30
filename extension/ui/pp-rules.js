@@ -1,4 +1,4 @@
-// 4.43 Copies found (Ben's picks): rule suggestions above the list and the weak Maybes note on
+// 4.43 Copies found (picks): rule suggestions above the list and the weak Maybes note on
 // Home (the sweep of Stolen sites was removed on 2026-11-30). The work itself is in fc-rules.js. Loaded after ui/fc-found.js and ui/pp-checkup.js.
 (() => {
   let SUG = [];

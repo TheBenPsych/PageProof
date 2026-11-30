@@ -8,8 +8,8 @@
 const PP_SOCIAL = (() => {
   const api = typeof browser !== 'undefined' ? browser : chrome;
   // site -> [name, short label, colour]. A site covers its sub-sites (m.facebook.com).
-  // 4.25.0: Ben's fixed list. ONLY these platforms count as social media (16: Reddit was taken
-  // out because it is a forum, and Ben never pursues forums; its links are dropped entirely).
+  // 4.25.0: the team lead's fixed list. ONLY these platforms count as social media (16: Reddit was taken
+  // out because it is a forum, and the team lead never pursues forums; its links are dropped entirely).
   // Every other site (Naver Blog, note, Twitch, Quora, Medium, Flickr, chat apps...) is a normal website.
   const SITES = {
     'youtube.com': ['YouTube', 'YT', '#C22222'], 'youtu.be': ['YouTube', 'YT', '#C22222'], 'youtube-nocookie.com': ['YouTube', 'YT', '#C22222'],
@@ -331,7 +331,7 @@ const PP_SOCIAL = (() => {
   // account" opens from the profile's menu, so the reader clicks it there.
   function profilePages(acct) {
     if (!acct || !acct.url) return [];
-    // 4.30.2 (Ben): X, Instagram and Threads put everything useful in the bio on the profile itself;
+    // 4.30.2 : X, Instagram and Threads put everything useful in the bio on the profile itself;
     // their "About this account" almost never adds anything, so only the profile is opened (one
     // page per account, which also keeps them from blocking you). Facebook keeps its Page
     // transparency page: it often names the owner and the country.
@@ -370,7 +370,7 @@ const PP_SOCIAL = (() => {
     const badge = [...document.querySelectorAll('[aria-label*="erified" i], [title*="erified" i], [data-testid="icon-verified"]')].filter(near).map(e => e.getAttribute('aria-label') || e.getAttribute('title') || 'verified').slice(0, 4);
     const links = [...new Set([...top.querySelectorAll('a[href]')].map(a => a.href))].slice(0, 120);
     const buttons = [...new Set([...top.querySelectorAll('a, button, [role="button"]')].map(e => (e.innerText || e.getAttribute('aria-label') || '').trim()).filter(t => t && t.length <= 30))].slice(0, 120);
-    // 4.24 (Ben): X puts the profile's own facts in fixed places. Its page data also holds the
+    // 4.24 : X puts the profile's own facts in fixed places. Its page data also holds the
     // signed-in viewer and suggested accounts, so on X only these places are read.
     let x = null;
     if (/(^|\.)(x|twitter)\.com$/.test(location.hostname)) {
@@ -401,7 +401,7 @@ const PP_SOCIAL = (() => {
     return { who, own, h1, url: location.href, title: document.title, desc: meta('og:description') || meta('description'), ogTitle: meta('og:title'), text: (document.body ? document.body.innerText : '').slice(0, 30000), about, data, badge, links, buttons, x };
   }
 
-  // ---------- quiet lookup tabs (4.20, Ben) ----------
+  // ---------- quiet lookup tabs (4.20) ----------
   // Pages PageProof opens in your browser to see who is behind an account or post open as a small
   // pinned tab at the left of the tab bar, in the background, showing the PageProof logo and
   // "checking owner", and close by themselves when the check is done (like the search tabs).
@@ -425,13 +425,13 @@ const PP_SOCIAL = (() => {
   const brandQuiet = id => api.scripting.executeScript({ target: { tabId: id }, func: brandTab, args: [LOGO, QUIET_TITLE], injectImmediately: true }).catch(() => {});
   // Opens url quietly and waits until it has loaded (at most ms). Returns the tab.
   async function openQuiet(url, ms = 25000) {
-    // 4.64 (Ben): Instagram at most one page every 30 seconds for all of PageProof, none while a
+    // 4.64 : Instagram at most one page every 30 seconds for all of PageProof, none while a
     // site rests after "too many requests" (429).
     if (globalThis.PP_PACE && !(await PP_PACE.turn(url))) { const e = new Error('paced'); e.paced = true; throw e; }
     let win;
     try { const me = await api.tabs.getCurrent(); if (me) win = me.windowId; } catch (e) { /* not in a tab */ }
     const tab = await ppOpenSearchTab(url, win);   // the searching window, or pinned (4.57)
-    QUIET.add(tab.id); ppLightTab(tab.id, url);   // lighter page (Ben's pick, 2026-11-30)
+    QUIET.add(tab.id); ppLightTab(tab.id, url);   // lighter page (pick, 2026-11-30)
     await new Promise(res => {
       const t = setTimeout(done, ms);
       function done() { clearTimeout(t); api.tabs.onUpdated.removeListener(on); res(); }
@@ -445,7 +445,7 @@ const PP_SOCIAL = (() => {
     return tab;
   }
   const closeQuiet = tab => { if (tab) { QUIET.delete(tab.id); api.tabs.remove(tab.id).catch(() => {}); } };
-  // 4.30.2 (Ben): Pause or Off closes every quiet tab straight away, and a read in progress stops
+  // 4.30.2 : Pause or Off closes every quiet tab straight away, and a read in progress stops
   // (it is not counted as a failed read, so it is simply done again after Resume).
   const QUIET = new Set();
   const halt = { on: false };
@@ -473,18 +473,18 @@ const PP_SOCIAL = (() => {
   const CAT_CREATOR = /creator|artist|photograph|blogger|influencer|public figure|musician|band|author|writer|athlete|comedian|personal blog|gamer|model|actor|dj\b|video creator|digital creator/i;
   const CAT_NEWS = /news|media|magazine|newspaper|broadcast|journalist|publisher|tv (network|channel|show)|radio station|media\/news/i;
   const CAT_FAN = /fan page|fan club|meme|community$/i;
-  // 4.24 (Ben): anyone holding or running for any public office is a Government account. Ben never
+  // 4.24 : anyone holding or running for any public office is a Government account. the team lead never
   // wants these, so they are hidden from Copies found unless "Show government" is on.
   const GOV_WORDS = /\b(congress(?:wo)?man|congressperson|member of congress|(?:u\.?s\.?|state) (?:senator|representative|rep\.?)|senator|assembly(?:wo)?man|assembly ?member|council(?:wo)?man|council ?member|councilmember|councillor|councilor|city council|county (?:commissioner|executive|legislator|clerk)|board of supervisors|alder(?:man|woman|person)|(?:deputy )?mayor|(?:lt\.? |lieutenant )?governor|attorney general|district attorney|comptroller|state treasurer|secretary of state|sheriff|legislator|state rep(?:resentative)?|selectman|freeholder|borough president|public advocate|school board member|candidate|running for|campaign (?:for|account|page)|for (?:congress|senate|state senate|state house|council|city council|mayor|governor|assembly|sheriff|district attorney|da|judge|school board|president|comptroller|public advocate|borough president|treasurer|state rep)|paid for by|elected official|government (?:official|organi[sz]ation|agency|account)|politician|political candidate|official (?:account|page) of the (?:city|county|state|town|office)|white house|house of representatives|state legislature)\b/i;
   const GOV_NAME = /^(?:rep|sen|gov|mayor|senator|congress(?:wo)?man|council(?:wo)?man|councilmember|assembly(?:wo)?man|cm|commissioner|judge|sheriff)\.?\s/i;
-  // 4.35 (Ben: "Politicians we always want filtered out"): more ways an office shows. Rep. Jim
+  // 4.35 ("Politicians we always want filtered out"): more ways an office shows. Rep. Jim
   // Jordan's bio says "Proudly serving Ohio's beautiful Fourth District. Chairman @JudiciaryGOP".
   const GOV_MORE = /(?:\b(?:proudly )?(?:serving|represent(?:ing|s)?)\b[^.\n]{0,50}\b(?:district|county|ward|parish|constituents)\b|\b(?:\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|at-large) (?:congressional |senate |assembly |council |house |legislative )?district\b|\((?:R|D|I)[-–‑]\s?[A-Z][A-Za-z.]{1,13}\)|\b(?:R|D)[-–‑](?:A[LKZR]|C[AOT]|DE|FL|GA|HI|I[DLNA]|K[SY]|LA|M[EDAINSOT]|N[EVHJMYCD]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[TA]|W[AVIY])\b|@\w+(?:GOP|Dems)\b|\bchair(?:man|woman)? of the (?:house|senate)\b|\b(?:house|senate) (?:judiciary|appropriations|armed services|oversight|intelligence|foreign affairs|budget|finance) committee\b|\bu\.?s\.? (?:house|senate)\b)/i;
   // Handles that start with an office: @RepJimJordan, @SenSchumer, @GovKathyHochul, @MayorAdams.
   const GOV_HANDLE = /^@?(?:Rep|Sen|Senator|Gov|Governor|LtGov|Mayor|Congressman|Congresswoman|Councilman|Councilwoman|Councilmember|CM|Assemblyman|Assemblywoman|AsmMember|Comptroller|AG)[A-Z_]/;
   const isGovText = t => GOV_WORDS.test(t || '') || GOV_MORE.test(t || '');
   const govMatch = t => ((String(t || '').match(GOV_WORDS) || String(t || '').match(GOV_MORE) || [''])[0]);
-  // 4.35 (Ben): a person's own account: just a name, no company, no contact, no website.
+  // 4.35 : a person's own account: just a name, no company, no contact, no website.
   // "Fredric U. Dicker", "Claire Langoulant ⚜️♛", "Fredia Wright (Ernst)". Not "Brooklyn Paper".
   const NOT_PERSON = /\b(news|paper|times|post|daily|weekly|tribune|journal|media|tv|radio|magazine|press|gazette|herald|report|official|team|group|club|society|association|foundation|church|school|university|college|city|county|state|department|dept|office|center|centre|museum|gallery|studio|studios|photos?|photography|pics|images|films?|records|music|band|shop|store|inc|llc|ltd|co|company|agency|network|channel|show|podcast|fans?|world|hub|nation|united|america|american|usa|nyc|ny|la|official)\b/i;
   function personName(n) {
@@ -527,7 +527,7 @@ const PP_SOCIAL = (() => {
     return out;
   }
   // The account's type, all things known put together (4.35). Order: what you set by hand, then
-  // government (from the link, name or profile; Ben never wants them), then what the profile
+  // government (from the link, name or profile; the team lead never wants them), then what the profile
   // read found, then "just a person's name" worked out again from the details already read (so
   // accounts read before 4.35 need no new read), then what the link alone says.
   function kindOf(acct, info, title, mine) {
@@ -544,7 +544,7 @@ const PP_SOCIAL = (() => {
     }
     return q;
   }
-  // 4.35 (Ben): a link preview is not a posted picture. When someone shares an article, LinkedIn,
+  // 4.35 : a link preview is not a posted picture. When someone shares an article, LinkedIn,
   // X and Facebook show a card with the article's picture; that picture lives at its own kind of
   // address. Returns the platform's word for it, or ''.
   function cardPic(u) {
@@ -583,7 +583,7 @@ const PP_SOCIAL = (() => {
     const tr = noCopyright(pages.filter(p => p.kind === 'transparency').map(p => p.text || '').join('\n') + '\n' + pages.map(p => p.about || '').join('\n'));
     const isX = plat === 'x.com' || plat === 'twitter.com';
     // On X the page's data is the viewer's and suggested accounts', not this profile's (4.24).
-    // 4.30.1 (Ben: his own name showed on other Instagram accounts): the page's data holds the
+    // 4.30.1 (his own name showed on other Instagram accounts): the page's data holds the
     // signed-in viewer too. Instagram, Threads, TikTok: only data within the viewed account's own
     // block is used. Facebook: its data is not used at all (the page text and heading are).
     const SCOPED = /^(instagram\.com|threads\.net|threads\.com|tiktok\.com)$/.test(plat);
@@ -610,7 +610,7 @@ const PP_SOCIAL = (() => {
     }
     if (/\/groups\//.test(acct.url || '')) f.fw = 'members';
     // Verified: the site's own data first, then a check badge next to the name.
-    // 4.24 (Ben): the kind of check matters. X: blue = paid (X Premium), gold = an organisation
+    // 4.24 : the kind of check matters. X: blue = paid (X Premium), gold = an organisation
     // X verified, grey = government. Instagram/Facebook/Threads: Meta shows one check for both
     // paid Meta Verified and earned verification ('meta'), 'paid' when the data says Meta Verified.
     // TikTok, YouTube and the rest give their check out themselves ('yes').
@@ -646,7 +646,7 @@ const PP_SOCIAL = (() => {
     f.address = owner.slice(1).find(l => /\d/.test(l) && /,/.test(l)) || '';
     f.country = (after(/(?:Account based in|Based in|Primary country\/region location for people who manage this Page|Country\/region location for people who manage this Page|Country\/region)\s*(?:includes)?\s*:?\s*\n?\s*(?:includes:?\s*\n?\s*)?([^\n]{2,60})/i)[0] || '').replace(/\s*\(\d+\)$/, '').trim();
     if (f.country && (!/^[A-Z][A-Za-z .,'()&-]{1,59}$/.test(f.country) || /^includes/i.test(f.country))) f.country = '';
-    // 4.24 (Ben): else the place on the profile ("Boston, MA, United States", "Lives in Austin, Texas").
+    // 4.24 : else the place on the profile ("Boston, MA, United States", "Lives in Austin, Texas").
     if (!f.country) {
       const det = /(?:^|\n)\s*(?:Details|Intro)\s*\n((?:.*\n?){1,6})/.exec(text);
       const lines = det ? det[1].split('\n').map(l => l.replace(/^(Lives in|From|Based in)\s+/i, '').trim()) : [];
@@ -696,14 +696,14 @@ const PP_SOCIAL = (() => {
       : webHost && GOV_SITE.test(webHost) ? 'a campaign or government website (' + webHost + ')'
       : '';
     if (govWhy) { f.gov = govWhy; set('Government', 'sure'); }
-    // 4.35 (Ben): a person's own account. Facebook shows "162 friends" and "Personal details" only
+    // 4.35 : a person's own account. Facebook shows "162 friends" and "Personal details" only
     // on a person's profile (Pages show likes and followers); LinkedIn /in/ is always a person.
     const qt = quickType(acct);
     if (qt && qt.type !== 'Government') { f.personWhy = qt.type === 'Person' ? qt.why : ''; set(qt.type, qt.sure); }
     if (plat === 'facebook.com' && !/(?:^|\n)\s*Page\s*·/.test(text) && (/(?:^|\n)\s*[\d.,]+\s?[KkMm]?\s+(?:mutual\s+)?friends\b/.test(top) || /(?:^|\n)\s*Personal details\s*(?:\n|$)/.test(text))) { f.personWhy = /friends/.test(top) ? 'a friends count (only personal profiles have friends)' : '"Personal details" (only personal profiles have them)'; set('Person', 'sure'); }
     if (f.verified === 'gold' || f.verified === 'grey') set('Organisation', 'sure');
     if (f.company) set('Business', 'sure');
-    // 4.49.2 (Ben): on X anyone can switch on a "professional" category ("Entertainment &
+    // 4.49.2 : on X anyone can switch on a "professional" category ("Entertainment &
     // Recreation") with one tap, personal accounts too, so it is a sign at most, never the answer.
     if (cat && selfCat(plat, cat)) { if (BIZ_WORDS.test(cat)) f.signs.push('a business category ("' + cat + '")'); }
     else if (cat) {
@@ -743,7 +743,7 @@ const PP_SOCIAL = (() => {
 })();
 if (typeof self !== 'undefined') self.PP_SOCIAL = PP_SOCIAL;
 
-// 4.57 (Ben): where search tabs open. By default every search tab (Keep searching, Google Lens,
+// 4.57 : where search tabs open. By default every search tab (Keep searching, Google Lens,
 // Yandex, Bing, "checking owner") goes into one separate minimized "PageProof searching" window,
 // so the main window stays clear. Settings can switch back to the old pinned tabs. The
 // background worker owns that window; pages ask it for its number. null = use pinned tabs.
@@ -793,7 +793,7 @@ async function ppShowTab(tabId) {
   await api.windows.update(t.windowId, w && w.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
   return t;
 }
-// Lighter search pages (Ben's pick, 2026-11-30): in PageProof's own search tabs only, videos,
+// Lighter search pages (pick, 2026-11-30): in PageProof's own search tabs only, videos,
 // web fonts and ads are not loaded, so the pages draw with less work. Pictures and the page itself
 // load as normal (they are what PageProof reads). Your own tabs are never touched. The rules go
 // with the tab (the background removes them when it closes, and the browser on restart).

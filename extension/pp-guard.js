@@ -1,4 +1,4 @@
-// Safety nets that every PageProof page (and the background) loads first (4.39, Ben's picks):
+// Safety nets that every PageProof page (and the background) loads first (4.39, the chosen picks):
 //  1. Room to grow: asks the browser to keep PageProof's data ("persist"), and notices when a
 //     save to the browser's storage fails. Most saves ignore their errors, so before this a full
 //     storage meant changes quietly stopped saving. The last failure is kept (outside that

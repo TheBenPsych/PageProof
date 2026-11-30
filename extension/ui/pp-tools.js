@@ -186,7 +186,7 @@ V.tools = async () => {
       <div class="tn-side">${pdToolCard()}
       <section class="card tn-recent" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}</section></div></div></div>`;
 };
-// 4.94 (Ben's pick 9): Post date finder. Paste a post link: LinkedIn, X and TikTok dates come out
+// 4.94 (pick 9): Post date finder. Paste a post link: LinkedIn, X and TikTok dates come out
 // of the post number at once; a Facebook link is opened in a quiet tab (signed in) to read it.
 const PDT = { url: '', r: null, busy: false, none: false };
 function pdToolResult() {

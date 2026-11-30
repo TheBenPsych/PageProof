@@ -3,7 +3,7 @@
 // even when the link doesn't show it, and the live page preview gives way to "The post".
 // Loaded after ui/fc-found.js (uses its state, FCD, LIST, HIST, answers and toasts).
 Object.assign(state, { fTab: 'web', tabSaved: {}, fPlat: 'Any', fAcct: '', sView: 'copies', acctEdit: '', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', aSort: 'stolen', fGov: false, fPerson: false });
-// 4.24 (Ben): government accounts are hidden unless "Show government" is on (remembered).
+// 4.24 : government accounts are hidden unless "Show government" is on (remembered).
 api.storage.local.get(['ppShowGov', 'ppShowPerson']).then(st => { if (st && st.ppShowGov) state.fGov = true; if (st && st.ppShowPerson) state.fPerson = true; }).catch(() => {});
 
 const isSoc = c => c.use === 'social';
@@ -21,7 +21,7 @@ const postWord = c => platOf(c).name + ' ' + (KIND_WORD[PP_SOCIAL.postKind(c.url
 const FROM = { link: 'the link itself', short: 'the short link\'s real address', public: 'the site\'s public post info', page: 'the post page\'s own info', browser: 'the post opened in your browser', you: 'you typed it' };
 const sureTag = a => a.from === 'you' ? '<span class="tag grey">set by you</span>' : a.sure === 'likely' ? '<span class="tag warn" title="Read from the page\'s text. Check it once.">likely</span>' : '<span class="tag blue">sure</span>';
 // The key used to count and remember an account, with linked accounts (the same person) folded together.
-// 4.24 (Ben): the account's real name ("Matt Thibodeau") leads, with the handle or number from
+// 4.24 : the account's real name ("Matt Thibodeau") leads, with the handle or number from
 // the link ("61580282979353", "channel/UC...") smaller beside it. The name comes from the profile.
 function acctName(a) {
   if (!a) return '';
@@ -126,11 +126,11 @@ async function readAcctInfoNow(acct) {
 // 4.35: Facebook accounts read before 4.35 are read once more (a person's profile shows a friends count).
 const infoDue = (i, a) => !i || (i.ok && !i.v) || staleInfo(i, a) || (i.ok && (i.v || 0) < 5 && !i.type && a && a.plat === 'facebook.com') || (i.ok ? Date.now() - Date.parse(i.at) > 90 * 864e5 && (!i.failAt || Date.now() - Date.parse(i.failAt) > 3 * 864e5) : Date.now() - Date.parse(i.failAt || i.at || 0) > 3 * 864e5);
 let infoQueueOn = false;
-// 4.30.2 (Ben): the reader only works while Keep searching is on, not paused, and inside its hours,
+// 4.30.2 : the reader only works while Keep searching is on, not paused, and inside its hours,
 // one account a minute. Pause or Off closes its tab at once; Resume carries on with the next account.
 // Keep searching's status shows how far it is ("Reading account details 12 of 80").
 const INFO_GAP = () => globalThis.PP_INFO_GAP ?? 60000;   // the checks make it shorter
-// Hard limits per site (4.30.2, Ben: X stopped loading after many profiles in a row). X at most one
+// Hard limits per site (4.30.2, the team lead: X stopped loading after many profiles in a row). X at most one
 // profile every 2 minutes and 30 a day; other sites one a minute and 150 a day. Two empty pages in a
 // row from a site (a block, a login wall, a page stuck on its logo) = that site is left alone for 6 hours.
 const SITE_LIMIT = { x: { gap: 2 * 60000, day: 30 }, other: { gap: 60000, day: 150 } };
@@ -229,7 +229,7 @@ api.storage.onChanged.addListener(ch => {
 });
 // The filters on the Social media tab: Verified, Followers, Account type, Country.
 const TYPES = ['Business', 'Creator', 'Organisation', 'Government', 'News or media', 'Fan page', 'Group', 'Person'];
-// Kinds of check (4.24, Ben): paid = X blue / Meta Verified; gold = organisation X verified;
+// Kinds of check (4.24): paid = X blue / Meta Verified; gold = organisation X verified;
 // grey = government; meta = Instagram/Facebook check (paid or earned look the same); yes = the
 // site gave it (TikTok, YouTube...). 'blue' is the old single kind, read before 4.24.
 const verOf = c => { const i = infoOf(c); if (!i || !i.ok || !i.verified) return 'nk'; return i.verified === 'blue' ? (isXAcct(c.acct) ? 'paid' : 'yes') : i.verified; };
@@ -255,14 +255,14 @@ function passAcct(c) {
   if (state.fVer !== 'Any') { const v = verOf(c); if (state.fVer === 'real' ? !REAL_V.includes(v) : v !== state.fVer) return false; }
   if (!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') return false;
   if (!state.fRepost && c.rp && c.rp.state === 'repost') return false;
-  // 4.35 (Ben): a person's own account (just a name, no company or contact) is hidden too.
+  // 4.35 : a person's own account (just a name, no company or contact) is hidden too.
   if (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen') return false;
   if (state.fFol !== 'Any' && PP_SOCIAL.folBand(folOf(c)) !== state.fFol) return false;
   if (state.fType !== 'Any' && typeOf(c) !== state.fType) return false;
   if (state.fCountry !== 'Any' && countryOfAcct(c) !== state.fCountry) return false;
   return true;
 }
-// 4.36.x (Ben: "Socials shows 9 matches but I see none"): copies hidden by the Show government,
+// 4.36.x ("Socials shows 9 matches but I see none"): copies hidden by the Show government,
 // Show reposts and shares and Show personal accounts ticks. The Social media tab number and the
 // Quick filter numbers leave them out, so a number never counts copies you can't see.
 const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && !!c.rp && c.rp.state === 'repost') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
@@ -337,7 +337,7 @@ function typeSetter(c) {
 }
 
 // ---------------------------------------------------------------- finding the account
-// Steps, in order (Ben's design, 4.9): A the link, or a short link's real address; B the site's
+// Steps, in order (the team lead's design, 4.9): A the link, or a short link's real address; B the site's
 // public post info (TikTok, YouTube, X, Reddit, Pinterest...); C the post page's own tags.
 // D (your signed-in browser) and E (you type it) are buttons, never automatic.
 const FIND_BUSY = new Set();
@@ -451,7 +451,7 @@ function socLine(c) {
 }
 // Websites tab: a website showing an embedded social post names the account.
 const embedTag = c => c.pf && Array.isArray(c.pf.embeds) && c.pf.embeds.length ? `<span class="tag grey" title="${esc(c.pf.embeds.map(e => e.handle).join(', '))}">Embedded post by ${esc(c.pf.embeds[0].handle)}${c.pf.embeds.length > 1 ? ' +' + (c.pf.embeds.length - 1) : ''}</span>` : '';
-// 4.94 (Ben): when the post went up, and where PageProof read it. Facebook and LinkedIn hide it.
+// 4.94 : when the post went up, and where PageProof read it. Facebook and LinkedIn hide it.
 const pdUp = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 function postDateBox(c) {
   if (typeof PP_POSTDATE === 'undefined') return '';
@@ -683,7 +683,7 @@ function platChips(xs) {
 }
 function passMainNoAcct(c) { const k = ['fVer', 'fFol', 'fType', 'fCountry', 'fRepost'], was = k.map(x => state[x]), g = [state.fGov, state.fPerson]; k.forEach(x => { state[x] = x === 'fRepost' ? true : 'Any'; }); state.fGov = true; state.fPerson = true; try { return passMain(c); } finally { k.forEach((x, i) => { state[x] = was[i]; }); [state.fGov, state.fPerson] = g; } }
 
-// ---------------------------------------------------------------- reposts and shares (4.32, Ben)
+// ---------------------------------------------------------------- reposts and shares (4.32)
 // A copy found on an account page is checked in your browser: PageProof finds the exact post, and
 // tells you when it is only a share or repost of someone else's post (repost.js). Reposts are hidden
 // unless "Show reposts and shares" is ticked, and point to the original post. Never answered for you.

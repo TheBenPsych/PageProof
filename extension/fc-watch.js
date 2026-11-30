@@ -1,4 +1,4 @@
-// New tools (Ben's picks, 2026-11-24): Credit line search and the Watch list.
+// New tools (picks, 2026-11-24): Credit line search and the Watch list.
 //
 // 1. Credit line search. Now and then, in Keep searching's hours, PageProof asks Google (a normal
 //    text search, in a quiet pinned tab of your browser) for pages that print a client's photo
@@ -122,7 +122,7 @@ const PP_WATCH = (() => {
     due.sort((a, b) => a.t - b.t || a.pri - b.pri);
     return due[0] || null;
   }
-  // The text search engines (Ben, 2026-11-25: Google and Bing; a link both find is read once).
+  // The text search engines (2026-11-25: Google and Bing; a link both find is read once).
   const ENGINES = ['google', 'bing'];
   const ENG_NAME = { google: 'Google', bing: 'Bing' };
   // Each engine's address for a text search (newer than a month after the first search). Tests point it at a local page.
@@ -264,7 +264,7 @@ const PP_WATCH = (() => {
     await putCreditState(s);
     return !!r;
   }
-  // "Search now" (Ben, 2026-11-25): runs right there on the Credit search page, with its own progress,
+  // "Search now" (2026-11-25): runs right there on the Credit search page, with its own progress,
   // not in the Keep searching tab. Every wording of that client is searched, then every page it listed
   // is read. Keep searching's own credit steps wait while it runs (a shared note with a heartbeat).
   const RUN_KEY = 'fcCreditRun';
@@ -340,7 +340,7 @@ const PP_WATCH = (() => {
     return r;
   }
 
-  // 4.64 (Ben): a "Search now" cut off by an update (its page closed with it) carries on in the
+  // 4.64 : a "Search now" cut off by an update (its page closed with it) carries on in the
   // PageProof page that opens next. Only one page takes it (a lock), only if nothing has said it is
   // still running for 90 seconds, and only if it stopped in the last 30 minutes.
   async function resumeRun() {
@@ -374,7 +374,7 @@ const PP_WATCH = (() => {
 
   // ================================================================ 2. Watch list
   const MIN_STOLEN = 2, SEEN_MAX = 500;
-  // Turns (Ben's picks 16, 17, 20): how often a watched site or account is checked, how many new
+  // Turns (picks 16, 17, 20): how often a watched site or account is checked, how many new
   // posts one check reads and how many pictures of each post.
   const TURN_DAYS = { w: 7, m: 30, q: 91 }, TURN_POSTS = { w: 30, m: 15, q: 10 }, TURN_PICS = { w: 6, m: 1, q: 1 };
   const TURN_NAME = { w: 'Every week', m: 'Every month', q: 'Every 3 months' };
@@ -396,7 +396,7 @@ const PP_WATCH = (() => {
   }
   async function watchState() { return (await FC.meta.get('watch')) || { items: {} }; }
   async function putWatch(w) { await FC.meta.set('watch', w); FC.touch('watch'); }
-  // Sites and accounts on the stolen before list with 2 or more links (Ben's pick 22). Only
+  // Sites and accounts on the stolen before list with 2 or more links (pick 22). Only
   // watched after you say yes, and then every 3 months, behind everything else.
   let LISTC = null, LIST_AT = 0;
   function listGroups() {
@@ -489,7 +489,7 @@ const PP_WATCH = (() => {
   }
   async function watchNow(key) { const it = (await watchList()).find(x => x.key === key); if (it) await saveItem({ ...it, due: true, off: false }); }
   async function watchDrop(key) { const w = await watchState(); delete w.items[key]; await putWatch(w); }
-  // Stop the check that is running (Ben's pick 3): the posts it has not looked at yet are not
+  // Stop the check that is running (pick 3): the posts it has not looked at yet are not
   // marked as seen, so the next check reads them.
   async function watchStop(key) {
     await api.storage.local.set({ fcWatchStop: { key, at: Date.now() } });   // for a step that is in the middle of its 15 seconds
@@ -502,7 +502,7 @@ const PP_WATCH = (() => {
     endCheck(it, true); stat('watch.stopped');
   }
 
-  // ---- The shared slot (Ben's picks 18, 19, 21, 23). Credit search and Watching take
+  // ---- The shared slot (picks 18, 19, 21, 23). Credit search and Watching take
   // turns in one slot of at most 12 minutes an hour (6 on a Light computer), and Watching has its
   // own share per computer. While Google or Bing rest after a robot check Watching may use as
   // much again, because it never asks them anything. At most 5 social accounts an hour.

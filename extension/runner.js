@@ -84,7 +84,7 @@ const computerBusy = () => ppBusy(S, true);   // waits only when under 5% of the
 const fiftyRunning = f => !!(f && f.beat && f.running !== false && Date.now() - f.beat < 5 * 60000);
 const inHours = (k, d) => FC.inHours(k, d);
 
-// 4.30.2 (Ben): Pause stops everything at once. The one-photo search closes with its search site
+// 4.30.2 : Pause stops everything at once. The one-photo search closes with its search site
 // tabs, a big search (today's 50, New search...) stops and closes its tabs too, and the account
 // details reader closes its tab (ui/fc-social.js). Nothing is lost: the photo that was being
 // searched is still due, and the big search keeps the photos it finished and carries on with the
@@ -167,7 +167,7 @@ async function chores() {
     if (typeof FC_RULES !== 'undefined' && now - (m.weak || 0) > 20 * 3600000) { await FC_RULES.tidyWeak(); ch.weak = now; }
     // 2026-11-30: the sweep of Stolen sites was removed (found nothing in 30 days). Forget its old list once.
     if (!m.sweepGone) { await FC.meta.set('sweeps', null).catch(() => {}); ch.sweepGone = 1; }
-    // New tools (Ben's picks): a credit line search and the watch list, one small step at a time,
+    // New tools (picks): a credit line search and the watch list, one small step at a time,
     // only while Keep searching is on and in your hours. Not waited for: a slow Google page must never
     // hold up the Keep searching tab (PP_WATCH.step skips itself while the last one is still going).
     if (typeof PP_WATCH !== 'undefined' && (await FC.quietOK()).ok) PP_WATCH.step().catch(e => console.warn('PageProof watch:', e));
@@ -204,7 +204,7 @@ async function step() {
     if (BG.id) return status('fifty', 'A big search is running in this tab' + (BG.text ? ' (' + BG.text + ')' : '') + '. You can leave this tab and carry on working.');
     return status('off', 'Keep searching is off. Turn it on in Find copies › Keep searching.');
   }
-  // 4.42 one search line (Ben's pick): a big search (today's 50, New search, photos you picked)
+  // 4.42 one search line (pick): a big search (today's 50, New search, photos you picked)
   // no longer stops Keep searching. Both run; Keep searching goes at half speed meanwhile, and
   // skips the photos the big search is doing.
   const big = !!BG.id || fiftyRunning(st.fcFifty);
@@ -254,7 +254,7 @@ async function step() {
     } catch (e) { console.warn('PageProof Keep searching goal:', e); }
   }
   // Speed-ups: per-site lanes. Google keeps the pace; Yandex and Bing get a photo every half
-  // pace. The speed ladder (Ben's pick, on Faster) makes both lanes faster after every calm hour
+  // pace. The speed ladder (pick, on Faster) makes both lanes faster after every calm hour
   // and slower after a robot check (FC.ladder).
   let gapG = gapMin * 60000, gapF = (on.includes('google') ? gapMin / 2 : gapMin) * 60000, lad = null;
   if (k.ladder !== false && pace === 'Faster' && gapMin <= FC.PACE.Faster) {
@@ -263,7 +263,7 @@ async function step() {
     why = 'speed step ' + (lad.g.step + 1) + ' of ' + (lad.top + 1) + ', 1 photo every ' + secText(lad.gSec);
   }
   if (big) { gapG *= 2; gapF *= 2; why += ', half speed during the big search'; }
-  // Gentle while you use a smaller PC (Ben, 2026-11-30: keep searching no matter what, but slow
+  // Gentle while you use a smaller PC (2026-11-30: keep searching no matter what, but slow
   // down on lower-end PCs): 1.5 times the gap between photos while you're at the PC.
   try {
     const use = await ppGentle();
@@ -278,7 +278,7 @@ async function step() {
   const gAt = S.lastG + gapG, fAt = S.lastF + gapF;
   const gReady = g && !busyE.has('google') && now >= gAt;
   const fReady = fastE.length > 0 && !fastE.some(e => busyE.has(e)) && now >= fAt;
-  // The Google lane takes the next photo in line. The Yandex and Bing lane (Speed-ups, Ben's
+  // The Google lane takes the next photo in line. The Yandex and Bing lane (Speed-ups, the team lead's
   // pick) gives never-searched photos a quick look, in the same order, then re-searches.
   const skip = new Set([...S.skip, ...S.bgSkip, ...S.jobs.map(j => j.photoId)]);
   let lane = null, p = null;
@@ -307,7 +307,7 @@ async function step() {
   const firstTime = !FC.searchedOnce(p);
   const looked = firstTime && p.quickAt && Date.now() - Date.parse(p.quickAt) < 60 * 864e5;
   const engines = lane === 'fast' ? fastE : ['google', ...(fReady && !looked ? fastE : [])];
-  // Look-alike frames (Speed-ups, Ben's pick): frames from the same shoot that look almost the
+  // Look-alike frames (Speed-ups, the chosen pick): frames from the same shoot that look almost the
   // same come along, and every link found is checked against them too.
   let alike = [];
   if (firstTime) {
@@ -328,11 +328,11 @@ async function step() {
   if ((await api.storage.local.get('fcPause')).fcPause) { await stopJob('paused'); return; }
   await status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
   // The other lane may be free straight away (Google busy, Yandex and Bing due). It starts 8
-  // seconds later (Ben's pick, 2026-11-30), so two search pages don't load at the same moment.
+  // seconds later (pick, 2026-11-30), so two search pages don't load at the same moment.
   if (S.jobs.length < most) RCLOCK.after(8000, tick);
 }
 
-// ---------------------------------------------------------------- big searches (4.11, Ben)
+// ---------------------------------------------------------------- big searches (4.11)
 // Searches you start yourself (New search, today's 50, photos picked in Your photos) run here, in a
 // hidden frame, one at a time, in the order they were started. Nothing opens in front of you, and
 // the page you started them from can be closed. All searches shows how far each one is.
@@ -389,7 +389,7 @@ async function bgShow(job) {
   $('bigBar').style.width = Math.round(done / Math.max(1, job.pics.length) * 100) + '%';
   // A search that finished but never said so (for example its last photo could not be added):
   // after 10 minutes it is let go, so the line never gets stuck. A search you stopped is let go
-  // after 3 minutes (Ben: his next search sat "waiting for the pinned tab" behind a stopped one
+  // after 3 minutes (his next search sat "waiting for the pinned tab" behind a stopped one
   // that was still checking links). Links not checked by then are checked when you open it.
   // Another search waiting in line is let through after 3 minutes too.
   const hold = job.stoppedAt || (job.finished && (await bgList()).some(x => x !== job.id)) ? 3 : 10;

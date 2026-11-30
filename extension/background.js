@@ -41,7 +41,7 @@ async function shoot(windowId, tabId) {
 }
 let ovStep = null;
 
-// 4.15 (Ben: "messing with a tab working"): the browser can only photograph the tab on screen.
+// 4.15 ("messing with a tab working"): the browser can only photograph the tab on screen.
 // If you switch to another tab (or minimise the window) mid-capture, PageProof waits for you to
 // come back instead of photographing the wrong tab. If you scroll or drag the page, it waits for
 // you to stop, puts the page back where it was, and takes that screen again.
@@ -180,7 +180,7 @@ async function capture(tab, auto, src) {
     blocked: info.blocked || null
   };
 
-  // 4.94 (Ben): when the post went up, read from the page itself (Facebook and LinkedIn hide it).
+  // 4.94 : when the post went up, read from the page itself (Facebook and LinkedIn hide it).
   try { record.postDate = await postDateIn(tabId); } catch (e) { /* no date */ }
   // A note only for a date the site hides (read from the post number or the site's own data); an
   // ordinary article date is on the banner and in the capture record without a note.
@@ -382,7 +382,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // Right-click the PageProof icon for its other pages.
-// 4.5.1 (Ben): every item starts with a small symbol so it is easy to tell apart at a glance
+// 4.5.1 : every item starts with a small symbol so it is easy to tell apart at a glance
 // (Chrome and Edge do not allow a real icon on each menu item).
 const MENU = { openApp: ['🏠 Open full PageProof', 'app.html#home'], found: ['🖼️ Copies found', 'app.html#found'], keep: ['🔄 Keep searching', 'app.html#keep'], library: ['📚 Evidence library', 'app.html#library'], verify: ['✅ Verify a pack', 'app.html#verify'] };
 // Right-click on a website: the browser groups these under its own "PageProof" entry.
@@ -740,7 +740,7 @@ async function captureUrl(url, near, src) {
   return { ok: true };
 }
 
-// ---------- Second check-up (Ben's pick 12): Capture them one by one ----------
+// ---------- Second check-up (pick 12): Capture them one by one ----------
 // All evidence's queue sends one page at a time. Only ever started by you pressing Start there:
 // marking a copy Stolen never captures by itself. The page opens, is captured, and the capture page
 // saves the pack by itself (auto) unless the page looks wrong; then it stays open and the queue stops
@@ -772,7 +772,7 @@ async function captureQueued(url, near, auto) {
 }
 
 // ---------- Keep searching: keep its pinned tab open ----------
-// The helper (runner.html) lives in a small pinned PageProof tab (4.4.3, Ben's pick: no extra
+// The helper (runner.html) lives in a small pinned PageProof tab (4.4.3, the chosen pick: no extra
 // window or taskbar icon). It writes a heartbeat (fcStatus.beat) every 30 seconds. If that stops
 // while Keep searching is on, the tab is opened again. If you close it yourself, it stays closed
 // (PageProof shows a "Start it again" button) until the browser is opened again.
@@ -811,7 +811,7 @@ let runnerTab = null;
 // Your own browser windows (the minimized searching window doesn't count).
 const normalWindows = async () => { try { return (await api.windows.getAll({ windowTypes: ['normal'], populate: true })).filter(w => !isSearchWin(w)); } catch (e) { return [{ id: undefined }]; } };
 
-// ---------- 4.57 (Ben): one separate minimized "PageProof searching" window ----------
+// ---------- 4.57 : one separate minimized "PageProof searching" window ----------
 // Every search tab opens there instead of pinned in your own window (Settings: Keep searching ›
 // Where searches run). It opens sized like a normal window (so the search pages lay out properly)
 // and minimizes straight away. Closed by hand: a new one opens the next time a search needs it,
@@ -881,7 +881,7 @@ api.storage.onChanged.addListener(async (ch, area) => {
 });
 // You closed the helper tab yourself (not by closing the whole window): it stays closed until the
 // browser opens again, or you press Start it again in PageProof.
-// 4.15 (Ben: "closing the wrong thing"): a Keep searching tab closed by hand comes straight back,
+// 4.15 ("closing the wrong thing"): a Keep searching tab closed by hand comes straight back,
 // pinned and in the background, and carries on. Home says so, with "Keep it stopped". Closed 3
 // times in 10 minutes means someone really wants it closed: then it stays closed as before.
 api.tabs.onRemoved.addListener(async (id, info) => {
@@ -932,13 +932,13 @@ async function newBadge() {
     });
     // A red "!" wins: Google Drive is waiting for its one click (see driveNudge).
     if ((await api.storage.local.get('fcNeedsAllow')).fcNeedsAllow) { api.action.setBadgeBackgroundColor({ color: '#E11D48' }); api.action.setBadgeText({ text: '!' }); return; }
-    // No number and no red dot on the icon (Ben, 4.92: there are nearly always new copies, so a
+    // No number and no red dot on the icon (4.92: there are nearly always new copies, so a
     // dot never went away). The count is only in the icon's tooltip. Don't add a dot back.
     api.action.setBadgeText({ text: '' });
     api.action.setTitle({ title: n ? 'PageProof: ' + n + ' new ' + (n === 1 ? 'copy' : 'copies') + ' found' : 'PageProof' });
   } catch (e) { /* nothing found yet */ }
 }
-// ---------- after an update or a Reload: a fresh Keep searching tab (4.9.4, Ben) ----------
+// ---------- after an update or a Reload: a fresh Keep searching tab (4.9.4) ----------
 // An update (or Reload on the extensions page) leaves the old pinned Keep searching tab running
 // old code, or cut off from PageProof altogether, so Keep searching quietly stopped working. So
 // on every update PageProof closes the old Keep searching tab, its search tab and any search site
@@ -980,7 +980,7 @@ function freshStart() {
     if (api.storage.session) await api.storage.session.remove('fcClosed').catch(() => {});
     await sleep(1500);
     await keepAlive(false, true);
-    // 4.64 (Ben): everything else that was running picks up too (see pickUpAfterUpdate).
+    // 4.64 : everything else that was running picks up too (see pickUpAfterUpdate).
     await pickUpAfterUpdate(prevVer, all);
   })().catch(e => console.warn('PageProof fresh start', e));
   return freshP;
@@ -993,7 +993,7 @@ async function forgetSearchTabs() {
   try { const all = await api.storage.local.get(null); const marks = Object.keys(all).filter(k => k.startsWith('rsTabL:')); if (marks.length) await api.storage.local.remove(marks); } catch (e) { /* nothing saved */ }
 }
 
-// ---------- 4.64 (Ben): everything that was running carries on after an update ----------
+// ---------- 4.64 : everything that was running carries on after an update ----------
 // An update (Update-PageProof.cmd, then Reload) restarts PageProof, and the browser closes every
 // PageProof tab. What carries on, and how:
 //  - Keep searching, its watch list, credit steps and folder checks: the Keep searching
@@ -1145,7 +1145,7 @@ api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
-  // 4.13.1: PageProof no longer asks GitHub for new versions (Ben hands updates out himself). Forget the old notes.
+  // 4.13.1: PageProof no longer asks GitHub for new versions (hands updates out himself). Forget the old notes.
   if (d.reason === 'update') api.storage.local.remove(['ppUpdate', 'ppGhToken']).catch(() => {});
   if (api.alarms) api.alarms.clear('rsDaily');
 });
@@ -1158,7 +1158,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   api.storage.session.get(k).then(r => sendResponse({ mine: !!r[k] })).catch(() => sendResponse({ mine: false }));
   return true;
 });
-// 4.50 (Ben's pick): the clock for PageProof's search tabs. A search tab sits in the background,
+// 4.50 (pick): the clock for PageProof's search tabs. A search tab sits in the background,
 // and the browser stretches every short wait in a hidden tab to at least a second (tested: ten
 // waits of 0.15 s took 10 s). rsearch.js asks here instead: "answer me in N ms". The background's
 // own timers are not slowed down. Only waits up to 5 seconds, only from search tabs.

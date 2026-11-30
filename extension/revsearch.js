@@ -30,7 +30,7 @@ const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1
 const rand = ([a, b]) => a + Math.random() * (b - a);
 const PARAMS = new URLSearchParams(location.search);
 const VIEW = PARAMS.get('job') ? 'results' : (PARAMS.get('view') || 'setup');
-// Big searches you start yourself (4.11, Ben) run inside the pinned Keep searching tab, in a hidden
+// Big searches you start yourself (4.11) run inside the pinned Keep searching tab, in a hidden
 // frame (revsearch.html?job=ID&bg=1), so no PageProof tab has to stay open and nothing pulls you
 // away from your work. Any results page you open for such a search only WATCHES it: it reads the
 // saved search every 2 seconds and never runs or saves it itself.
@@ -337,7 +337,7 @@ async function renderSetup(busy) {
   const how = h('section', { class: 'card nhow nhowstrip', 'aria-label': 'What happens when you press Search' }, h('h2', { class: 'kh2', text: 'What happens when you press Search' }),
     h('div', { class: 'nsteps' }, [['tabs', '#005FB8', 'Small search tabs open', 'Out of your way, a few at a time with short pauses. They close by themselves when done.'], ['compare', '#8764B8', 'Each picture is checked', 'Every picture found is laid over yours, detail for detail.'], ['copies', '#0F7B0F', 'Copies go to Copies found', 'Same photo or Maybe, each with its % match.']]
       .map(([ic, c, b, t]) => h('div', { class: 'nstep' }, nsq(c, ic), kn1(b, t)))),
-    h('a', { class: 'nhowlink', href: 'https://github.com/TheBenPsych/PageProof/blob/main/TUTORIAL.md#16-search-many-pictures-at-once-reverse-image-search', target: '_blank', text: 'How this works' }));
+    h('a', { class: 'nhowlink', href: 'help.html?d=tutorial#16-search-many-pictures-at-once-reverse-image-search', target: '_blank', text: 'How this works' }));
   const KIND = { keep: 'Keep searching', fifty: 'Today\'s 50' };
   const recent = recentJobs.length ? h('section', { class: 'card nrecent', id: 'recentCard', 'aria-label': 'Recent searches' },
     h('h2', { class: 'kh2' }, 'Recent searches', h('a', { href: appUrl('searches'), onclick: e => goApp('searches', e), text: 'All searches ›' })),
@@ -463,7 +463,7 @@ async function runOne(p, engine) {
   try { tab = await ppOpenSearchTab(ENGINES[engine].start, R.winId); }   // searching window, or pinned (4.57)
   catch (e) { run.state = 'fail'; run.why = 'Could not open a tab'; renderSoon(); return; }
   run.tabId = tab.id; HIC.tabAt = Date.now();
-  tagTab(tab.id); const light = ppLightTab(tab.id, ENGINES[engine].start);   // lighter search pages (Ben's pick)
+  tagTab(tab.id); const light = ppLightTab(tab.id, ENGINES[engine].start);   // lighter search pages (pick)
   // Search tabs are pinned (small icons at the left of the tab bar) so they don't fill it. A
   // pinned tab can't be in a tab group, so the old coloured groups are no longer made.
   await new Promise(done => R.tasks.set(tab.id, { p, engine, tabId: tab.id, stage: 'upload', deadline: Date.now() + TASK_TIMEOUT, done, start: Date.now(), light }));
@@ -658,7 +658,7 @@ function saveScoresSoon(p) {
 }
 
 // ---------- % match: line up each found picture with yours (same work as the Compare page) ----------
-// Your photos (640 pixels) are kept for a few photos only (Ben's team: 8 GB laptops). A big
+// Your photos (640 pixels) are kept for a few photos only (the team: 8 GB laptops). A big
 // search used to keep every one of its photos open (about 1 MB each, 50 to 100 MB for a 100-photo
 // search); an older one is simply opened again from its file if needed. Fewer on a smaller PC.
 const origKeep = () => (LIM.level === 'Strong' && !LIM.trim ? 8 : 3);
@@ -752,7 +752,7 @@ let LIM = { checks: POOL_SIZE, tabs: 3, dl: POOL_SIZE + 4, decode: POOL_SIZE + 1
 // so today's 50 still finishes. (Only the work on this computer changes; how fast the search sites
 // are asked never goes up.)
 const EASE = { on: false, why: '', calm: 0, st: {}, since: 0, timer: null };
-// Gentle while you're using the PC (Ben, 2026-11-30; ui/hardware.js ppGentle). GENTLE.on = you
+// Gentle while you're using the PC (2026-11-30; ui/hardware.js ppGentle). GENTLE.on = you
 // used the mouse or keyboard in the last minute and the setting isn't Full speed. GL = what
 // "gently" means on this computer (ppGentleLimits: a strong one moves checks off the graphics
 // card, a smaller one keeps it but rests after each check).
@@ -774,12 +774,12 @@ const liveDl = () => (EASE.on ? 2 : GENTLE.on ? GL.dl : Math.max(POOL_SIZE + 1, 
 const gpuOff = () => (GENTLE.on && !(GL.gpu && TIMES.gpuKind === 'separate')) || (!!LIM.trim && TIMES.gpuKind !== 'separate');
 // How long a worker rests after a check that took ms (0 = straight on to the next).
 const restFor = ms => ((GENTLE.on && GL.rest) || keepSpread() ? Math.min(1500, Math.max(0, ms)) : 0);
-// The stutter meter (Ben's pick): counts the moments the computer was too busy to keep time and
+// The stutter meter (pick): counts the moments the computer was too busy to keep time and
 // notes what this search was doing then (How PageProof is doing › Computer strain). One search
 // page at a time runs it, so a moment is not counted twice.
 // What kind of graphics this computer has, asked straight away without using it: the photo
 // checker only learns it once it starts the card, and while someone works a built-in or unknown
-// card is never started, so the kind stayed unknown (Ben's 4.93.0 stats showed no kind).
+// card is never started, so the kind stayed unknown (the team lead's 4.93.0 stats showed no kind).
 async function gpuKindProbe() {
   try {
     if (TIMES.gpuKind || !navigator.gpu) return;
@@ -811,7 +811,7 @@ function hiccupMeter() {
   })).catch(() => {});
 }
 // Time spent working gently, added as it goes (a search page usually closes while still gentle,
-// so counting only when gentle ended lost it: Ben's 4.93.0 stats said 24 times, 0 min).
+// so counting only when gentle ended lost it: the team lead's 4.93.0 stats said 24 times, 0 min).
 function gentleTime() {
   if (!GENTLE.since) return;
   const now = Date.now(); PP_STATS.add('strain.gentleSec', Math.round((now - GENTLE.since) / 1000)); GENTLE.since = GENTLE.on ? now : 0;
@@ -986,7 +986,7 @@ async function scoreLinkNow(p, l) {
     l.pct = -1; l.sv = SCORE_VERSION;
   } finally { freePic(tb); }
 }
-// 4.50 (Ben's pick): a post with several pictures (an Instagram carousel, a Facebook album, TikTok
+// 4.50 (pick): a post with several pictures (an Instagram carousel, a Facebook album, TikTok
 // slides, an X post with 4 photos). The search site shows the post's cover, so when your photo is
 // picture 3 the cover is "a different photo" and the post used to be thrown out. When a search
 // site listed the post itself as a match, it is kept as a Maybe ("Checking the post") instead, and
@@ -1005,14 +1005,14 @@ function markCover(p, l) {
   l.from = 'preview'; l.onPage = 'postOnly'; l.pv = PV;
   PP_STATS.add('chk.cover');
 }
-// 4.47 (Ben's picks): the second look. A Same photo with a thin margin, or a link Google listed
+// 4.47 (picks): the second look. A Same photo with a thin margin, or a link Google listed
 // under "Exact matches" that the fast check threw out, is checked again more slowly with both
 // pictures at full size (up to 1200 pixels) before it is kept or thrown out. l.second says what
 // happened: kept / maybe / out (a close Same that was not), saved (an exact match the fast check
 // missed), page (4.50: found on their page), exactNo (still thrown out: "Google said exact").
-// 4.50 (Ben's pick): Yandex and Bing mark every link as exact, so a plainly different photo from
+// 4.50 (pick): Yandex and Bing mark every link as exact, so a plainly different photo from
 // them (hardly any matching details) no longer gets the slow look.
-// 4.52: Google's own exact list too: Ben's stats showed about 1,750 such looks in a day and a half
+// 4.52: Google's own exact list too: the team lead's stats showed about 1,750 such looks in a day and a half
 // that saved none, and reading their page found 1 copy in 41 tries at about 22 seconds each.
 const someDetails = m => (m.inl || 0) >= 6 || (m.tiles || 0) >= 6;
 async function secondLook(p, l, m, have) {
@@ -1034,7 +1034,7 @@ async function secondLook(p, l, m, have) {
     if (PP_VERDICT.score(deep) !== 'cant') break;
   }
   const r = PP_VERDICT.second(m, deep, !!l.exact);
-  // 4.50 (Ben's pick): Google said exact, but its small preview still doesn't line up (a headline
+  // 4.50 (pick): Google said exact, but its small preview still doesn't line up (a headline
   // over it, a crop). Google never gives the picture itself, so their page is read and its own
   // pictures are checked at full size (4.52: up to 3 such links a photo, 8 pictures each).
   if (l.gx && !l.img && (r.how === 'exactNo' || (!r.how && missed))) {
@@ -1044,7 +1044,7 @@ async function secondLook(p, l, m, have) {
   if (r.how) PP_STATS.add('chk.second.' + r.how);
   return { ...r.keep, second: r.how || undefined, fastPct: r.keep === m ? undefined : m.pct };
 }
-// 4.94 (Ben, 2026-11-30: detroitnews.com blocked his own Edge): their page is read ONCE per search
+// 4.94 (2026-11-30: detroitnews.com blocked his own Edge): their page is read ONCE per search
 // (the same page used to be read up to 3 times: own page, exact page, page check), at the
 // website's calm pace (one page every 3 seconds per website, none while it rests after a robot
 // check), and never with your cookies. Scripts are dropped before it is kept.
@@ -1136,7 +1136,7 @@ function baseVerdict(l) {
   if (l.sv !== SCORE_VERSION) return l.pct === null ? 'cant' : 'pending';
   return PP_VERDICT.score(l);
 }
-// 4.35 (Ben): a match only counts when the photo is on their page itself, never only in a
+// 4.35 : a match only counts when the photo is on their page itself, never only in a
 // comment, a link preview, a "related posts" box or a suggested post. A match made on the search
 // site's preview waits ("Checking…") until their page is read:
 //   seen     the photo is one of the page's own pictures: kept, with that picture's address
@@ -1146,7 +1146,7 @@ function baseVerdict(l) {
 //   unknown  the page could not be read (login wall, blocked): kept, but only as Maybe
 const PV = 1;
 const needsPage = l => l.from === 'preview' && l.pv !== PV && !l.rescued && ['same', 'maybe'].includes(baseVerdict(l));
-// 4.35 (Ben): on LinkedIn, X and Facebook a shared article shows as a link preview card with the
+// 4.35 : on LinkedIn, X and Facebook a shared article shows as a link preview card with the
 // article's picture. That picture is not posted by the account, so it never counts as a copy.
 const cardOf = l => !l.rescued && globalThis.PP_SOCIAL && PP_SOCIAL.cardPic ? PP_SOCIAL.cardPic(l.img) : '';
 function verdict(l) {
@@ -1190,7 +1190,7 @@ async function pageCheck(l) {
   let state = 'unknown';
   const t0 = Date.now();
   try {
-    // 4.64 (Ben): social sites are read at their own safe pace (Instagram one page every 30 seconds...)
+    // 4.64 : social sites are read at their own safe pace (Instagram one page every 30 seconds...)
     // and not at all while one rests after "too many requests". The search never waits for that: a
     // link whose site isn't free right now stays a Maybe, and Copies found checks the post later.
     // 4.94: every other website one page every 3 seconds (waits its turn), none while it rests.
@@ -1326,7 +1326,7 @@ function fiftyBeat(running) {
   if (!job || (job.kind !== 'fifty' && !BG)) return;   // any big search in the pinned tab
   api.storage.local.set({ fcFifty: { id: job.id, beat: running ? Date.now() : 0, running: !!running } }).catch(() => {});
 }
-// Ben (after 4.49): a search you stop says so in plain words, so a stopped site is never
+// (after 4.49): a search you stop says so in plain words, so a stopped site is never
 // mistaken for one that skipped a photo by itself.
 const STOPPED = 'Stopped by you while this site was searching the photo';
 const STOPPED_BEFORE = 'Stopped by you before this site searched the photo';
@@ -1338,7 +1338,7 @@ async function runJob(onlyEngines) {
   stayAwake(true); fiftyBeat(true);
   const sp = SPEED[job.speed] || SPEED.normal;
   const workers = [];
-  // Ben's pick (2026-11-30): the search sites open one after another (Google first, as it is the
+  // the chosen pick (2026-11-30): the search sites open one after another (Google first, as it is the
   // slowest, then the next one STAGGER later), so three heavy pages never load at the same moment.
   const engs = onlyEngines || job.engines;
   for (const e of engs) {
@@ -1428,7 +1428,7 @@ function statPhoto(p, fresh) {
   S.add('copies.new', fresh); if (fresh) S.add('photos.withNew');
   if (p.t0 && Date.now() - p.t0 < 4 * 3600000) S.time('photo.' + (job.kind === 'fifty' || job.kind === 'new' ? 'big' : 'one'), Date.now() - p.t0);
 }
-// Speed-ups (Ben's pick): look-alike frames share one search. The links this photo's search threw
+// Speed-ups (pick): look-alike frames share one search. The links this photo's search threw
 // out as a different photo are checked against the look-alike frames from the same shoot
 // (job.alike, at most 3). A frame that matches gets the copy (FC.ingest with shared), and its
 // own search moves to the front of the line. Most similar links first, at most 60 links.
@@ -1475,7 +1475,7 @@ function autoDone() {
   if (job.pics.some(p => !p.ingested && job.engines.some(e => p.runs[e].state === 'done'))) return;
   autoClosing = true;
   // The numbers for How PageProof is doing go in before the page closes: they used to wait up to
-  // 15 seconds and were lost when it closed (Ben's 4.93.0 stats counted 2 photos for 76 searches).
+  // 15 seconds and were lost when it closed (the team lead's 4.93.0 stats counted 2 photos for 76 searches).
   gentleTime();
   Promise.all([saveJob(true), PP_STATS.flush()]).finally(() => {
     // In the pinned tab: tell it this search is finished, so it closes the frame and starts the next.

@@ -1,4 +1,4 @@
-// 4.15 (Ben's idea 18): no dead buttons. A greyed-out button with data-why says WHY it is off and
+// 4.15 (idea 18): no dead buttons. A greyed-out button with data-why says WHY it is off and
 // what to do, in a small note, when you point at it or click it. (Browsers don't send clicks to
 // switched-off buttons, so PageProof looks at what is under the mouse instead.)
 (() => {
