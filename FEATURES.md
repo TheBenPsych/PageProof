@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.93.6** (30 Nov 2026).
+Last updated: version **4.95.0** (30 Nov 2026).
 
 ---
 
@@ -33,6 +33,8 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **Needs a capture list:** copies marked Stolen that don't have an evidence pack yet. (4.14)
 - **TikTok slideshows in a capture.** A capture of a TikTok photo post lists every picture's link in post-pictures.txt (the files are in images/). (4.33)
 - **Fit the window or Real size.** The capture page preview fits the window or shows the capture at its real size, with the size in pixels. (4.91)
+- **Post date on the capture banner.** When the page holds its post's date (even one Facebook or LinkedIn hides), the banner gets a line saying when it was posted and where the date was read. (4.94)
+- **Capture them one by one.** Tick the Stolen copies waiting for a capture, add case numbers, press Start: each page is captured and its pack saved by itself. It stops and asks when a page looks wrong (log-in wall, page gone, your photo not on it). Only runs when you press Start. (4.95)
 
 ## 2. Prove it (the evidence pack)
 
@@ -68,6 +70,8 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **Stats.** A tab of Health: tiles with trends, a card per search site, speed bars, the checker test ring, a week grid for Keep searching, and "What is this?" on every card. (4.88)
 - **No timestamp, said plainly.** If no timestamp service answers, an amber bar says so and folds what each service said underneath. (4.91)
 - **Register in time.** Home lists photos with copies, no registration number yet, whose 3-month window closes in the next 14 days, by client. (4.92)
+- **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
+- **Case binder (PDF).** In All evidence › Group: Case number, one button makes an exhibit list for the lawyer: every pack as Exhibit A, B, C… with address, capture time, Capture ID, zip fingerprint and timestamps, then one page per exhibit with the first screen and both photos. (4.95)
 
 ## 3. Look closer at pictures
 
@@ -136,6 +140,7 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **TIFF and HEIC photos are searched.** PageProof reads them in memory with its own readers (read only, nothing is saved or changed in Drive). Files over the size limit are left out. (4.77)
 - **Smooth PC while searching.** While you use the mouse or keyboard, searches ease off by an amount set for that computer (a strong PC keeps 2 photo checks, a smaller one 1 with short rests, built-in graphics only when you're away), then go back to full speed a minute after you step away. Settings › Searching › While I'm using my PC: Gentle, Full speed or Pause Keep searching. (4.93)
 - **Lighter search pages.** PageProof's own search tabs skip videos, web fonts and ads, and search sites open a few seconds apart. A site that stops answering gets normal pages for a day. (4.93)
+- **Hidden post dates found.** LinkedIn, X and TikTok dates are read from the post number in the link; Facebook dates from the post in a quiet signed-in tab (Find the hidden date), with the reel's video page as a backup. Facebook posts marked Stolen get their date read straight away. (4.94)
 
 ## 5. Review the copies found
 
@@ -190,6 +195,8 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **"Worth a look" says why.** The yellow tag names its sign (new site, .info ending, odd name, copycat name); a hidden owner alone and popular sites never get it. (4.91.1)
 - **Stolen copies always show.** The country list never hides a Stolen copy; one from a country you don't show gets a grey country tag. (4.92)
 - **Home's numbers match Copies found.** New copies to answer leaves out exactly what Copies found and the menu number leave out. (4.92)
+- **Posted column and their post date in the damages check.** The Social media tab shows when each post went up; the damages box and Date of Infringement use it. (4.94)
+- **3-year time limit.** A Stolen copy not sent to legal gets a red "3-year limit" tag in its last 6 months (counted from the day PageProof found it), and Home warns. (4.95)
 
 ## 6. Social media accounts
 
@@ -220,6 +227,7 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **Open odd files:** Outlook .msg and .eml (with attachments), ZIP/RAR/7-Zip/TAR, Mac Pages/Numbers/Keynote. (3.6)
 - **Right-click menu:** Inspect this photo, Find copies of it, Save biggest copy (Save As window), Open biggest copy, Capture this page, Capture the linked page. Finds pictures hidden under Instagram/Facebook covers. (3.7 to 4.5.1)
 - **Copy** a whole capture to the clipboard. (3.0)
+- **Post date finder (Tools).** Paste a post link and get the date it went up. (4.94)
 
 ## 8. Easy to use
 
@@ -244,6 +252,8 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **Calm pop-up.** Blue Capture this page with the site and the shortcut, New copies / To capture / Searched today as rows, five tool buttons (Inspect, Compare, Mark up, Convert, Open file), Keep searching row with switch and Pause link, bottom bar with Open full PageProof and light/dark, slim warning bars that fold so the pop-up stays under the browser's height limit. (4.75)
 - **The browser tab names the page** ("All copies (145) · PageProof"), so several PageProof tabs can be told apart. (4.92)
 - **Same page title everywhere.** New search, All searches and the tool pages have the usual title and status tiles. (4.92)
+- **Counts that add up.** Client headings name weak Maybes apart, quick filter numbers follow the search and filters, and evidence reports are never cut at 2,000. (4.95)
+- **Keyboard folds.** "More from" rows, client headings, Settings switches and the live page in One at a time all work with Tab, Enter and the arrow keys. (4.95)
 
 ## 9. Safety nets
 
@@ -283,6 +293,8 @@ Last updated: version **4.93.6** (30 Nov 2026).
 - **Small PCs keep searching.** With little memory free, Keep searching goes one photo at a time instead of waiting, and only waits when under 5% of the memory is free. (4.93.4)
 - **Lighter on memory.** Big searches keep only the last few photos open, and built-in graphics are left alone while memory is short. (4.93.5)
 - **Calm reads.** Every website is read at a calm pace (one page every 3 seconds, 2 pictures at once), never with your cookies, and a website that shows a robot check (to PageProof or in your own tab) is left alone for 6 hours or more. (4.93.6)
+- **Never a guessed date.** When two dates for one post are more than a day apart, none is used until you pick one. (4.94)
+- **Drive stops asking.** Allow opens the Reconnect page, which shows the browser's "Allow on every visit" choice, why it asked and how often; a slow Drive gets Try again before Pick the folder again. (4.94.1)
 
 ---
 
@@ -447,3 +459,7 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.93.4 | 30 Nov | Fix: Keep searching keeps going on 8 GB laptops |
 | 4.93.5 | 30 Nov | Fix: Searches use less memory on smaller PCs |
 | 4.93.6 | 30 Nov | Fix: Calm reads: no more news sites blocking your browser |
+| 4.94 | 30 Nov | Hidden post dates (Facebook Reels, LinkedIn) |
+| 4.94.1 | 30 Nov | Fix: Drive asks less: "Allow on every visit" shown, Allow opens a real tab |
+| 4.94.2 | 30 Nov | Fix: Each PC picks its own speed level |
+| 4.95 | 30 Nov | Capture them one by one, case binder, 3-year limit, 7 fixes |

@@ -62,6 +62,13 @@ function formatTime(rec) {
   catch (e) { return new Date(rec.time).toLocaleString(); }
 }
 
+// 4.94: when the post went up, in the capture's time zone ("Mar 3, 2025, 2:14:07 PM EST").
+function postLong(pd, rec) {
+  if (pd.day) return new Date(pd.ms).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+  try { return new Date(pd.ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long', timeZone: rec.timeZone }); }
+  catch (e) { return new Date(pd.ms).toLocaleString(); }
+}
+
 function zoneLabel(rec) {
   let offset = '';
   try {
@@ -143,7 +150,9 @@ function layout(rec, s) {
   const u = Math.max(1, s); // size unit for text
 
   // Banner with the web address, time and capture details, at the very top.
-  const bannerH = Math.round(108 * u);
+  // 4.94: one more line when the post's date is known (Facebook and LinkedIn hide it).
+  const pd = rec.postDate && (rec.postDate.ms || rec.postDate.disagree) ? rec.postDate : null;
+  const bannerH = Math.round((pd ? 134 : 108) * u);
   blocks.push({ y, h: bannerH, draw(ctx) {
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, W, bannerH);
@@ -170,6 +179,20 @@ function layout(rec, s) {
     ctx.fillStyle = '#94a3b8';
     ctx.font = (13 * u) + 'px system-ui, sans-serif';
     ctx.fillText(fitText(ctx, 'Page title: ' + (rec.title || '(none)'), leftW), pad, 88 * u);
+    if (pd) {
+      const said = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.said(pd) : '';
+      const main = pd.ms ? 'Posted ' + postLong(pd, rec) : 'Post dates disagree: see the notes';
+      ctx.font = '600 ' + (13 * u) + 'px system-ui, sans-serif';
+      ctx.fillStyle = pd.ms ? '#86efac' : '#fbbf24';
+      const t1 = fitText(ctx, main, leftW);
+      ctx.fillText(t1, pad, 113 * u);
+      if (pd.ms && said) {
+        const w1 = ctx.measureText(t1 + '  ').width;
+        ctx.font = (13 * u) + 'px system-ui, sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(fitText(ctx, '\u00b7  ' + said + (pd.ways > 1 ? ' (' + pd.ways + ' sources agree)' : ''), Math.max(0, leftW - w1)), pad + w1, 113 * u);
+      }
+    }
   } });
   y += bannerH;
 
@@ -580,6 +603,8 @@ async function start() {
       'Web address:   ' + rec.url,
       'Domain:        ' + host,
       'Page title:    ' + (rec.title || '(none)'),
+      ...(rec.postDate && rec.postDate.ms ? ['Posted:        ' + postLong(rec.postDate, rec), 'Posted UTC:    ' + new Date(rec.postDate.ms).toISOString() + (rec.postDate.day ? ' (day only)' : ''), 'Post date from: ' + rec.postDate.how] : []),
+      ...(rec.postDate && rec.postDate.disagree && !rec.postDate.ms ? ['Post dates:    disagree (more than a day apart), none used: ' + rec.postDate.sources.map(x => new Date(x.ms).toISOString() + ' from ' + x.how).join('; ')] : []),
       'Captured:      ' + formatTime(rec),
       'Captured UTC:  ' + rec.time,
       'Time zone:     ' + zoneLabel(rec),
@@ -677,6 +702,20 @@ async function start() {
     $('collector').value = params.get('collector') || $('collector').value;
     $('caseRef').value = params.get('case') || $('caseRef').value;
     $('caseNotes').value = params.get('notes') || '';
+    showDetails();
+    // Second check-up (pick 12): a page that looks wrong is never saved by itself. This page stays
+    // open (so you can look, capture again or save it by hand) and the queue stops and asks.
+    const problems = [];
+    if (!$('warnBox').hidden && !blockedOk) problems.push(blocked ? 'it looks like ' + blocked.why : 'it may not show the real page');
+    const ours = oursJob ? await Promise.race([oursJob, new Promise(r => setTimeout(() => r(null), 90000))]) : null;
+    if (ours && ours.state === 'missing') problems.push('your client\'s photo was not found on the capture');
+    if (clockOff) problems.push('this computer\'s clock is ' + Math.round(Math.abs(clockOff) / 60) + ' minutes ' + (clockOff > 0 ? 'fast' : 'slow'));
+    if (problems.length) {
+      setStatus('Not saved yet: ' + problems.join(', and ') + '. Look at it, then press Save evidence pack if it is right.', true);
+      try { const me = await api.tabs.getCurrent(); await api.tabs.update(me.id, { active: true }); } catch (e) { /* stays where it is */ }
+      await reportBatch({ ok: false, problem: problems.join(', and '), url: rec.url });
+      return;
+    }
     const zipName = await savePack(true);
     await reportBatch({ ok: true, zipName });
     setTimeout(async () => { try { const me = await api.tabs.getCurrent(); await api.tabs.remove(me.id); } catch (e) { /* leave open */ } }, 3000);

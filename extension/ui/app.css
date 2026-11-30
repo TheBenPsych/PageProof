@@ -836,7 +836,7 @@ dd q{quotes:"“" "”";font-style:italic}
 .ccols>span>i{font-style:normal;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
 .ccols>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccols .tag{align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.cc-pct{width:96px} .cc-client{width:112px} .cc-dmg{width:132px} .cc-use{width:150px} .cc-country{width:96px} .cc-found{width:74px}
+.cc-pct{width:96px} .cc-client{width:112px} .cc-dmg{width:132px} .cc-use{width:150px} .cc-country{width:96px} .cc-posted{width:96px} .cc-found{width:74px}
 @container pg (min-width:900px){
   .crow{grid-template-columns:auto auto minmax(0,1fr) auto auto}
   .ccols{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--muted)}
@@ -844,7 +844,7 @@ dd q{quotes:"“" "”";font-style:italic}
   .cinfo .l3 .l3x{display:none}
 }
 @container pg (min-width:1150px){ .ccols>.cc-client{display:flex} }
-@container pg (min-width:1350px){ .ccols>.cc-found{display:flex} }
+@container pg (min-width:1350px){ .ccols>.cc-found,.ccols>.cc-posted{display:flex} }
 @container pg (min-width:1550px){ .ccols>.cc-use,.ccols>.cc-country{display:flex} }
 /* group headings stay at the top while you scroll */
 .found-card{overflow:clip}
@@ -884,6 +884,10 @@ table.accts tr.arow:hover{background:var(--sunk)}
 .acctset{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px dashed var(--line);border-radius:12px}
 .postcard{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
 .postcard .cap{margin:0;font-size:14px;overflow-wrap:anywhere}
+.pdbox{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pdbox .pddate{font-size:14px}
+.pdbox.warn{padding:8px 10px;border-radius:10px;background:var(--warn-soft);gap:6px}
+.cc-posted .pdh{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle}
 .lookup.warnhide{border-color:var(--bad-soft)}
 .socask{align-items:center}
 .socask .plat{width:28px;height:28px;font-size:12px}

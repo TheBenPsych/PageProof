@@ -160,6 +160,26 @@ async function render1(keep, me, auto) {
   ppBadges();
 }
 window.addEventListener('hashchange', () => render());
+// Second check-up (Ben's pick 11): the 3-year time limit. A US copyright claim generally has to be
+// filed within 3 years. PageProof only knows the day it first found a copy, so it counts from that
+// day (the real start date is a question for the firm, and the tag says so). Only Stolen copies not
+// sent to legal (or closed) count, and only in their last 6 months (or once the 3 years are up).
+const PP_LIMIT_MS = 3 * 365.25 * 86400000, PP_LIMIT_WARN = PP_LIMIT_MS / 6;
+function ppLimit(c, claims) {
+  if (!c || c.status !== 'stolen' || !c.firstSeen) return null;
+  const cl = (claims || (typeof PP_CLAIMS !== 'undefined' ? PP_CLAIMS : null) || {})[c.id] || {};
+  if (cl.sent || cl.closed) return null;
+  const t = Date.parse(c.firstSeen);
+  if (isNaN(t)) return null;
+  const left = t + PP_LIMIT_MS - Date.now();
+  return left > PP_LIMIT_WARN ? null : { left, end: t + PP_LIMIT_MS };
+}
+function ppLimitWords(left) {
+  if (left <= 0) return '3-year limit passed';
+  const d = Math.ceil(left / 86400000);
+  if (d < 45) return `3-year limit: ${d} ${d === 1 ? 'day' : 'days'} left`;
+  return `3-year limit: ${Math.round(d / 30.44)} months left`;
+}
 // 2026-11-30: the mouse is over a menu item: start reading what that page needs, so it opens faster.
 document.getElementById('side').addEventListener('pointerover', e => {
   const a = e.target.closest && e.target.closest('a[href]');
@@ -277,7 +297,7 @@ function jobRow(j) {
 async function homeSum() {
   const got = await api.storage.local.get(['fcChanged', 'ppHomeSum', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam']), log = await getLog();
   // Check-up fix 2: the shown countries and Show switches change which new copies count, so they are in the key.
-  const key = ['v3', JSON.stringify([got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '']), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
+  const key = ['v4', JSON.stringify([got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '']), (got.fcChanged && got.fcChanged.at) || 0, RS_LISTS.hidden.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), new Date().toDateString()].join('|');
   const old = got.ppHomeSum;
   if (old && old.key === key && Date.now() - old.at < 30 * 60000) { if (typeof PP_STATS !== 'undefined') PP_STATS.add('home.sumCached'); return old; }
   const t0 = Date.now();
@@ -302,6 +322,8 @@ async function homeSum() {
     if (c.status !== 'new' && c.answered && new Date(c.answered).toDateString() === todayStr) answered++;
     if (c.status !== 'removed' && c.status !== 'licensed') per.set(c.photo, (per.get(c.photo) || 0) + 1);
   }
+  const claims = (await FC.meta.get('claims').catch(() => null)) || {};
+  const lim = vis.map(c => ppLimit(c, claims)).filter(Boolean).sort((a, b) => a.left - b.left);
   // Check-up pick 14 (Ben, 2026-11-29): photos that have copies, no registration number yet, and a
   // 3-month window that closes in the next 14 days (after that only actual damages are possible).
   const regWin = { n: 0, by: {}, end: '' };
@@ -323,6 +345,7 @@ async function homeSum() {
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   const sum = { key, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
+    lim: { n: lim.length, soonest: lim.length ? lim[0].end : 0 },
     caps: { n: up.length, oldest: up.length ? (up[0].answered || up[0].firstSeen) : '', sites: [...new Set(up.map(c => c.site))].slice(0, 3) } };
   await api.storage.local.set({ ppHomeSum: sum }).catch(() => {});
   if (typeof FC.perf === 'function') FC.perf('homeSummary', Date.now() - t0, copies.length);
@@ -355,7 +378,7 @@ async function homeFinds() {
   const ds = await FC.driveState(false);
   // 1. things that are stopped
   if (store.fcDriveOffline) jobs.push({ lvl: 'bad', title: 'Can\'t reach Google Drive, so searching is paused', sub: 'Drive for desktop is signed out or not running. Searching picks up where it left off.', btn: { href: '#keep', label: 'Keep searching', main: 1 } });
-  else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
+  else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts. Pick “Allow on every visit” and it stops asking.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
   if (k.on && !store.fcPause && st && st.state === 'closed') jobs.push({ lvl: 'bad', title: 'Keep searching is stopped', sub: 'Its pinned PageProof tab was closed, so no new photos are being searched.', btn: { act: 'keepshow', label: 'Start it again', main: 1 } });
   // How PageProof is doing: something changed a lot compared with this computer's usual numbers.
   try {
@@ -374,6 +397,13 @@ async function homeFinds() {
     const sb = Object.entries(S.strongBy).sort((a, b) => b[1] - a[1]);
     jobs.push({ lvl: 'bad', icon: 'copies', id: 'jobStrong', title: `${S.strong.toLocaleString()} ${S.strong === 1 ? 'copy looks' : 'copies look'} like a strong claim`,
       sub: 'Same photo, and a site that was stolen from before, sells something or took the credit off.' + homeChips(sb.slice(0, 4).map(([n, v]) => homeChip(n, v, '#found?strong=1&client=' + encodeURIComponent(n)))), btn: { href: '#found?strong=1', label: 'Look at these first', main: 1 } });
+  }
+  // Second check-up (pick 11): Stolen copies near the 3-year time limit.
+  if (S.lim && S.lim.n) {
+    const left = S.lim.soonest - Date.now();
+    jobs.push({ lvl: 'bad', icon: 'warn', id: 'jobLimit', title: `${S.lim.n.toLocaleString()} stolen ${S.lim.n === 1 ? 'copy is' : 'copies are'} near the 3-year time limit`,
+      sub: `${left <= 0 ? 'The oldest is past 3 years.' : 'The soonest ends ' + esc(new Date(S.lim.soonest).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '.'} Counted from the day PageProof found ${S.lim.n === 1 ? 'it' : 'them'}, so the real date may be earlier. Send ${S.lim.n === 1 ? 'it' : 'them'} to legal soon.`,
+      btn: { href: '#found?lim=1', label: 'See them', main: 1 } });
   }
   if (caps.up.length) jobs.push(capJob(caps.up));
   // Check-up pick 14: register in time.
@@ -616,6 +646,10 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Capture them one by one, case binder, 3-year time limit, and 7 fixes', 'All evidence has Capture them one by one: tick the waiting pages, add case numbers, press Start, and PageProof captures and saves each pack, stopping to ask when a page looks wrong. Each case number heading has Case binder (PDF), an exhibit list for the lawyer. Stolen copies near the 3-year time limit get a red tag and a Home warning. Also fixed: client heading counts, quick filter numbers with a search, reports past 2,000, Clients page at 1366 wide, keyboard folds, the pop-up Off sentence and cut-off Found dates.'],
+  ['Each PC picks its own speed level', 'A speed level picked by hand in Settings › Searching now stays with the computer it was picked on. Settings brought in from another computer\'s backup keep "Let PageProof decide", so every team PC still sizes itself.'],
+  ['Drive stops asking to be allowed again and again', 'Allow in the toolbar menu now opens the Reconnect page in a normal tab, where the browser can show its question properly. That page shows the browser\'s box with "Allow on every visit" marked (the one choice that stops the asking after updates and restarts), says why it asked (an update, a restart, or every PageProof tab closed), how often it asked this week, and when the browser remembered it by itself. When Google Drive just isn\'t answering yet, Try again comes first (it also tries by itself every 20 seconds) and picking the folder again is only the second choice.'],
+  ['Hidden post dates on Facebook and LinkedIn', 'PageProof now shows when a post really went up, even when Facebook (Reels) or LinkedIn hides it. LinkedIn, X and TikTok dates come out of the post number in the link. Facebook dates are read from the post in a quiet tab where you are signed in, and from the reel\'s video page as a backup. The date shows on the capture banner, in the evidence pack, in a new Posted column, in the damages check and the portal card\'s Date of Infringement. Tools has a Post date finder. Two dates that disagree are never used until you pick one.'],
   ['Websites no longer block your browser after searches', 'PageProof now reads every website calmly (one page every 3 seconds per website, at most 2 pictures at once, each page read only once per search). When a website shows a robot check, to PageProof or in your own tab, PageProof leaves that whole website alone for 6 hours (longer if it happens again). This stops news sites like detroitnews.com showing "Access Restricted" in your own browser.'],
   ['Searches use less memory on smaller PCs', 'A big search no longer keeps every one of your photos open while it runs: only the last few are kept (3 on most PCs, 8 on a Strong one), so a 100-photo search uses up to about 100 MB less. While little memory is free, photo checks also stay off built-in graphics, which borrow the computer\'s own memory.'],
   ['Keep searching keeps going on 8 GB laptops', 'On a computer with little memory, Keep searching no longer stands still when under 10% of the memory is free. It carries on with one photo check and one search tab, and only waits when under 5% is free. With very little memory free it also keeps to the Steady pace. Intel Arc B370 and B390 graphics, built into newer Intel laptop chips, are no longer mistaken for a separate graphics card.'],
@@ -864,19 +898,42 @@ const NEWS = [
 V.reconnect = async () => {
   const rc = state.rc || {};
   const row = (title, what, st, btns) => {
-    const look = st === 'ok' ? ['ok', 'Connected'] : st === 'checking' ? ['grey', 'Checking…'] : st === 'none' ? ['grey', 'Not set up'] : ['bad', 'Needs you'];
+    const look = st === 'ok' ? ['ok', 'Connected'] : st === 'checking' ? ['grey', 'Checking…'] : st === 'none' ? ['grey', 'Not set up'] : st === 'offline' ? ['bad', 'Not answering'] : ['bad', 'Needs you'];
     return `<div class="row" style="gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 260px;min-width:0"><b>${title}</b><div class="muted" style="font-size:13.5px">${what}</div></div><span class="tag ${look[0]}">${look[1]}</span>${st === 'ok' || st === 'checking' ? '' : btns}</div>`;
   };
   const d = rc.drive || 'checking', o = rc.docs || 'checking';
-  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'The browser lost its link to the folder. Pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:12.5px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
-    d, d === 'prompt' ? '<button class="btn primary" data-act="driveallow">Allow</button>' : '<button class="btn primary" data-act="drivepick">Pick the folder again</button>');
+  // 4.95: "not answering" is almost always Drive for desktop still starting (or stuck), not a lost
+  // folder. So Try again comes first (and runs by itself every 20 seconds); picking the folder
+  // again is only the second choice.
+  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'Google Drive isn\'t answering yet. It\'s usually Drive for desktop still starting: PageProof tries again every 20 seconds. Only if it keeps failing, pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:12.5px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
+    d, d === 'prompt' ? '<button class="btn primary" data-act="driveallow">Allow</button>' : d === 'offline' ? '<button class="btn primary" data-act="driveretry">Try again</button><button class="btn" data-act="drivepick">Pick the folder again</button>' : '<button class="btn primary" data-act="drivepick">Pick the folder again</button>');
   const docsRow = row('Documents › PageProof', o === 'prompt' ? 'Your browser wants one click before PageProof may save its lists and backup there.' : o === 'none' ? 'Where PageProof keeps its lists and a backup of your settings. Pick (or make) a PageProof folder in Documents.' : 'Lists of hidden and approved sites, and a backup of your settings.',
     o, o === 'prompt' ? '<button class="btn primary" data-act="docsallow">Allow</button>' : '<button class="btn primary" data-act="docschoose">Pick folder</button>');
   const done = d === 'ok' && (o === 'ok' || o === 'none');
-  return `${head('Settings', 'Reconnect your folders', 'PageProof was updated to ' + VERSION + '. Browsers sometimes need you to allow the folders again after an update, so this is checked first.')}
+  const updated = rc.cause === 'update' || (rc.verSeen != null && rc.verSeen !== VERSION);
+  const sub = updated ? 'PageProof was updated to ' + VERSION + '. Browsers ask again for the folders after an update, so this is checked first.'
+    : rc.cause === 'restart' ? 'Your browser started again, so it asks once more before PageProof may read your folders.'
+    : 'Your browser asks again when every PageProof tab was closed for a moment.';
+  return `${head('Settings', 'Reconnect your folders', sub)}
   <section class="card pad">${driveRow}${docsRow}
-    <div class="row" style="margin-top:16px;gap:10px">${done ? `<b style="color:var(--ok)">All connected.</b>` : ''}<button class="btn${done ? ' primary' : ''}" style="margin-left:auto" data-act="rcdone">${done ? 'Continue' : 'Skip for now'}</button></div></section>`;
+    <div class="row" style="margin-top:16px;gap:10px">${done ? `<b style="color:var(--ok)">All connected.</b>` : ''}<button class="btn${done ? ' primary' : ''}" style="margin-left:auto" data-act="rcdone">${done ? 'Continue' : 'Skip for now'}</button></div></section>
+  ${rcEveryVisit(rc)}`;
 };
+// 4.95 (Ben: "Drive constantly needs to be allowed"): the browser's own box has a choice that
+// stops the asking for good. A picture of that box, with the choice to press marked.
+function rcEveryVisit(rc) {
+  const n = rc.asked7 || 0;
+  const kept = rc.kept ? 'Your browser remembered it by itself after the last ' + (rc.kept.after === 'update' ? 'update' : 'restart') + ' (' + new Date(rc.kept.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '), so “Allow on every visit” is on.' : '';
+  const btn = (t, on) => `<span style="display:inline-block;padding:7px 14px;border-radius:18px;font-size:13px;${on ? 'background:#0B57D0;color:#fff;outline:3px solid #F59E0B;outline-offset:3px;font-weight:600' : 'border:1px solid #C4C7C5;color:#0B57D0;background:#fff'}">${t}</span>`;
+  return `<section class="card pad" style="margin-top:16px"><h3 style="margin:0 0 6px">Stop the asking: pick “Allow on every visit”</h3>
+    <p class="muted" style="font-size:13.5px;margin:0 0 12px">When you press Allow, your browser shows a small box at the top of the page. It looks something like this. Pick the middle choice, <b>Allow on every visit</b>, and it stops asking after updates and restarts. (“Allow this time” only lasts until every PageProof tab closes.)</p>
+    <div aria-hidden="true" style="max-width:420px;border-radius:12px;background:#fff;color:#1F1F1F;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:16px 18px;font-family:'Segoe UI',system-ui,sans-serif">
+      <div style="font-size:14px;margin-bottom:6px"><b>PageProof</b> wants to view files</div>
+      <div style="font-size:12.5px;color:#444;margin-bottom:14px">📁 Shared drives</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btn('Allow this time')}${btn('Allow on every visit', 1)}${btn('Don\'t allow')}</div>
+    </div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">${kept || ((n ? 'Your browser asked ' + n + ' time' + (n === 1 ? '' : 's') + ' in the last 7 days. ' : '') + 'If the box has no “Allow on every visit”, your browser stopped offering it after the box was closed without a choice a few times. Ask for help to reset it.')}</p></section>`;
+}
 V.reconnect.after = async () => {
   if (state.rcBusy) return;
   state.rcBusy = true;
@@ -884,9 +941,15 @@ V.reconnect.after = async () => {
     const was = JSON.stringify(state.rc || {});
     const dr = (await FC.drive()).done ? await FC.driveStateSoft(true) : 'none';
     const docs = await RS_DOCS.state();
-    const why = dr === 'offline' ? (((await api.storage.local.get('fcDriveWhy')).fcDriveWhy || {}).why || '') : '';
-    state.rc = { drive: dr === 'granted' ? 'ok' : dr, docs: docs === 'granted' ? 'ok' : docs, why };
+    const m = await api.storage.local.get(['fcDriveWhy', 'fcNeedsAllowWhy', 'fcAllowLog', 'fcAllowKept', 'ppReconnectVer']);
+    const why = dr === 'offline' ? ((m.fcDriveWhy || {}).why || '') : '';
+    const asked7 = (m.fcAllowLog || []).filter(e => e.lost && Date.now() - e.at < 7 * 86400000).length;
+    state.rc = { drive: dr === 'granted' ? 'ok' : dr, docs: docs === 'granted' ? 'ok' : docs, why, cause: m.fcNeedsAllowWhy || '', asked7, kept: m.fcAllowKept || null, verSeen: m.ppReconnectVer || '' };
+    if (dr === 'granted') api.storage.local.set({ fcNeedsAllow: 0 }).catch(() => {});
     if (JSON.stringify(state.rc) !== was && state.shown === 'reconnect') render(true);
+    // Drive not answering yet: look again in 20 seconds while this page is open.
+    clearTimeout(state.rcRetry);
+    if (dr === 'offline') state.rcRetry = setTimeout(() => { if (state.shown === 'reconnect') V.reconnect.after(); }, 20000);
   } finally { state.rcBusy = false; }
 };
 // What's new and Help and about are drawn in ui/pp-settings.js (calm look).

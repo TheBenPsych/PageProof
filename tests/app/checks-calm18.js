@@ -41,10 +41,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(dark.t === 'dark' && lum(dark.row) < 90 && lum(dark.ink) > 170, 'Colours: Dark turns the rows dark with light words');
   await page.click('#themeSet [data-v="light"]'); await page.waitForTimeout(900);
   // the pop-ups switch sits on a row that folds: pressing the switch must not fold the row
+  // (second check-up: the switch now sits beside the fold's heading, not inside it)
   const f0 = await page.evaluate(() => document.getElementById('popSet').open);
-  await page.click('#popSet .switch'); await page.waitForTimeout(500);
-  ok(await get('ppPopups') === false && await page.evaluate(() => document.querySelector('#popSet .wswl').textContent) === 'Off' && await page.evaluate(() => document.getElementById('popSet').open) === f0, 'Close pop-ups: the switch saves Off, says Off, and leaves its fold alone');
-  await page.click('#popSet .switch'); await page.waitForTimeout(400);
+  await page.click('#popSet + .sx-ctlout .switch'); await page.waitForTimeout(500);
+  ok(await get('ppPopups') === false && await page.evaluate(() => document.querySelector('#popSet + .sx-ctlout .wswl').textContent) === 'Off' && await page.evaluate(() => document.getElementById('popSet').open) === f0, 'Close pop-ups: the switch saves Off, says Off, and leaves its fold alone');
+  await page.click('#popSet + .sx-ctlout .switch'); await page.waitForTimeout(400);
   ok(await get('ppPopups') === true, 'and saves On again');
   // folds remember how you left them
   await page.click('#sxPin > summary'); await page.waitForTimeout(300);

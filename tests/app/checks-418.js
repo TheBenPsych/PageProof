@@ -119,6 +119,18 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#home')); await page.waitForTimeout(2000);
   ok(await page.evaluate(() => !!document.getElementById('jobDrivePaused')), 'Home says Google Drive isn\'t syncing when the team folder can\'t be reached');
 
+  // Ben, 2026-11-30: a speed level picked by hand stays with the computer it was picked on.
+  const hw = await page.evaluate(async () => {
+    const l = await PP_SYNC.list(); const j = await PP_SYNC.read(l[0].name); const n = navigator.hardwareConcurrency;
+    const out = {};
+    for (const [k, h] of [['same', { choice: 'Strong', threads: n }], ['other', { choice: 'Strong', threads: n + 4 }], ['old', { choice: 'Strong' }]]) {
+      await PP_SYNC.restore({ ...j, settings: { ...(j.settings || {}), hardware: h }, hardware: h });
+      out[k] = ((await chrome.storage.local.get('ppHw')).ppHw || {}).choice;
+    }
+    return out;
+  });
+  ok(hw.same === 'Strong' && hw.other === 'auto' && hw.old === 'auto', 'A hand-picked speed level is only restored on the same computer (' + JSON.stringify(hw) + ')');
+
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   await ctx.close();
   process.exit(fails ? 1 : 0);

@@ -183,8 +183,46 @@ V.tools = async () => {
   return `${head('', 'Tools', '', '')}<div class="rvn kpn tn tn-hub">
     <section class="card tn-drop hub" id="tlDrop">${kSq('#0067C0', TLI.up, 64)}<div class="tn-dt"><b>Drop any file here to start</b><span>PageProof opens the right tool: a photo opens Inspect, two photos open Compare, an evidence pack (.zip) opens Verify, a capture PDF opens Mark up, and anything else opens Convert.</span></div><div class="tn-db"><button class="btn kbtn primary big" data-act="tlchoose">${TLI.folder}Choose a file</button></div></section>
     <div class="tn-hubg"><section class="tn-tiles" id="tlTiles">${PP_TOOL_LIST.map(tile).join('')}</section>
-      <section class="card tn-recent" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}</section></div></div>`;
+      <div class="tn-side">${pdToolCard()}
+      <section class="card tn-recent" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}</section></div></div></div>`;
 };
+// 4.94 (Ben's pick 9): Post date finder. Paste a post link: LinkedIn, X and TikTok dates come out
+// of the post number at once; a Facebook link is opened in a quiet tab (signed in) to read it.
+const PDT = { url: '', r: null, busy: false, none: false };
+function pdToolResult() {
+  const P = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE : null;
+  if (!P || !PDT.url) return '<span class="kmuted">Paste a LinkedIn, X, TikTok or Facebook post link.</span>';
+  const r = PDT.r;
+  if (PDT.busy) return '<span class="kmuted">Opening the post in a quiet tab to read its date…</span>';
+  if (r && r.disagree && !r.picked) return `<span class="tag warn">Dates disagree</span>${r.sources.map(x => `<span>${esc(P.long(x.ms, x.day))} <span class="kfaint">· ${esc(x.how)}</span></span>`).join('')}`;
+  if (r && r.ms) return `<span class="kfaint">${esc((r.sources.find(x => x.site) || {}).site || (P.isFacebook(PDT.url) ? 'Facebook' : ''))} post</span><b class="pdt-big">${esc(P.long(r.ms, r.day))}</b><span class="kfaint pdt-how">${esc(new Date(r.ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC'))} · read from ${esc(r.how)}${r.ways > 1 ? ' · checked ' + r.ways + ' ways' : ''}</span><span><button class="btn kbtn" data-act="pdtcopy">Copy the date</button></span>`;
+  if (P.isFacebook(PDT.url)) return `<span>${PDT.none ? 'Facebook did not send a date for this post. Check that you are signed in to Facebook in this browser, then try again.' : 'Facebook links hold no date. PageProof can open the post in a quiet tab of this browser (signed in to Facebook) and read the date Facebook sends with it.'}</span><span><button class="btn kbtn primary" data-act="pdtfb">${PDT.none ? 'Try again' : 'Find the date'}</button></span>`;
+  return '<span class="kmuted">This link has no post number that holds a date. LinkedIn, X and TikTok post links do.</span>';
+}
+const pdToolCard = () => `<section class="card pdt" id="pdTool"><div class="kh2">Post date finder <span class="kfaint">when a post really went up</span></div>
+  <label class="kfaint" for="pdtUrl">Post link</label><input type="url" id="pdtUrl" class="pdt-in" placeholder="https://www.linkedin.com/feed/update/urn:li:activity:…" value="${esc(PDT.url)}" autocomplete="off" spellcheck="false">
+  <div class="pdt-res" id="pdtRes" aria-live="polite">${pdToolResult()}</div></section>`;
+function pdtRun(url) {
+  PDT.url = String(url || '').trim(); PDT.none = false;
+  PDT.r = PDT.url && typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.combine([PP_POSTDATE.fromLink(PDT.url)].filter(Boolean)) : null;
+  const el = document.getElementById('pdtRes'); if (el) el.innerHTML = pdToolResult();
+}
+addEventListener('input', e => { if (e.target && e.target.id === 'pdtUrl') pdtRun(e.target.value); });
+Object.assign(ACTS, {
+  pdtfb: async () => {
+    if (typeof findPostDate !== 'function' || PDT.busy) return;
+    const tmp = { id: 'pdtool', url: PDT.url };
+    PDT.busy = true; pdtRun(PDT.url); PDT.busy = true;
+    const el = () => document.getElementById('pdtRes');
+    if (el()) el().innerHTML = pdToolResult();
+    const res = await findPostDate(tmp).catch(() => null);
+    PDT.busy = false;
+    PDT.r = PP_POSTDATE.ofCopy(tmp); PDT.none = !(PDT.r && PDT.r.ms);
+    if (res && res.held) toast('Quiet tabs are paused (Keep searching is paused, off or outside its hours). Try again after Resume.');
+    if (el()) el().innerHTML = pdToolResult();
+  },
+  pdtcopy: async () => { if (!PDT.r || !PDT.r.ms) return; const t = PP_POSTDATE.long(PDT.r.ms, PDT.r.day) + ' (read from ' + PDT.r.how + ')'; try { await navigator.clipboard.writeText(t); toast('Date copied.'); } catch (e) { toast(t); } },
+});
 Object.assign(ACTS, {
   tlchoose: () => PP_TOOLS.choose(),
   tlagain: v => PP_TOOLS.openAgain(v),

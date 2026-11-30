@@ -3,7 +3,7 @@
 // (Stolen, Licensed, Remove, Skip), undo for every answer, hiding sites and countries, and
 // grouping by client, photo, site or site owner.
 Object.assign(state, {
-  open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
+  open: '', picked: [], fFilter: 'New', fq: '', fWhen: 'any', fMatch: 'any', fYear: 'Any', fQuarter: 'Any', fPhoto: '', sis: null, fView: 'client', fSort: 'act', fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any',
   showFilters: false, fFresh: false, dTab: 'sum', dTabFor: '', dView: '', slide: 50, fCols: null, exp: [], more: 250, qi: 0, cmpMode: 'side', cut: 50, rvTab: 'review', recentHides: [],
 });
 const HIST = [];         // every answer and hide, newest last, so each one can be undone in turn
@@ -23,6 +23,8 @@ const FLAG_ICON = {
   cmi: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/><path d="M4 20L20 4"/></svg>',
   sell: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18"/><path d="M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.2 0 4.6 9.1 2.3 9.1 7 0 1.9-1.9 3.3-4.6 3.3-2.3 0-4-.9-4.9-2.3"/></svg>',
 };
+// 4.94: when the copy's post went up (postdate.js), or null.
+const pdOf = c => typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
 const shortDate = iso => { if (!iso) return ''; const d = new Date(iso); const t = new Date(); if (d.toDateString() === t.toDateString()) return 'Today'; const y = new Date(t - 86400000); if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' }); };
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
@@ -91,7 +93,7 @@ async function readFC() {
     c.clientName = (p && p.client) || c.client || '';
     // 4.7: the Damages column. No publish date (an odd file name) means no damages answer at all.
     const pub = PP_CHECKS.pubDate(p);
-    c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs)) : null;
+    c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs), undefined, pdOf(c)) : null;
   }
   // 4.58: how popular each website is (Tranco top 1 million list, kept on this computer).
   if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => {});
@@ -217,6 +219,7 @@ function passMore(c) {
   if (state.fVia && c.via !== state.fVia) return false;          // Credit search / Watching: what they found
   // 4.45: "Look at these first" on Home (strong claims).
   if (state.fStrong && !(typeof FC_RULES !== 'undefined' && FC_RULES.isStrong(c))) return false;
+  if (state.fLim && !(typeof ppLimit === 'function' && ppLimit(c))) return false;   // Home: near the 3-year limit
   if (state.fq && !(c.site + ' ' + c.url + ' ' + (c.acct ? c.acct.handle + ' ' + acctName(c.acct) : '') + ' ' + c.photoName + ' ' + (c.clientName || '') + ' ' + (c.title || '')).toLowerCase().includes(state.fq)) return false;
   if (state.fWhen !== 'any') {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (WHEN[state.fWhen][1] - 1));
@@ -390,6 +393,55 @@ async function readPostPicsInTab() {
   }
   return out.slice(0, 15);
 }
+// ---------------------------------------------------------------- hidden post dates (4.94)
+// Reads every date the open post holds for itself (postdate.js readHere) and keeps them on the copy.
+async function datesFromTab(c, tabId, video) {
+  if (typeof PP_POSTDATE === 'undefined' || !api.scripting) return null;
+  await api.scripting.executeScript({ target: { tabId }, files: ['postdate.js'] });
+  const [r] = await api.scripting.executeScript({ target: { tabId }, func: v => globalThis.PP_POSTDATE ? PP_POSTDATE.readHere({ video: v }) : null, args: [!!video] });
+  const got = r && r.result;
+  if (!got) return null;
+  await keepDates(c, got.found.filter(x => x.from !== 'link'), got.at);
+  return got;
+}
+async function keepDates(c, found, at, extra = {}) {
+  const old = (c.pdate && c.pdate.sources) || [];
+  const sources = [...found, ...old.filter(o => !found.some(f => f.from === o.from))];
+  const pdate = { ...(c.pdate || {}), sources, at: at || new Date().toISOString(), ...extra };
+  c.pdate = pdate;
+  const cc = await FC.DB.get('copies', c.id);
+  if (cc) { cc.pdate = pdate; await FC.DB.put('copies', cc); }
+  FCD_STALE = true;
+}
+// "Find the hidden date" (Facebook): opens the post in a quiet tab of your browser, where you are
+// signed in, and reads the date Facebook sends with it. A reel with no date there is opened once
+// more as its plain video page. Nothing is clicked, liked or changed on Facebook.
+const PDATE_BUSY = new Set();
+async function findPostDate(c) {
+  if (!c || PDATE_BUSY.has(c.id) || typeof PP_POSTDATE === 'undefined' || !globalThis.PP_SOCIAL || !PP_SOCIAL.openQuiet) return null;
+  try { if (!(await FC.quietOK()).ok) return { held: true }; } catch (e) { /* no check: carry on */ }
+  PDATE_BUSY.add(c.id);
+  PP_SOCIAL.halt.on = false;
+  let tab, ok = false;
+  try {
+    tab = await PP_SOCIAL.openQuiet(c.url);
+    await new Promise(r => setTimeout(r, 3000));
+    if (PP_SOCIAL.halt.on) return { held: true };
+    const a = await datesFromTab(c, tab.id);
+    ok = !!(a && a.found.some(x => x.from === 'data' || x.from === 'shown'));
+    const vp = PP_POSTDATE.videoPage(c.url);
+    if (!ok && vp && !PP_SOCIAL.halt.on) {
+      PP_SOCIAL.closeQuiet(tab); tab = null;
+      tab = await PP_SOCIAL.openQuiet(vp);
+      await new Promise(r => setTimeout(r, 3000));
+      const b = await datesFromTab(c, tab.id, true);
+      ok = !!(b && b.found.some(x => x.from === 'video' || x.from === 'shown'));
+    }
+    await keepDates(c, [], undefined, { tried: new Date().toISOString(), none: !ok && !PP_POSTDATE.ofCopy(c) });
+    return { ok };
+  } catch (e) { if (e && e.paced) return { held: true }; return null; }
+  finally { if (tab) PP_SOCIAL.closeQuiet(tab); PDATE_BUSY.delete(c.id); }
+}
 async function postInBrowser(c, ours) {
   if (!globalThis.PP_SOCIAL || !PP_SOCIAL.openQuiet || !api.scripting) return null;
   // Quiet tabs follow Keep searching (4.30.2): none while it is paused, off or outside its hours.
@@ -401,6 +453,8 @@ async function postInBrowser(c, ours) {
     if (PP_SOCIAL.halt.on) return { held: true };
     await new Promise(r => setTimeout(r, 3000));      // the sites draw the post after loading
     const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab });
+    // 4.94 (Ben): the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
+    await datesFromTab(c, tab.id).catch(() => {});
     const urls = (res && res.result) || [];
     if (!urls.length) return null;                     // signed out, or the post is gone
     let n = 0, unsure = false;
@@ -510,9 +564,10 @@ function kindSelect(c, kind, id) {
 function checksParts(c, reg, kind, hits, pub, capturedAt) {
   const pf = c.pf, busy = PF_BUSY.has(c.id) || !pf;
   const purpose = PP_CHECKS.onPurpose(pf);
-  const dmg = pub ? PP_CHECKS.damages(pub, reg) : null;
+  const their = pdOf(c);
+  const dmg = pub ? PP_CHECKS.damages(pub, reg, undefined, their) : null;
   const tagFor2 = { ok: 'ok', warn: 'warn', bad: 'bad', '': 'grey' };
-  const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt }) : null;
+  const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt, their }) : null;
   if (legal && typeof ppEntLegal === 'function') { const e = ppEntLegal(c); if (e) legal.push(e); }    // 5d: an active company found
   const ready = legal ? legal.filter(x => x[0] === true).length : 0;
   const fix = { capture: 'Capture', kind: 'Pick', readpage: 'Read it', who: 'Find it' };
@@ -536,6 +591,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
     <dl class="facts" style="margin:0">
       <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:12.5px">From ${esc(pub.from)}</span></dd>
       <dt>3 months</dt><dd>${PP_CHECKS.fmt(dmg.end)}</dd>
+      ${their && their.ms ? `<dt>Their post</dt><dd><b>${esc(PP_CHECKS.fmt(new Date(their.ms)))}</b><br><span class="muted" style="font-size:12.5px">${esc(PP_POSTDATE.said(their).replace(/^./, x => x.toUpperCase()))}</span></dd>` : ''}
     </dl>
     <div class="regbox ${dmg.lvl === 'ok' ? '' : 'none'}" style="${dmg.lvl === 'bad' ? 'border-left-color:var(--bad);background:var(--bad-soft)' : ''}"><span><span class="tag ${tagFor2[dmg.lvl]}">${esc(dmg.title)}</span></span><span class="muted" style="font-size:13px">${esc(dmg.text)}</span></div>
   </section>` : '',
@@ -781,7 +837,7 @@ function colHead(rows) {   // rows = the ids of the copies showing
   const col = (k, label) => !K[k] || (k === 'client' && state.fView === 'client') || (k === 'dmg' && DMG_EMPTY) ? '' : HSORT[k]
     ? `<span class="cc-${k}"><button class="hsort${state.fSort === HSORT[k] ? ' on' : ''}" data-act="fset" data-v="fSort|${state.fSort === HSORT[k] ? 'act' : HSORT[k]}" title="${state.fSort === HSORT[k] ? 'Sorted by this. Click to go back to Best to act on.' : 'Click to sort by this'}" aria-pressed="${state.fSort === HSORT[k]}">${label}<i aria-hidden="true">${state.fSort === HSORT[k] ? '↓' : '↕'}</i></button></span>`
     : `<span class="cc-${k}"><b>${label}</b></span>`;
-  return `<div class="crow calmhdr" id="colHead"><input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
+  return `<div class="crow calmhdr" id="colHead"><input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${state.fTab === 'social' ? col('posted', 'Posted') : ''}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
 }
 let LIST = [];           // the copies in the order they're shown, so an answer can open the next one
 const WHEN = { any: ['Any time', 0], today: ['Today', 1], week: ['This week', 7], month: ['This month', 31] };
@@ -802,15 +858,30 @@ const flagWords = c => {
 // least needed ones by themselves.
 // Check-up fix 9 (Ben, 2026-11-29): short words that fit the How it's used column (the full words show on hover).
 const USE_SHORT = { copied: 'On their site', embedded: 'Embed', social: 'Social post', shop: 'Shop or ad', unknown: 'Not known' };
-const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['found', 'Found']];
+const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['posted', 'Posted (social media)'], ['found', 'Found']];
 // UI overhaul: one coloured pill instead of the old number + thin bar. Green = almost surely the same photo.
 const luBar = p => p == null || p < 0 ? '<span class="faint">–</span>' : `<span class="mpill ${p >= 80 ? 'hi' : p >= 50 ? 'mid' : 'lo'}" data-gloss="Lines up"><b class="num">${p}%</b> match</span>`;
 // UI overhaul: the friendly page when every new copy has an answer.
 const caughtUp = (nStolen, nLater = 0) => `<div class="cempty caught" role="status"><span class="cok" aria-hidden="true">${ic('check', 30)}</span><b>All caught up</b>Every new copy has an answer. Keep searching adds new finds here as they come in.
   <div class="row" style="justify-content:center;gap:8px;margin-top:14px">${nLater ? `<button class="btn" data-act="ffilter" data-v="Check later">${ic('clock', 15)} Check later (${nLater})</button>` : ''}${nStolen ? `<button class="btn" data-act="ffilter" data-v="Stolen">See the stolen copies (${nStolen})</button>` : ''}<a class="btn" href="#keep">${ic('find', 15)} Keep searching</a></div></div>`;
 // Calm look: a blue dot on copies found since you last opened Copies found.
+// Second check-up (pick 11): a red tag on a Stolen copy near the 3-year time limit.
+function limTag(c) {
+  const l = typeof ppLimit === 'function' ? ppLimit(c) : null;
+  if (!l) return '';
+  const tip = `A US copyright claim generally has to be filed within 3 years. This counts from the day PageProof found this copy (${new Date(c.firstSeen).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}), so the real start date may be earlier. Your firm decides the real date.`;
+  return `<span class="tag bad lim3" title="${esc(tip)}">${esc(ppLimitWords(l.left))}</span>`;
+}
 const isNewSince = c => !!(state.seenAt && c.status === 'new' && c.firstSeen && String(c.firstSeen) > state.seenAt);
 const newSince = c => isNewSince(c) ? '<span class="newdot" title="New since you last looked"></span>' : '';
+// 4.94: the Posted column (Social media tab): when the post went up, a blue dot when the site hides it.
+function postedCell(c) {
+  const r = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
+  if (r && r.disagree && !r.picked) return '<span class="tag warn" title="Two dates more than a day apart. Open the copy to pick one.">Dates disagree</span>';
+  if (!r || !r.ms) return `<span class="faint" title="${typeof PP_POSTDATE !== 'undefined' && PP_POSTDATE.isFacebook(c.url) ? 'Facebook hides the date. Open the copy and press Find the hidden date.' : 'Not known yet'}">–</span>`;
+  const hid = PP_POSTDATE.hides(c.url);
+  return `<span title="${esc('Posted ' + PP_POSTDATE.long(r.ms, r.day) + ', ' + PP_POSTDATE.said(r) + (hid ? '. The site hides this date.' : ''))}">${esc(PP_POSTDATE.short(r.ms, r.day))}${hid ? '<i class="pdh" aria-label="Hidden date"></i>' : ''}</span>`;
+}
 // One copy as a row: both pictures, the site, the page link, quiet warning icons, the columns, and the answer buttons.
 function copyRow(c) {
   const p = FCD.photos.get(c.photo), done = c.status !== 'new' && c.status !== 'later', K = state.fCols;
@@ -819,11 +890,11 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${c.sweep ? '<span class="tag blue" title="Found by reading this site\'s own list of pictures (a sweep), not by a search site">Found by sweep</span>' : ''}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${c.sweep ? '<span class="tag blue" title="Found by reading this site\'s own list of pictures (a sweep), not by a search site">Found by sweep</span>' : ''}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}</div>`}
       <a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
     </div>
-    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
+    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
     <div class="acts">${c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done && typeof clOpen === 'function' && clOpen(c) ? `<button class="btn sm" data-act="openrow" data-v="${esc(c.id)}" title="Open the claim steps where you left off">Continue</button>` : done ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`
       : `<button class="btn sm stolen" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;
@@ -905,7 +976,7 @@ V.found = async () => {
   popSoon();
   if (!state.fCols || !state.dView) {
     const pr = await api.storage.local.get(['fcCols', 'fcDView', 'fcCalmCols', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
-    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: true, country: false, found: true }, pr.fcCols || {});
+    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: true, country: false, posted: true, found: true }, pr.fcCols || {});
     // Calm look: Country is off to start with (it mostly says "Not known"). Done once; tick it in Columns to bring it back.
     if (!pr.fcCalmCols) { state.fCols.country = false; api.storage.local.set({ fcCalmCols: 1, fcCols: state.fCols }).catch(() => {}); }
     state.drawerW = +pr.fcDrawerW || 0;
@@ -919,6 +990,7 @@ V.found = async () => {
   if (routeArg('filter')) { state.fFilter = routeArg('filter'); history.replaceState(null, '', '#found'); }
   if (routeArg('via')) { state.fVia = routeArg('via'); state.fFilter = 'All'; switchTab(state.fVia === 'credit' ? 'web' : state.fTab); history.replaceState(null, '', '#found'); }
   if (routeArg('strong')) { state.fStrong = true; state.fFilter = 'New'; switchTab('web'); history.replaceState(null, '', '#found'); }
+  if (routeArg('lim')) { state.fLim = true; state.fFilter = 'Stolen'; state.fView = 'list'; state.fSort = 'newest'; history.replaceState(null, '', '#found'); }
   if (routeArg('photo')) { state.fPhoto = routeArg('photo'); state.fFilter = 'All'; state.fView = 'list'; history.replaceState(null, '', '#found'); }
   const everyTab = FCD.copies;
   // 4.9: two tabs, Websites and Social media. Each keeps its own filters.
@@ -944,7 +1016,9 @@ V.found = async () => {
     const m = by(c => c.clientName || 'Client unknown');
     for (const [k, xs] of [...m.entries()].sort((a, b) => (a[0] === 'Client unknown') - (b[0] === 'Client unknown') || a[0].localeCompare(b[0]))) {
       const cl = FCD.clients.get(k);
-      groups.push(['cc:' + k, `${k === 'Client unknown' ? '<span class="cav grey" aria-hidden="true">?</span>' : avatar(k)}<b class="gname"${k === 'Client unknown' ? ' style="color:var(--warn)"' : ''}>${cl && cl.priority ? '<span style="color:var(--warn)">★</span> ' : ''}${esc(k)}</b><span class="gchip">${plural(new Set(xs.map(x => x.photo)).size, 'photo')}</span><span class="gchip">${plural(xs.length, 'copy', 'copies')}</span>`, xs, 'client']);
+      // Second check-up (Ben's pick 1): the heading is drawn after weak Maybes have moved to their own
+      // fold at the bottom, so it counts only the copies under it and says where the rest went.
+      groups.push(['cc:' + k, (ys, weakN) => `${k === 'Client unknown' ? '<span class="cav grey" aria-hidden="true">?</span>' : avatar(k)}<b class="gname"${k === 'Client unknown' ? ' style="color:var(--warn)"' : ''}>${cl && cl.priority ? '<span style="color:var(--warn)">★</span> ' : ''}${esc(k)}</b><span class="gchip">${plural(new Set(ys.map(x => x.photo)).size, 'photo')}</span><span class="gchip">${plural(ys.length, 'copy', 'copies')}</span>${weakN ? `<span class="gchip gweak">+${plural(weakN, 'weak Maybe')} at the bottom</span>` : ''}`, xs, 'client']);
     }
   } else if (state.fView === 'photo') {
     const m = by(c => c.photo);
@@ -976,7 +1050,7 @@ V.found = async () => {
   // so they fold into one "Weak Maybes" heading at the bottom, closed until clicked.
   if (!social) {
     const weak = [];
-    for (const g of groups) { const keep = []; for (const c of g[2]) (weakMaybe(c) ? weak : keep).push(c); g[2] = keep; }
+    for (const g of groups) { const keep = []; for (const c of g[2]) (weakMaybe(c) ? weak : keep).push(c); g[4] = g[2].length - keep.length; g[2] = keep; }
     for (let i = groups.length - 1; i >= 0; i--) if (!groups[i][2].length && groups.length > 1) groups.splice(i, 1);
     if (weak.length) {
       if (groups.length === 1 && !groups[0][2].length) groups.length = 0;
@@ -988,18 +1062,19 @@ V.found = async () => {
   const list = [];
   let shown = 0, body = '';
   const foldSites = state.fView !== 'site' && state.fView !== 'owner' && state.fView !== 'account';
-  for (const [k, html, xs, fold] of groups) {
+  for (const [k, head, xs, fold, weakN] of groups) {
     if (shown >= state.more) break;
+    const html = typeof head === 'function' ? head(xs, weakN || 0) : head;
     let open = true;
     if (html) {
       if (fold === 'client') {
         // Client headings start open; a click folds them (remembered as "cc:<client>" in state.exp).
         open = !state.exp.includes(k);
-        body += `<div class="ghead fold chead" data-act="gtoggle" data-v="${esc(k)}" aria-expanded="${open}" title="${open ? 'Click to fold' : 'Click to open'}">${html}<span class="gfold${open ? ' on' : ''}" aria-hidden="true">▾</span></div>`;
+        body += `<div class="ghead fold chead" data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? 'Click to fold' : 'Click to open'}">${html}<span class="gfold${open ? ' on' : ''}" aria-hidden="true">▾</span></div>`;
       } else {
       const canFold = fold && (xs.length > 3 || k === 'weak');
       open = !canFold || state.exp.includes(k);
-      body += `<div class="ghead${canFold ? ' fold' : ''}${k === 'weak' ? ' weakhead' : ''}" ${canFold ? `data-act="gtoggle" data-v="${esc(k)}"` : ''}>${canFold ? `<span class="caret${open ? ' on' : ''}">▸</span>` : ''}${html}<span class="faint gcount">${plural(xs.length, 'copy', 'copies')}${canFold ? (open ? ' · click to fold' : ' · click to open') : ''}</span></div>`;
+      body += `<div class="ghead${canFold ? ' fold' : ''}${k === 'weak' ? ' weakhead' : ''}" ${canFold ? `data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}"` : ''}>${canFold ? `<span class="caret${open ? ' on' : ''}">▸</span>` : ''}${html}<span class="faint gcount">${plural(xs.length, 'copy', 'copies')}${canFold ? (open ? ' · click to fold' : ' · click to open') : ''}</span></div>`;
       }
       if (!open && !xs.some(x => x.id === state.open)) continue;
     }
@@ -1025,7 +1100,7 @@ V.found = async () => {
       if (cs.length > 1) {
         const fresh = cs.filter(x => x.status === 'new').map(x => x.id);
         if (!wide) shown += cs.length - 1;
-        body += `<div class="morerow" data-act="gtoggle" data-v="${esc(mk)}"><span class="caret${wide ? ' on' : ''}">▸</span><b>${wide ? 'Fold the copies from ' + esc(b) : (cs.length - 1) + ' more from ' + esc(b)}</b>
+        body += `<div class="morerow" data-act="gtoggle" data-v="${esc(mk)}" role="button" tabindex="0" aria-expanded="${wide}"><span class="caret${wide ? ' on' : ''}">▸</span><b>${wide ? 'Fold the copies from ' + esc(b) : (cs.length - 1) + ' more from ' + esc(b)}</b>
           ${fresh.length > 1 ? `<span class="acts"><button class="btn sm stolen" data-act="siteall" data-v="stolen\n${esc(fresh.join('\n'))}">All ${fresh.length} stolen</button><button class="btn sm licensed" data-act="siteall" data-v="licensed\n${esc(fresh.join('\n'))}">All licensed</button><button class="btn sm" data-act="siteall" data-v="removed\n${esc(fresh.join('\n'))}">Remove all</button></span>` : ''}</div>`;
       }
     }
@@ -1040,6 +1115,7 @@ V.found = async () => {
   if (state.fShop) active.push(['fShop', 'Selling something']);
   if (state.fRepeat) active.push(['fRepeat', 'Repeat offenders']);
   if (state.fStrong) active.push(['fStrong', 'Strong claims']);
+  if (state.fLim) active.push(['fLim', 'Near the 3-year limit']);
   if (state.fVia) active.push(['fVia', state.fVia === 'credit' ? 'Found by credit search' : 'Found by the watch list']);
   if (state.fSpam === 'only') active.push(['fSpam', 'Spam blogs only']);
   if (state.fKnown) active.push(['fKnown', state.fKnown === 'only' ? 'Stolen before links only' : 'Without stolen before links']);
@@ -1078,6 +1154,9 @@ V.found = async () => {
   // 4.11: the old big number cards are now small Quick filter buttons. Solid blue with a tick = on.
   const qf = (label, n, on, act, v, col) => `<button class="qf${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${on ? '<span class="tick" aria-hidden="true">✓</span>' : col ? `<i style="background:var(--${col})"></i>` : ''}${label} <span class="num">${n}</span></button>`;
   const fresh = c => c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime();
+  // Second check-up (Ben's pick 2): each quick filter number is how many copies it would show right
+  // now, with the search box, the client, the other filters and the tab you are on, not every new copy.
+  const qn = patch => { const old = {}; for (const k of Object.keys(patch)) { old[k] = state[k]; state[k] = patch[k]; } try { return all.filter(c => passMain(c) && passStatus(c)).length; } finally { Object.assign(state, old); } };
   return `${foundHead(bigTabs, nNew ? `<a class="btn primary" href="#review?kind=${state.fTab}">One at a time (${nNew})</a>` : '')}
   ${await driveBanner()}
   ${socAskBanner(everyTab.filter(visible))}
@@ -1097,11 +1176,11 @@ V.found = async () => {
       <details class="ddw right" data-dd="cols"><summary class="ddb cmd gear" title="Pick the columns" aria-label="Columns">${cmdIc(CMD.cols)}Columns</summary><div class="ddm">${FCOLS.map(([k, l]) => `<label><input type="checkbox" data-act="fcol" data-v="${k}" ${state.fCols[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}<span class="faint" style="font-size:12px;padding:4px 10px 6px">Narrow windows show fewer columns.</span></div></details>
     </div>
     <div class="qfrow" aria-label="Quick filters"><span class="qflabel">Quick filters</span>
-      ${qf('Found today', newL.filter(c => new Date(c.firstSeen).toDateString() === new Date().toDateString()).length, state.fWhen === 'today', 'ftoday', '1', 'accent')}
-      ${social ? qf('Known stolen accounts', newL.filter(c => c.repeat > 0).length, state.fRepeat, 'qtoggle', 'repeat', 'bad') : qf('Suspicious sites', newL.filter(c => c.risk.level === 'sus').length, state.fRisk === 'sus', 'qtoggle', 'sus', 'bad')}
-      ${!social && newL.some(c => c.popL >= 3) ? qf('Big sites (top 10K)', newL.filter(c => c.popL >= 3).length, state.fPop === '10k', 'qtoggle', 'bigsite', 'warn') : ''}
-      ${!social && newL.some(c => c.bad) ? qf('Known bad sites', newL.filter(c => c.bad).length, state.fBad, 'qtoggle', 'badsite', 'bad') : ''}
-      ${qf('Published in the last 3 months', newL.filter(fresh).length, state.fFresh, 'qtoggle', 'fresh', 'ok')}
+      ${qf('Found today', qn({ fWhen: 'today', fFilter: 'New' }), state.fWhen === 'today', 'ftoday', '1', 'accent')}
+      ${social ? qf('Known stolen accounts', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad') : qf('Suspicious sites', qn({ fRisk: 'sus' }), state.fRisk === 'sus', 'qtoggle', 'sus', 'bad')}
+      ${!social && newL.some(c => c.popL >= 3) ? qf('Big sites (top 10K)', qn({ fPop: '10k' }), state.fPop === '10k', 'qtoggle', 'bigsite', 'warn') : ''}
+      ${!social && newL.some(c => c.bad) ? qf('Known bad sites', qn({ fBad: true }), state.fBad, 'qtoggle', 'badsite', 'bad') : ''}
+      ${qf('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
       ${RS_STOLEN.items.length ? qf('Stolen before', all.filter(c => c.known && c.status !== 'removed' && !ruleHidden(c)).length, state.fKnown === 'only', 'qtoggle', 'known', 'bad') : ''}
     </div>
@@ -1294,6 +1373,11 @@ async function answerCopies(ids, status, label) {
   }
   if (status === 'removed') {
     for (const id of ids) { const c = FCD.copies.find(x => x.id === id); if (c) learn(c); }
+  }
+  // 4.94: a Facebook post marked Stolen gets its hidden date read straight away (one at a time, quietly).
+  if (status === 'stolen' && typeof PP_POSTDATE !== 'undefined') {
+    const need = ids.map(id => FCD.copies.find(x => x.id === id)).filter(c => c && PP_POSTDATE.isFacebook(c.url) && !(PP_POSTDATE.ofCopy(c) || {}).ms && !(c.pdate && c.pdate.tried));
+    (async () => { for (const c of need.slice(0, 5)) { await findPostDate(c).catch(() => null); if (state.open === c.id) renderAuto(); } })();
   }
   // 4.42 hot shoots: the rest of that shoot is searched next (Undo puts them back in line too).
   if (undo && undo.hot) label += ' · ' + undo.hot + (undo.hot === 1 ? ' photo' : ' photos') + ' from the same shoot go next';
@@ -1494,7 +1578,7 @@ async function reportChecks(c, p) {
   const pf = c.pf || await readTheirPage(c).catch(() => null);
   const pub = PP_CHECKS.pubDate(p), reg = p ? await FC.regFor(p) : null;
   const kind = (await siteKinds())[FC.baseOf(c.site)] || '';
-  return { pub, damages: PP_CHECKS.damages(pub, reg), pf, purpose: PP_CHECKS.onPurpose(pf), kind: kind ? PP_CHECKS.KIND_NAME[kind] : '' };
+  return { pub, damages: PP_CHECKS.damages(pub, reg, undefined, pdOf(c)), pf, purpose: PP_CHECKS.onPurpose(pf), kind: kind ? PP_CHECKS.KIND_NAME[kind] : '' };
 }
 // The current copy's photo file (from Drive), or the small copy if Drive can't be reached.
 async function ourBlob(p) {
@@ -1570,10 +1654,10 @@ Object.assign(ACTS, {
   qcredit: v => { state.fCredit = v; state.fFilter = 'All'; render(true); },
   togglefilters: () => { state.showFilters = !state.showFilters; render(true); },
   unfilter: v => {
-    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '' });
+    if (v === 'all') Object.assign(state, { fWhen: 'any', fMatch: 'any', fVer: 'Any', fFol: 'Any', fType: 'Any', fCountry: 'Any', fAcct: '', fPlat: 'Any', fFresh: false, fClient: 'Any', fUse: 'Any', fRisk: 'Any', fCredit: 'Any', fShop: false, fRepeat: false, fStrong: false, fLim: false, fVia: '', fKnown: '', fSpam: 'hide', fOwner: '', fPop: 'Any', fBad: false, fYear: 'Any', fQuarter: 'Any', fPhoto: '', fq: '' });
     else if (v === 'fWhen' || v === 'fMatch') state[v] = 'any';
     else if (v === 'fSpam') state.fSpam = 'hide';
-    else state[v] = v === 'fShop' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia'].includes(v) ? '' : 'Any';
+    else state[v] = v === 'fShop' || v === 'fBad' || v === 'fRepeat' || v === 'fFresh' || v === 'fStrong' || v === 'fLim' ? false : ['fOwner', 'fPhoto', 'fq', 'fAcct', 'fKnown', 'fVia'].includes(v) ? '' : 'Any';
     render(true);
   },
   // Group by, Found, Match: the little switches above the list.
@@ -1774,6 +1858,21 @@ Object.assign(ACTS, {
     await p.catch(() => {});
     if (state.open === c.id) renderAuto();
   },
+  // 4.94: Find the hidden date (Facebook), and the person's pick when two dates disagree.
+  pdfind: async () => {
+    const c = FCD.copies.find(x => x.id === state.open);
+    if (!c) return;
+    const p = findPostDate(c); render(true);
+    const r = await p.catch(() => null);
+    if (r && r.held) toast('Quiet tabs are paused (Keep searching is paused, off or outside its hours). Try again after Resume.');
+    if (state.open === c.id) renderAuto();
+  },
+  pdpick: async v => {
+    const c = FCD.copies.find(x => x.id === state.open);
+    if (!c) return;
+    await keepDates(c, [], (c.pdate && c.pdate.at) || undefined, { pick: v || null, pickAt: v ? new Date().toISOString() : '' });
+    render(true);
+  },
   readpage: async () => {
     const c = FCD.copies.find(x => x.id === state.open);
     if (!c) return;
@@ -1851,6 +1950,12 @@ async function matchReport(c, caseNo) {
 // Capture a copy's page. PageProof remembers which copy it was, so when the evidence pack (zip)
 // is saved on the capture page, the match report PDF is saved next to it as its own file (4.5).
 async function captureCopy(c) {
+  const capUrl = await capPrep(c);
+  await api.runtime.sendMessage({ type: 'captureUrl', url: capUrl, src: 'stolen' }).catch(() => {});
+  toast('Opening ' + c.site + ' to capture it. When you save the evidence pack, the match report PDF is saved too.');
+}
+// Gets one copy ready to capture (also used by Capture them one by one in All evidence).
+async function capPrep(c) {
   // 4.15: also a 640-pixel copy of your client's photo, so the capture page can check that the
   // photo really is on the captured page (from Drive, at most 4 seconds; else the small preview).
   let pic = '';
@@ -1869,8 +1974,7 @@ async function captureCopy(c) {
   // 4.32: when the link was an account page and the exact post was found, capture the post.
   const capUrl = (c.rp && c.rp.post) || c.url;
   await api.storage.local.set({ fcCapFor: { url: capUrl, id: c.id, at: Date.now(), pic } });
-  await api.runtime.sendMessage({ type: 'captureUrl', url: capUrl, src: 'stolen' }).catch(() => {});
-  toast('Opening ' + c.site + ' to capture it. When you save the evidence pack, the match report PDF is saved too.');
+  return capUrl;
 }
 // The capture page asks for the match report after saving a pack (fcReportReq). Only one open
 // PageProof tab makes it (a lock), and it uses the case number typed on the capture page.
@@ -2098,7 +2202,11 @@ async function driveBanner() {
 }
 Object.assign(ACTS, {
   driveallow: async () => {
-    const ok = await FC.allowDrive();
+    // 4.95: the one choice that stops the asking. (A note doesn't use up the click, so the
+    // browser still lets PageProof ask.)
+    toast('In the box at the top, pick “Allow on every visit” so your browser stops asking.');
+    let ok = false;
+    try { ok = await FC.allowDrive(); } catch (e) { ok = false; }
     if (ok) { toast('Thanks. PageProof can read your photos again.'); api.storage.local.set({ fcNeedsAllow: 0 }).catch(() => {}); await FC.driveStateSoft(true); }
     await render(true);
     // Today's batch was waiting for this click.

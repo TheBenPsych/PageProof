@@ -258,7 +258,20 @@ const PP_CHECKS = (() => {
   const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
   const fmt = d => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
   // lvl: ok · warn · bad · '' (not enough to say)
-  function damages(pub, reg, now = new Date()) {
+  // their = when their post went up ({ ms }, from postdate.js), when known (4.94).
+  function damages(pub, reg, now = new Date(), their = null) {
+    const r = damagesBase(pub, reg, now);
+    const ms = their && their.ms;
+    if (!ms || !pub) return r;
+    const td = new Date(ms), say = fmt(td);
+    r.their = td;
+    // Their copy went up before the photo was published: one of the two dates is wrong.
+    if (ms < pub.date.getTime() - DAY) return { lvl: 'warn', title: 'Check the dates: their post came first', end: r.end, their: td, text: 'Their post went up ' + say + ', before the client\'s publish date (' + fmt(pub.date) + '). One of the two dates is wrong.' };
+    if (r.lvl === 'ok') r.text = (reg.va ? 'Registered (' + reg.va + ')' : 'Applied (' + reg.app + ')') + '. Their post went up ' + say + '. Statutory damages apply if the certificate\'s effective date is on or before ' + say + (ms > r.end.getTime() ? '' : ', or if it was filed by ' + fmt(r.end)) + '. Check the date on the certificate.';
+    else if (r.lvl === 'warn' || r.lvl === 'bad') r.text += ' Their post went up ' + say + '.';
+    return r;
+  }
+  function damagesBase(pub, reg, now) {
     if (!pub) return { lvl: '', title: 'Publish date not known', text: 'Files named Month.Day.Year_Subject_Lastname (like 6.26.21_Concert_Smith.jpg) show the dates here.' };
     const end = addMonths(pub.date, 3);
     if (!reg || !(reg.va || reg.app)) {
@@ -278,15 +291,18 @@ const PP_CHECKS = (() => {
     return best;
   }
   // [ok, label, action?] for each step. ok: true · false · null (can't tell yet)
-  function legal({ c, reg, pub, kind, hits, pf, capturedAt }) {
+  function legal({ c, reg, pub, kind, hits, pf, capturedAt, their }) {
     const yt = pf && pf.ok && pf.yt && !pf.imgFound;
-    const before = pub && c.firstSeen ? pub.date.getTime() <= Date.parse(c.firstSeen) + DAY : null;
+    // 4.94: their post's own date when known, else when PageProof first saw it.
+    const theirMs = their && their.ms ? their.ms : c.firstSeen ? Date.parse(c.firstSeen) : NaN;
+    const before = pub && theirMs ? pub.date.getTime() <= theirMs + DAY : null;
+    const what = their && their.ms ? 'their post went up (' + fmt(new Date(their.ms)) + ')' : 'their copy was found';
     return [
       [!!capturedAt, capturedAt ? 'Page captured (' + fmt(new Date(capturedAt)) + ')' : 'Page not captured yet', capturedAt ? '' : 'capture'],
       [!!(reg && (reg.va || reg.app)), reg && (reg.va || reg.app) ? 'Registration number found (' + (reg.va || reg.app) + ')' : 'No registration number found', ''],
       [kind ? !hits.some(h => h.lvl === 'stop') : false, !kind ? 'Kind of site not picked yet' : hits.some(h => h.lvl === 'stop') ? 'A firm rule says stop' : 'Firm rules checked', kind ? '' : 'kind'],
       [pf && pf.ok ? !yt : null, !pf ? 'Their page not read yet' : !pf.ok ? 'Their page could not be read (' + pf.why + ')' : yt ? 'Looks like a YouTube embed' : 'Not a YouTube embed', !pf || !pf.ok ? 'readpage' : ''],
-      [before, before === null ? 'Publish date not known' : before ? 'Published before their copy was found' : 'Their copy was found BEFORE the publish date. Check the date.', ''],
+      [before, before === null ? 'Publish date not known' : before ? 'Published before ' + what : what.replace(/^./, x => x.toUpperCase()) + ' BEFORE the publish date. Check the date.', ''],
     ];
   }
 

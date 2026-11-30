@@ -438,11 +438,27 @@ const FC = (() => {
     }
     return driveSeen.st;
   }
-  // Must be called from a click.
+  // 4.95 (Ben: "Drive constantly needs to be allowed"): every time the browser asks, and every
+  // answer, goes in a short log, so the Reconnect page can say how often it happens and whether
+  // "Allow on every visit" stuck. The background adds why it was lost (update, restart, closed).
+  async function allowLog(e) {
+    try {
+      const r = (await api.storage.local.get('fcAllowLog')).fcAllowLog || [];
+      await api.storage.local.set({ fcAllowLog: [...r, { at: Date.now(), ...e }].slice(-40) });
+    } catch (x) { /* only a log */ }
+  }
+  // Must be called from a click, on a normal PageProof tab (not the toolbar pop-up: the browser
+  // can't show its question there, and a question it couldn't show may count as "No" and stop it
+  // offering "Allow on every visit").
   async function allowDrive() {
     driveSeen = null;
     const h = await rootHandle();
-    if (h && (await h.requestPermission({ mode: 'read' })) !== 'granted') return false;
+    if (h) {
+      let got = 'error';
+      try { got = await h.requestPermission({ mode: 'read' }); } catch (e) { allowLog({ asked: 1, got }); throw e; }
+      allowLog({ asked: 1, got });
+      if (got !== 'granted') return false;
+    }
     for (const x of await extraHandles()) { try { await x.h.requestPermission({ mode: 'read' }); } catch (e) { /* skip */ } }
     if (h) driveAskNow().catch(() => {});      // a fresh check clears any red "can't reach" note
     return !!h;
@@ -2632,7 +2648,9 @@ const FC = (() => {
   async function logReport(r) {
     const list = (await api.storage.local.get('fcReports')).fcReports || [];
     list.push({ ...r, at: new Date().toISOString() });
-    await api.storage.local.set({ fcReports: list.slice(-2000) });
+    // Second check-up (Ben's pick 3): every report is kept. The list used to stop at 2,000, so older
+    // reports fell out of All evidence, the Weekly summary and a claim's "report made" step.
+    await api.storage.local.set({ fcReports: list });
   }
 
   // ---------------------------------------------------------------- text copies in Documents\PageProof
@@ -2704,7 +2722,7 @@ const FC = (() => {
     const flags = await flagList();
     const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual));
     return { app: 'PageProof', version: api.runtime.getManifest().version, saved: new Date().toISOString(), name: (st.lastCase || {}).collector || '', theme: st.ppTheme || 'light',
-      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw || null,
+      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (Ben's picks): the company cards, credit search wordings and the watch list you set.
@@ -2738,7 +2756,13 @@ const FC = (() => {
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
     if (typeof j.showPerson === 'boolean') set.ppShowPerson = j.showPerson;
     if (j.socialSites && typeof j.socialSites === 'object') set.ppSocialSites = Object.fromEntries(Object.entries(j.socialSites).filter(([k, v]) => typeof k === 'string' && (v === 'social' || v === 'web')).map(([k, v]) => [k.slice(0, 200), v]));
-    if (j.hardware && typeof j.hardware === 'object') set.ppHw = { choice: ['auto', 'Light', 'Normal', 'Strong'].includes(j.hardware.choice) ? j.hardware.choice : 'auto' };
+    // A speed level picked by hand belongs to the computer it was picked on (Ben, 2026-11-30: team
+    // PCs differ a lot). Settings brought over from another computer, or from a backup made before
+    // this note, keep "Let PageProof decide", so each PC still sizes itself.
+    if (j.hardware && typeof j.hardware === 'object') {
+      const same = j.hardware.threads && j.hardware.threads === ((globalThis.navigator || {}).hardwareConcurrency || -1);
+      set.ppHw = { choice: same && ['auto', 'Light', 'Normal', 'Strong'].includes(j.hardware.choice) ? j.hardware.choice : 'auto' };
+    }
     await api.storage.local.set(set);
     if (Array.isArray(j.clients)) await DB.putMany('clients', j.clients.filter(c => c && typeof c.name === 'string').map(c => ({ name: tidyClient(c.name), searching: c.searching === true ? true : c.searching === false ? false : null, priority: !!c.priority, licensed: Array.isArray(c.licensed) ? c.licensed.map(str) : [], licensedAcc: Array.isArray(c.licensedAcc) ? c.licensedAcc.map(str) : [], photos: 0 })));
     if (j.accounts && typeof j.accounts === 'object') { const a = {}; for (const [k, v] of Object.entries(j.accounts)) if (v && typeof v.key === 'string') a[str(k)] = { key: str(v.key), handle: str(v.handle), url: /^https?:\/\//.test(v.url || '') ? str(v.url) : '', plat: str(v.plat), from: v.from === 'browser' ? 'browser' : 'you' }; await meta.set('acctKept', a); }
@@ -2793,7 +2817,7 @@ const FC = (() => {
     }
   }
 
-  return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
