@@ -25,7 +25,7 @@
   const before = V.found;
   V.found = async function () {
     const html = await before.apply(this, arguments);
-    try { SUG = state.fTab === 'social' ? [] : await FC_RULES.suggestions(); } catch (e) { console.warn('PageProof rule suggestions:', e); SUG = []; }
+    try { SUG = state.fTab === 'social' ? [] : await FC_RULES.suggestions(Date.now(), typeof FCD !== 'undefined' && FCD ? FCD.copies : null); } catch (e) { console.warn('PageProof rule suggestions:', e); SUG = []; }
     const at = html.indexOf('<section class="card found-card">');
     return at < 0 ? banner() + html : html.slice(0, at) + banner() + html.slice(at);
   };

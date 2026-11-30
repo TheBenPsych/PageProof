@@ -253,10 +253,10 @@ const FC = (() => {
   // The copies list and the "how up to date" numbers are kept in this page's memory between
   // looks, because reading thousands of copies or hundreds of thousands of photos takes seconds.
   // They are dropped the moment anything changes them, here or in another PageProof page.
-  let COPIES = null, COPIES_GEN = 0, COVER = null;
+  let COPIES = null, COPIES_GEN = 0, COVER = null, COVER_DIRTY = false;   // DIRTY = changed on this page: wait for fresh numbers
   function stale(store) {
     if (store === 'copies') { COPIES = null; COPIES_GEN++; }
-    if (store === 'photos' || store === 'clients') COVER = null;
+    if (store === 'photos' || store === 'clients') { COVER = null; COVER_DIRTY = true; }
   }
   try {
     api.storage.onChanged.addListener(ch => {
@@ -1232,8 +1232,30 @@ const FC = (() => {
     return got;
   }
   // How up to date each group is ("Where the searches go").
-  async function coverage() {
+  // Only one read of every photo runs at a time: two parts of a page asking at once share it.
+  let COVER_P = null, COVER_LAST = null;
+  function coverage() {
+    if (COVER && Date.now() - COVER.at < 600000) return Promise.resolve(COVER.v);
+    if (!COVER_P) COVER_P = coverRead().finally(() => { COVER_P = null; });
+    return COVER_P;
+  }
+  // Ben, 2026-11-30 (Keep searching was slow to open): Keep searching changes a photo every minute or
+  // so, and each change made the next look read every photo again (seconds on a big library).
+  // A page can now show the last numbers at once (kept up to a day, also across restarts) while
+  // fresh ones are read in the background, at most every 90 seconds. onFresh is called when the
+  // fresh numbers are in, so the page can draw them.
+  async function coverageSoft(onFresh) {
     if (COVER && Date.now() - COVER.at < 600000) return COVER.v;
+    let last = COVER_LAST;
+    if (!last) {
+      try { const s = (await api.storage.local.get('fcCoverLast')).fcCoverLast; if (s && s.v && s.v.first && Date.now() - s.at < DAY) last = COVER_LAST = s; } catch (e) { /* none kept */ }
+    }
+    if (!last || COVER_DIRTY) return coverage();
+    if (COVER_P || Date.now() - last.at > 90000) coverage().then(v => { if (onFresh) onFresh(v); }).catch(() => {});
+    return last.v;
+  }
+  async function coverRead() {
+    COVER_DIRTY = false;
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const g = { top: [0, 0], recent: [0, 0], year: [0, 0], older: [0, 0] };
     let quiet = 0, doubles = 0, total = 0;
@@ -1261,7 +1283,8 @@ const FC = (() => {
     first.never = first.total - first.done;
     first.pri = [...clients.values()].filter(c => c.priority).map(c => c.name);
     await firstFinished(first.clients).catch(() => {});
-    COVER = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
+    COVER = COVER_LAST = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
+    api.storage.local.set({ fcCoverLast: COVER_LAST }).catch(() => {});
     // A small copy for Home, so Home never has to read every photo.
     api.storage.local.set({ fcFirst: { at: Date.now(), done: first.done, total: first.total, never: first.never, cant: first.cant, week: first.week, pri: first.pri, clients: first.clients } }).catch(() => {});
     return COVER.v;
@@ -1758,12 +1781,29 @@ const FC = (() => {
     return out;
   }
   async function copiesOf(photoId) { return DB.by('copies', 'photo', photoId); }
+  // 2026-11-30: parts of a page asking at the same moment share one read, and the last list read is
+  // kept (COPIES_LAST) for allCopiesSoft below.
+  let COPIES_P = null, COPIES_P_GEN = -1, COPIES_LAST = null;
   async function allCopies() {
     if (COPIES) return COPIES;
-    const t0 = Date.now(), gen = COPIES_GEN, list = await DB.all('copies');
-    if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
-    perf('readCopies', Date.now() - t0, list.length);
-    return list;
+    if (COPIES_P && COPIES_P_GEN === COPIES_GEN) return COPIES_P;
+    const gen = COPIES_P_GEN = COPIES_GEN;
+    const p = COPIES_P = (async () => {
+      const t0 = Date.now(), list = await DB.all('copies');
+      if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
+      COPIES_LAST = list;
+      perf('readCopies', Date.now() - t0, list.length);
+      return list;
+    })();
+    p.finally(() => { if (COPIES_P === p) COPIES_P = null; }).catch(() => {});
+    return p;
+  }
+  // For counts that can be a minute old (Keep searching's Watching row, the rule suggestions):
+  // the last list at once, with a fresh read started in the background.
+  async function allCopiesSoft() {
+    if (COPIES || !COPIES_LAST) return allCopies();
+    allCopies().catch(() => {});
+    return COPIES_LAST;
   }
   // 4.8.2: the "new copies" number (menu, toolbar dot, side panel) counts only the new copies
   // Copies found shows: copies on hidden sites or from hidden countries stay out of it. Before,
@@ -2311,11 +2351,11 @@ const FC = (() => {
       if (changed.length) { await DB.putMany('copies', changed); touched.add(id); }
     }
     if (touched.size) { await recount(touched); backupCopiesSoon(); touch('copies'); }
-    COVER = null; queueDirty(); backupSoon(true);
+    COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true);
     const undo = async () => {
       for (const [id, st] of was) { const p = await DB.get('photos', id); if (!p) continue; if (st) p.stopped = st; else delete p.stopped; await DB.put('photos', p); }
       if (copiesWas.length) { await DB.putMany('copies', copiesWas); await recount(touched); backupCopiesSoon(); touch('copies'); }
-      COVER = null; queueDirty(); backupSoon(true);
+      COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true);
     };
     undo.moved = copiesWas.length;
     return undo;
@@ -2749,12 +2789,12 @@ const FC = (() => {
       });
       await DB.putMany('photos', put);
       await meta.set('pendingHist', left);
-      if (put.length) { queueDirty(); COVER = null; }
+      if (put.length) { queueDirty(); COVER = null; COVER_DIRTY = true; }
     }
   }
 
   return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
-    regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage,
+    regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

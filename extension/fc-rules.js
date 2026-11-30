@@ -18,8 +18,9 @@ const FC_RULES = (() => {
   // ---------------------------------------------------------------- 1 + 2 rule suggestions
   async function asked() { return (await FC.meta.get('ruleAsked')) || {}; }
   async function setAsked(key, v) { const a = await asked(); a[key] = v; await FC.meta.set('ruleAsked', a); }
-  async function suggestions(now = Date.now()) {
-    const all = await FC.allCopies();
+  // list: the copies a page has just read (All copies passes its own, so nothing is read twice).
+  async function suggestions(now = Date.now(), list = null) {
+    const all = list || await FC.allCopiesSoft();
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
     const a = await asked();
     const open = k => !(a[k] === true || (typeof a[k] === 'number' && a[k] > now));

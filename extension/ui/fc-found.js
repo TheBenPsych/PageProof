@@ -36,18 +36,35 @@ function regSync(p, regs) {
 // that started before an answer or a hide on this page is thrown away and done again, so it can
 // never put an answered row back on the list (4.9.1). Until then FCD keeps the last copies, so a
 // click in between still finds its copy.
-let FCD_GEN = 0, FCD_P = null;
+let FCD_GEN = 0, FCD_P = null, FCD_AT = -1;   // FCD_AT = FCD_GEN when FCD was read
 function dropFC() { FCD_GEN++; FCD_STALE = true; }
 function loadFC() {
   // While a read is under way, wait for it: FCD is still the old list until that read lands
   // (answering fast on a big library could otherwise draw the copy you just answered again).
   if (FCD && !FCD_STALE && !FCD_P) return Promise.resolve(FCD);
+  return loadFCNow();
+}
+// Ben, 2026-11-30 (All copies was slow to open): Keep searching changes something every minute or so,
+// and each change made the next look at All copies read every copy again first. When nothing was
+// answered or hidden on this page since the last read (only background changes), the page now
+// shows that last read at once and draws again when the fresh one is in. An answer or a hide
+// still waits for the fresh read, so an answered copy can never come back.
+function loadFCSoft(again) {
+  if (FCD && (FCD_STALE || FCD_P) && FCD_AT === FCD_GEN) {
+    loadFCNow().then(() => { if (again) again(); }).catch(() => {});
+    return Promise.resolve(FCD);
+  }
+  return loadFC();
+}
+// Reads warmed up ahead of time (the mouse is over the menu item): the click finds them ready.
+function warmFC() { if (!FCD || FCD_STALE) loadFCNow().catch(() => {}); }
+function loadFCNow() {
   if (!FCD_P) FCD_P = (async () => {
     try {
       for (;;) {
         const gen = FCD_GEN; FCD_STALE = false;
         const d = await readFC();
-        if (gen === FCD_GEN) { FCD = d; return d; }
+        if (gen === FCD_GEN) { FCD = d; FCD_AT = gen; return d; }
       }
     } finally { FCD_P = null; }
   })();
@@ -880,7 +897,10 @@ function holdRows(rows, draw) {
 V.found = async () => {
   const draw = state.draw || {};   // set just before this page is drawn: was it a click, or a background redraw?
   const me = RENDER_N;      // a newer redraw started meanwhile: this one is thrown away, so it must not change LIST
-  await loadFC();
+  // A click or opening the page: the last copies at once (fresh ones follow). A background
+  // redraw, or an address that opens one copy, waits for the fresh read as before.
+  if (draw.auto || location.hash.includes('?')) await loadFC();
+  else await loadFCSoft(() => { if (state.shown === 'found') renderAuto(); });
   fillCountriesSoon();
   popSoon();
   if (!state.fCols || !state.dView) {

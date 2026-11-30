@@ -2262,3 +2262,16 @@ body.framed #view > iframe.tool{flex:1 1 auto;height:auto;min-height:0}
 #view:has(> aside.drawer:not([hidden])) > .head.foundhead > .headact{display:none}
 /* Check-up fix 10: no copy in the list has a Damages value, so the column steps aside. */
 .cbody.nodmg .cc-dmg{display:none}
+
+/* ============================== Opening a page (2026-11-30) ============================== */
+/* A page that takes a moment to draw shows its title and a spinner, never a frozen old page. */
+.pploading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:46vh;text-align:center;color:var(--ink)}
+.pploading b{font-size:16px;font-weight:600}
+.pploading .pplwhy{font-size:13.5px;color:var(--muted);max-width:420px}
+.ppspin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:ppspin .8s linear infinite}
+@keyframes ppspin{to{transform:rotate(360deg)}}
+/* A click on a page already showing: a thin moving line along the top of the window. */
+body.ppbusy{cursor:progress}
+body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;background:var(--accent);z-index:9999;animation:ppbar 1s ease-in-out infinite}
+@keyframes ppbar{0%{left:-30%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.ppspin{animation-duration:2.4s}body.ppbusy::before{animation:none;left:0;width:100%;opacity:.6}}
