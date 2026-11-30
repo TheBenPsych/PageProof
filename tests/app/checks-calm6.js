@@ -17,7 +17,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const link = (i, v, nw) => ({ url: 'https://s' + i + '.example/p', site: 's' + i + '.example', title: 'x', thumb: '', engines: ['google'], fake: v, isNew: !!nw });
     const pic = (i, t0, done, links, name) => ({ i, name: name || 'photo' + i + '.jpg', folderKey: 'Client ' + (i % 2 ? 'Odd' : 'Even') + '/photo' + i + '.jpg', thumb: px, w: 100, h: 80, t0: done ? t0 : undefined, t1: done ? t0 + 90000 : undefined, links: links || [], runs: Object.fromEntries(E.map(e => [e, { state: done ? 'done' : 'wait' }])) });
     const put = j => RS_DB.put('jobs', j.id, j);
-    // today (just after midnight, so "today" holds at any hour): a running search, 5 one-photo searches, a Today's 50
+    // today (just after midnight, so "today" holds at any hour): a running search, 5 one-photo searches, a Daily batch
     await put({ id: 'run', created: new Date(base + 50000).toISOString(), kind: '', engines: E, bg: true, started: true, pics: Array.from({ length: 14 }, (_, i) => pic(i, base, i < 7, i === 0 ? [link(1, 'same')] : [])) });
     for (let k = 0; k < 5; k++) await put({ id: 'k' + k, created: new Date(base + 40000 - k * 1000).toISOString(), kind: 'keep', engines: ['bing'], finished: true, pics: [pic(k, base, k !== 3, k === 1 ? [link(10, 'same', true)] : k === 2 ? [link(11, 'maybe')] : [], 'keep' + k + '.jpg')] });
     await put({ id: 'f1', created: new Date(base + 1000).toISOString(), kind: 'fifty', engines: E, finished: true, pics: Array.from({ length: 9 }, (_, i) => pic(i, base, true, i < 3 ? [link(20 + i, 'same', i === 0)] : [])) });
@@ -35,8 +35,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     rows: [...document.querySelectorAll('#pastList .arow[data-job]')].map(r => r.dataset.job), fold: (document.querySelector('.afold') || {}).textContent || '', del: document.getElementById('pastDel').disabled,
     foot: document.querySelector('.afoot').textContent, old: document.querySelectorAll('.pg-row,.pg-tiles,.pg-head,.pg-chip').length, emoji: /[🔎🗑▸▾]/u.test(document.getElementById('main').textContent) }));
   ok(/Copies found ›\s*All searches/.test(a.h1), 'The title says where you are');
-  ok(a.seg.join('|') === 'All 8|New searches 2|Today\'s 50 1|Keep searching 5', 'The command bar counts each kind of search (' + a.seg.join('|') + ')');
-  ok(a.tiles.length === 4 && /^9searches in the last 7 days/.test(a.tiles[0]) && /copies found · 2 new/.test(a.tiles[2]) && /Found the most.*Today's 50.*3 copies/.test(a.tiles[3]), 'Four tiles for the last 7 days, the last says which search found the most (' + a.tiles[3] + ')');
+  ok(a.seg.join('|') === 'All 8|New searches 2|Daily batch 1|Keep searching 5', 'The command bar counts each kind of search (' + a.seg.join('|') + ')');
+  ok(a.tiles.length === 4 && /^9searches in the last 7 days/.test(a.tiles[0]) && /copies found · 2 new/.test(a.tiles[2]) && /Found the most.*Daily batch.*3 copies/.test(a.tiles[3]), 'Four tiles for the last 7 days, the last says which search found the most (' + a.tiles[3] + ')');
   ok(a.bars === 7 && /photos searched, \d+ cop/.test(a.today), 'Last 7 days chart: a bar per day (' + a.today + ')');
   ok(/Running now/.test(a.run) && /New search · 14 photos/.test(a.run) && /7 of 14 photos done/.test(a.run) && /50%/.test(a.run), 'Running now card shows how far the search is');
   ok(a.strip === 13 && a.hit === 1 && /\+2 more/.test(a.run), 'Its strip shows the first 12 photos and what each found');

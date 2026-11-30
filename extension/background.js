@@ -778,7 +778,7 @@ async function captureQueued(url, near, auto) {
 // (PageProof shows a "Start it again" button) until the browser is opened again.
 async function keepAlive(show, force) {
   const st = await api.storage.local.get(['fcKeep', 'fcStatus', 'fcDrive', 'fcBgJobs', 'fcFiftyWant']);
-  // Also open for a big search you started (they run in this tab since 4.11), or today's 50.
+  // Also open for a big search you started (they run in this tab since 4.11), or the daily batch.
   const big = (st.fcBgJobs || []).length > 0 || !!st.fcFiftyWant;
   if (!big && (!st.fcKeep || !st.fcKeep.on || !st.fcDrive || !st.fcDrive.done)) return;
   const ss = api.storage.session ? await api.storage.session.get('fcClosed').catch(() => ({})) : {};
@@ -904,7 +904,7 @@ api.tabs.onRemoved.addListener(async (id, info) => {
 });
 // A browser window opened again: start Keep searching again (it closed with the last window).
 api.windows.onCreated.addListener(w => { if (w && w.type === 'normal' && w.id !== swId && !swMaking) setTimeout(() => keepAlive(false), 3000); });
-// Today's 50 at the time you picked (weekdays), if "Start by itself" is on.
+// Daily batch at the time you picked (weekdays), if "Start by itself" is on.
 async function fiftySchedule() {
   if (!api.alarms) return;
   await api.alarms.clear('fcFifty');
@@ -998,9 +998,9 @@ async function forgetSearchTabs() {
 // PageProof tab. What carries on, and how:
 //  - Keep searching, its watch list, credit steps and folder checks: the Keep searching
 //    tab opens again (freshStart above) and they carry on from what they saved.
-//  - Big searches (New search, Today's 50, photos you picked): still in line (fcBgJobs), so the
+//  - Big searches (New search, Daily batch, photos you picked): still in line (fcBgJobs), so the
 //    Keep searching tab starts them again; each one carries on from the photo it had reached.
-//  - Today's 50 that was still getting its photos ready: asked for again (fcFiftyWant stays).
+//  - Daily batch that was still getting its photos ready: asked for again (fcFiftyWant stays).
 //  - PageProof pages you had open (Copies found with its post checks, account reader, previews;
 //    a Credit search "Search now"): opened again at the same place, in the background, and their
 //    work starts again from what was saved.
@@ -1049,7 +1049,7 @@ async function pickUpAfterUpdate(prevVer, before) {
   if (st.fcKeep && st.fcKeep.on && st.fcDrive && st.fcDrive.done) items.push(paused ? 'Keep searching (still paused, as you left it)' : 'Keep searching, with its watch list, credit steps and folder checks');
   const big = (st.fcBgJobs || []).length;
   if (big) items.push((big === 1 ? 'Your big search, from the photo it had reached' : big + ' big searches, each from the photo it had reached') + (paused ? ' (still paused)' : ''));
-  if (st.fcFiftyWant) items.push('Today\'s 50' + (paused ? ' (still paused)' : ''));
+  if (st.fcFiftyWant) items.push('Daily batch' + (paused ? ' (still paused)' : ''));
   const cr = st.fcCreditRun;
   if (cr && !cr.end && Date.now() - (cr.beat || 0) < 30 * 60000) items.push('Credit search for ' + cr.client + ', from the wording it had reached');
   // Saved before the pages open, so they know straight away that an update happened (a Credit
@@ -1068,7 +1068,7 @@ api.storage.local.get('ppRunVer').then(r => {
 // ---------- the morning nudge: Google Drive needs one click after the browser restarts ----------
 // The browser forgets PageProof's permission to read the photos folder when it closes. Until
 // someone clicks Allow, nothing can be searched. So when searching is switched on (Keep searching
-// or today's batch starting by itself), the toolbar icon shows a red "!" and, once after the
+// or the daily batch starting by itself), the toolbar icon shows a red "!" and, once after the
 // browser starts, a notification says so.
 async function driveNeedsClick() {
   try {
@@ -1113,7 +1113,7 @@ async function driveNudge(notify) {
     if (!st.fcAllowKept || st.fcAllowKept.at < since) await api.storage.local.set({ fcAllowKept: { at: Date.now(), after: cause } });
   }
   if (need && notify && api.notifications) {
-    api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof: one click to start today\'s search',
+    api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof: one click to start the daily batch',
       message: 'Your browser asks once after it restarts. Click here, then press Allow, and PageProof starts searching your photos.', priority: 2, requireInteraction: true });
   }
 }

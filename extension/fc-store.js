@@ -1008,7 +1008,7 @@ const FC = (() => {
   function plan(p, client) {
     if (isPool(p.name)) return { tier: 7, due: false, pool: true };
     // Stopped by hand ("Stop searching this photo", the team lead 4.52): never searched by Keep searching or
-    // Today's 50 until someone turns it back on. Its copies found so far stay.
+    // Daily batch until someone turns it back on. Its copies found so far stay.
     if (p.stopped) return { tier: 7, due: false, stopped: true };
     const since = ageDays(p.lastSearched);
     if (p.retry) return { tier: 0, due: true };                       // "Try again" on the Skipped photos page
@@ -1154,10 +1154,10 @@ const FC = (() => {
   // The next n photos to search (skipping ids in "skip": already running or just done).
   // Every share-th search (1 in 3 unless changed) is a photo never searched before, until there
   // are none left. ⚑ High priority photos (and "Try again") always go first.
-  // first = true (Today's 50 set to "Never searched first"): never-searched photos first, then
+  // first = true (Daily batch set to "Never searched first"): never-searched photos first, then
   // the normal line.
   // 4.51.2 : a photo another search already has is never picked again. Two searches
-  // started minutes apart (Today's 50 "Next in line", then "Never searched first") both began
+  // started minutes apart (Daily batch "Next in line", then "Never searched first") both began
   // with the same photos: the first search was still checking its matches, and each page keeps
   // its own copy of the line for up to an hour, so neither knew. Now every pick leaves out
   // (1) photos in a search from the last day that are waiting, searching or being checked, and
@@ -1200,7 +1200,7 @@ const FC = (() => {
       }
     }
     if (stale) QUEUE = null;
-    // A big search (Today's 50, New search) holds its photos while they are read from Drive.
+    // A big search (Daily batch, New search) holds its photos while they are read from Drive.
     if (opts.hold && out.length) await api.storage.local.set({ fcHold: { at: Date.now(), ids: out.map(p => p.id) } }).catch(() => {});
     return out;
   }
@@ -1949,7 +1949,7 @@ const FC = (() => {
   }
 
   // Add what one photo's search found. links = the search's links for that photo, with their
-  // match result (verdict 'same' or 'maybe'). by = 'Keep searching' | 'Daily 50' | 'New search'.
+  // match result (verdict 'same' or 'maybe'). by = 'Keep searching' | 'the daily batch' | 'a search'.
   // opts.engines: the search sites that really searched this photo. A photo's first search
   // without Google (Yandex and Bing's quick-look lane, or Google resting) is a "quick look": its
   // copies are added, but it still counts as never searched until Google has searched it too

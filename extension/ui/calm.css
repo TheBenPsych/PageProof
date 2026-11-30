@@ -416,7 +416,7 @@
 .kph b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kcl{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* today's 50 + extras */
+/* the daily batch + extras */
 .kfifty,.kextra{padding:18px 24px;display:flex;flex-direction:column;gap:10px}
 .kfifty .kh2,.kextra .kh2{margin-bottom:0}
 .kf1{display:flex;align-items:center;gap:14px}

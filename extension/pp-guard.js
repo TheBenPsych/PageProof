@@ -112,7 +112,8 @@ const PP_GUARD = (() => {
     } catch (e) { /* console locked */ }
   }
   try {
-    globalThis.addEventListener('error', e => note('Page crash', (e.error && e.error.message) || e.message || 'error', 'error'));
+    // Where it crashed (file and line only, e.g. "fc-keep.js:219"), so a crash in the stats can be found.
+    globalThis.addEventListener('error', e => { const at = e.filename ? ' (' + String(e.filename).split(/[\\/]/).pop().split('?')[0] + ':' + (e.lineno || 0) + ')' : ''; note('Page crash', ((e.error && e.error.message) || e.message || 'error') + at, 'error'); });
     globalThis.addEventListener('unhandledrejection', e => { const r = e.reason; note('Unfinished task', (r && r.message) || String(r), 'error'); });
   } catch (e) { /* not a page */ }
 

@@ -78,7 +78,7 @@ async function ppHardware() {
 // Is the computer busy right now? Call it about every 30 seconds with the same state object.
 // Busy = less than 10% of the memory free, or a laptop on battery below 30% (not the processor:
 // that counts PageProof's own work too). Returns the reason in plain words, or '' when the computer is fine.
-// Keep searching waits while it is busy; a big search (today's 50, a 100-photo search) slows
+// Keep searching waits while it is busy; a big search (the daily batch, a 100-photo search) slows
 // down to one photo check and one search tab instead, so it still finishes.
 // keep = asked by Keep searching (the team lead's rule: every PC keeps searching). A team laptop with 8 GB
 // sits at about 13% free all day, so with 5 to 10% free Keep searching carries on, one photo

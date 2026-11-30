@@ -1,5 +1,5 @@
 // Find copies › Connect your photos (setup), Clients and photos, a client's photos, and
-// Keep searching with today's 50.
+// Keep searching with the daily batch.
 Object.assign(state, { cs: 0, csClients: null, csBusy: '', csTree: new Map(), csInfo: new Map(), csOpen: new Set(), csPick: null, csStar: new Set(), cTab: 'All', cQ: '', cSort: 'name', cPicked: [], phClient: '', phQ: '', phStop: false, phMore: 50, phPicked: [], phOpen: [] });
 
 // ---------------------------------------------------------------- Connect your photos
@@ -566,7 +566,7 @@ Object.assign(ACTS, {
 
 // ---------------------------------------------------------------- every photo searched once (4.10)
 // How many first searches a day: Keep searching gives 1 in N of its photos to never-searched
-// photos, Today's 50 (if it starts by itself) too, or all 50 when set to "Never searched first".
+// photos, Daily batch (if it starts by itself) too, or all 50 when set to "Never searched first".
 // Speed-ups: sp = FC.speed() (what really happened this week), lad = the speed ladder's steps
 // (storage fcLadder). Google's lane sets the full searches, Yandex and Bing's the quick looks.
 function firstPerDay(k, hw, week, sp = {}, lad = null) {
@@ -580,7 +580,7 @@ function firstPerDay(k, hw, week, sp = {}, lad = null) {
   const googlePerDay = k.on ? hrs * 3600 / gSec : 0;
   let n = googlePerDay / share;
   if (k.fiftyAuto) n += k.fiftyWhich === 'first' ? k.perDay : k.perDay / share;
-  // What really happened this week counts too (Today's 50 started by hand, other searches).
+  // What really happened this week counts too (the daily batch started by hand, other searches).
   const days = k.weekdays ? 5 : 7;
   return { perDay: Math.max(n, sp.first || 0, (week || 0) / days), weekdays: !!k.weekdays, quickPerDay: Math.max(k.on ? hrs * 3600 / fSec : 0, sp.quick || 0),
     googlePerDay, gSec, fSec, ladOn, sp };
@@ -609,7 +609,7 @@ function firstClientRows(F) {
 }
 
 
-// ---------------------------------------------------------------- Keep searching and today's 50 (the page itself is in fc-keep.js)
+// ---------------------------------------------------------------- Keep searching and the daily batch (the page itself is in fc-keep.js)
 const STATE_TAG = { running: ['Searching', 'ok'], waiting: ['Resting between photos', 'ok'], off: ['Off', 'grey'], paused: ['Paused', 'grey'], hours: ['Outside your hours', 'grey'], fifty: ['Big search running', 'ok'],
   offline: ['Google Drive offline', 'bad'], allow: ['Needs one click', 'warn'], busy: ['Computer busy', 'warn'], using: ['Waiting while you work', 'grey'], resting: ['Search sites resting', 'warn'], setup: ['Not set up', 'warn'], idle: ['Nothing due right now', 'ok'], closed: ['Stopped', 'bad'] };
 // UI overhaul (batch 3): small helpers for Keep searching.
@@ -648,7 +648,7 @@ Object.assign(ACTS, {
   firstall: () => { state.firstAll = true; render(true); },
   firstseen: async () => { await api.storage.local.set({ fcFirstSeen: new Date().toISOString() }); const el = document.getElementById('firstDone'); if (el) el.remove(); },
   keepwd: async (v, el) => { await FC.setKeep({ weekdays: el.checked }); },
-  keepauto: async (v, el) => { await FC.setKeep({ fiftyAuto: el.checked }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); toast(el.checked ? 'Today\'s 50 starts by itself on weekdays.' : 'Today\'s 50 only starts when you click.'); },
+  keepauto: async (v, el) => { await FC.setKeep({ fiftyAuto: el.checked }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); toast(el.checked ? 'Daily batch starts by itself on weekdays.' : 'Daily batch only starts when you click.'); },
   keeptime: async (v, el) => { if (/^\d\d:\d\d$/.test(el.value)) { await FC.setKeep({ fiftyTime: el.value }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); } },
   fifty: async () => {
     const st = await FC.driveState(true);

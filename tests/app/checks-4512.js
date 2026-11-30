@@ -1,4 +1,4 @@
-// Two searches never pick the same photos (4.51.2, Ben): Today's 50 "Next in line" then
+// Two searches never pick the same photos (4.51.2, Ben): Daily batch "Next in line" then
 // "Never searched first" started minutes apart both began with the same photos. Made-up photos only.
 const { start } = require('./h.js');
 process.env.NP = 20; process.env.NC = 3;

@@ -216,11 +216,11 @@ V.keep = async () => {
       const t = new Date(); const tm = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).toDateString();
       nextStart = 'Next start: ' + (d.toDateString() === t.toDateString() ? 'today' : d.toDateString() === tm ? 'tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' })) + ' ' + kClock(d.getTime());
     }
-    const fiftyCard = `<section class="card kfifty" id="keepFifty"><div class="kh2">Today's ${k.perDay}${fifty ? ' <span class="ktag ok">Running now</span>' : ''}</div>
+    const fiftyCard = `<section class="card kfifty" id="keepFifty"><div class="kh2">Daily batch${fifty ? ' <span class="ktag ok">Running now</span>' : ''}</div>
       ${fifty && fiftyJob ? `<div class="kf1">${kRing2(fiftyJob.total ? fiftyJob.done / fiftyJob.total : 0, 56, 6, Math.round(fiftyJob.total ? fiftyJob.done / fiftyJob.total * 100 : 0) + '%', fiftyJob.done + ' of ' + fiftyJob.total + ' done')}<span><b>${fiftyJob.done} of ${fiftyJob.total} photos searched</b><span>${fiftyJob.left ? 'About ' + fiftyJob.left + ' left' : 'Finishing up'} · <a href="#searches">See it in All searches</a></span></span></div>`
       : `<div class="kf1">${kSq(KC.blue, KI.cal, 44)}<span><b>${esc(nextStart)}</b><span>${k.fiftyAuto ? 'Starts by itself on weekdays · ' : ''}${k.perDay} photos · ${k.fiftyWhich === 'first' ? 'Never searched first' : 'Next in line'}</span></span></div>`}
       <p class="kmuted">A bigger batch in the background. Takes ${esc(hw.limits.fifty)} on this computer. Keep searching goes at half speed while it runs.</p>
-      <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="Today\'s check is already running. It carries on by itself."' : ''}>${KI.play}Check ${k.perDay} now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
+      <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="The daily batch is already running. It carries on by itself."' : ''}>${KI.play}Start the batch now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
     let extras = '';
     if (typeof ntKeepExtraRows === 'function') {
       const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye] };
@@ -235,7 +235,7 @@ V.keep = async () => {
   if (TAB === 'progress') {
     const goalTag = !F.never ? ['ok', 'Every photo searched once'] : !goal ? ['acc', 'In progress'] : goal.done ? ['ok', 'Goal met'] : goal.onTrack ? ['ok', 'On track'] : ['warn', 'Behind your goal'];
     const goalLine = !goal ? `<div class="kgoal none">${KI.goal}<span>No goal date set. Set one and PageProof works out the pace for you.</span><a data-act="keeptab" data-v="settings" href="#keep?tab=settings">Set a goal</a></div>`
-      : `<div class="kgoal${goal.done || goal.onTrack ? ' ok' : ''}">${KI.goal}<span><b>Goal: ${esc(kDay(k.goal))}.</b> ${goal.done ? 'Every photo has had its first search.' : goal.onTrack ? `${goal.never.toLocaleString()} photos to go, about ${goal.perDay.toLocaleString()} a work day.` : `${goal.never.toLocaleString()} photos to go is too many for that date at the fastest safe pace. At that pace it is done about ${esc(kDay(goal.eta))}. Today's ${k.perDay} helps catch up.`}</span><a data-act="keeptab" data-v="settings" href="#keep?tab=settings">Change goal</a></div>`;
+      : `<div class="kgoal${goal.done || goal.onTrack ? ' ok' : ''}">${KI.goal}<span><b>Goal: ${esc(kDay(k.goal))}.</b> ${goal.done ? 'Every photo has had its first search.' : goal.onTrack ? `${goal.never.toLocaleString()} photos to go, about ${goal.perDay.toLocaleString()} a work day.` : `${goal.never.toLocaleString()} photos to go is too many for that date at the fastest safe pace. At that pace it is done about ${esc(kDay(goal.eta))}. The daily batch helps catch up.`}</span><a data-act="keeptab" data-v="settings" href="#keep?tab=settings">Change goal</a></div>`;
     const firstCard = `<section class="card kfirst" id="firstBox">
       <div class="kfl">${kRing2(F.total ? F.done / F.total : 1, 196, 14, pct + '%', pct + '% searched once')}<span class="kfaint">searched once</span></div>
       <div class="kfm">
@@ -337,7 +337,7 @@ V.keep = async () => {
           ${row(KC.pink, KI.acct, 'Read account details', esc(acct.now), kSwitch('id="acctread" data-act="acctread"', acct.on, 'Read account details'))}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
         </section>
-        <div class="kgh">Today's ${k.perDay}</div>
+        <div class="kgh">Daily batch</div>
         <section class="card kgroup">
           ${row(KC.blue, KI.num, 'How many', 'A bigger batch, in the background', `<select data-act="keepnum" data-v="perDay" aria-label="How many photos">${[10, 25, 50, 75, 100].map(n => `<option value="${n}" ${k.perDay === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
           ${row(KC.blue, KI.list, 'Which photos', 'Next in line, or never-searched photos first', kSeg('Which photos', 'fiftywhich', [['next', 'Next in line'], ['first', 'Never searched first']], k.fiftyWhich === 'first' ? 'first' : 'next'))}
