@@ -38,7 +38,7 @@ const kSq = (c, i, z = 36) => `<span class="ksq" style="--c:${c};width:${z}px;he
 const kRing2 = (f, z, w = 8, txt = '', label = '') => {
   f = Math.max(0, Math.min(1, f || 0));
   const r = z / 2 - w / 2 - 1, c = 2 * Math.PI * r;
-  return `<span class="kring2" style="width:${z}px;height:${z}px" role="img" aria-label="${esc(label || Math.round(f * 100) + '%')}"><svg width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" aria-hidden="true"><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${w}"/><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${z / 2} ${z / 2})"/></svg>${txt ? `<b>${txt}</b>` : ''}</span>`;
+  return `<span class="kring2" style="width:${z}px;height:${z}px;--hole:${((z - 2 * w - 2) / z).toFixed(3)}" role="img" aria-label="${esc(label || Math.round(f * 100) + '%')}"><svg width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" aria-hidden="true"><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${w}"/><circle cx="${z / 2}" cy="${z / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${z / 2} ${z / 2})"/></svg>${txt ? `<b>${txt}</b>` : ''}</span>`;
 };
 const kAv = name => {
   const s = String(name || '?'), ini = s.replace(/ -.*$/, '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || '?';
