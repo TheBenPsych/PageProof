@@ -255,7 +255,7 @@ const FC = (() => {
   // They are dropped the moment anything changes them, here or in another PageProof page.
   let COPIES = null, COPIES_GEN = 0, COVER = null, COVER_DIRTY = false;   // DIRTY = changed on this page: wait for fresh numbers
   function stale(store) {
-    if (store === 'copies') { COPIES = null; COPIES_GEN++; }
+    if (store === 'copies') { COPIES = null; COPIES_GEN++; COPIES_LAST = null; }   // changed on this page: no old list
     if (store === 'photos' || store === 'clients') { COVER = null; COVER_DIRTY = true; }
   }
   try {
@@ -1791,7 +1791,7 @@ const FC = (() => {
     const p = COPIES_P = (async () => {
       const t0 = Date.now(), list = await DB.all('copies');
       if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
-      COPIES_LAST = list;
+      if (gen === COPIES_GEN) COPIES_LAST = list;
       perf('readCopies', Date.now() - t0, list.length);
       return list;
     })();
