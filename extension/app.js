@@ -646,6 +646,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Answers show at once', 'Stolen, Licensed, Remove, Check later and Stop searching this photo now change the match the moment you click. Saving happens behind, Undo is ready straight away, and if a save ever fails the match goes back and a note says so. In One at a time, Stop searching this photo moves on to the next match.'],
   ['New home for downloads', 'PageProof downloads now come from the PageProof downloads page. Get the new Update-PageProof.cmd once from there; the old one stops working when the code page goes private.'],
   ['Help pages open inside PageProof', 'The Tutorial, Checking a pack and How this works now open as pages inside PageProof instead of a website. They work offline and always match the version you have.'],
   ['Icons sit in the middle of their squares', 'The coloured icon squares on Keep searching, Credit search, Clients, Registrations, Weekly summary and Progress had their icon stuck at the top. Every icon is now centered, level with its text, with a clear gap. Today\'s card buttons also wrap in a narrow window instead of spilling out.'],

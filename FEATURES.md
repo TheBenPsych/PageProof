@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.2** (30 Nov 2026).
+Last updated: version **4.96.3** (30 Nov 2026).
 
 ---
 
@@ -298,6 +298,7 @@ Last updated: version **4.96.2** (30 Nov 2026).
 - **Drive stops asking.** Allow opens the Reconnect page, which shows the browser's "Allow on every visit" choice, why it asked and how often; a slow Drive gets Try again before Pick the folder again. (4.94.1)
 - **Own downloads page.** The zips and Update-PageProof.cmd live on a public downloads-only page, so the code can stay private. (4.96.2)
 - **Help inside PageProof.** Tutorial and Checking a pack open as PageProof pages, offline, matching your version. (4.96.2)
+- **Answers show at once.** The match changes the moment you click; saving happens behind and a failed save puts it back. (4.96.3)
 
 ---
 
@@ -469,3 +470,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96 | 30 Nov | Video controls on Instagram and Facebook Reels |
 | 4.96.1 | 30 Nov | Fix: Icons centered in their squares on every page |
 | 4.96.2 | 30 Nov | Fix: Downloads move to their own public page; new Update file; Help pages inside PageProof, no outside links |
+| 4.96.3 | 30 Nov | Fix: Answers and Stop searching show at once |
