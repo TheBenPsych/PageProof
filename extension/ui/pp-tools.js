@@ -98,7 +98,10 @@ const PP_TOOLS = (() => {
     markup: (w, fs) => w.openFile(fs[0]),
     files: (w, fs) => w.addFiles(fs), openfiles: (w, fs) => w.addFiles(fs),
     verify: (w, fs) => w.handle(fs[0]),
+    // A video frame from "Search this frame" on Instagram (vidbar.js): added to New search.
+    search: (w, fs) => w.addToDraft(fs),
   };
+  let frameDone = '';
   function give(tool, files) {
     waiting = { tool, files: [...files] };
     if (route() === tool) { const f = document.querySelector('#view iframe.tool'); if (f) frame(tool, f); } else location.hash = tool;
@@ -116,6 +119,17 @@ const PP_TOOLS = (() => {
   }
   // Called by the app whenever a tool's frame is on screen.
   function frame(tool, f) {
+    // app.html#search?frame=ID: the saved video frame waits in PageProof's database.
+    const fid = tool === 'search' && typeof routeArg === 'function' ? routeArg('frame') : '';
+    if (fid && fid !== frameDone && typeof PP_DB !== 'undefined') {
+      frameDone = fid;
+      PP_DB.get(fid).then(async rec => {
+        if (!rec || !rec.dataUrl) return toast('That video frame is no longer kept. Save it again from the video.');
+        const b = await (await fetch(rec.dataUrl)).blob();
+        waiting = { tool: 'search', files: [new File([b], rec.name || 'video-frame.jpg', { type: 'image/jpeg' })] };
+        frame(tool, f);
+      }).catch(() => {});
+    }
     const run = () => {
       let w; try { w = f.contentWindow; if (!w || !GIVE[tool] || !w.document.body) return; } catch (e) { return; }
       hook(tool, w);

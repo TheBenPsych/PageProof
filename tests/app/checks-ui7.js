@@ -19,7 +19,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     switches: document.querySelectorAll('.sx-page .switch input').length, theme: !!document.querySelector('#themeSet [data-v="dark"]'),
   }));
   ok(s.subs.join('|') === 'General|Searching|Site lists|Backups and team|Health|Help and about', 'Settings: six pages in the menu: ' + s.subs.join(', '));
-  ok(s.groups.join('|') === 'You|Look|Capturing|Toolbar and shortcuts|About' && s.rows >= 8, 'Settings › General: one setting per row, in 5 groups (' + s.rows + ' rows)');
+  ok(s.groups.join('|') === 'You|Look|Capturing|Videos on Instagram and Facebook|Toolbar and shortcuts|About' && s.rows >= 8, 'Settings › General: one setting per row, in 6 groups (' + s.rows + ' rows)');
   ok(s.ticks === 0 && s.switches >= 1, 'Settings: on/off settings are switches (' + s.switches + '), no tick boxes');
   await page.click('#themeSet [data-v="dark"]'); await page.waitForTimeout(700);
   ok(await page.evaluate(async () => document.documentElement.dataset.theme === 'dark' && (await chrome.storage.local.get('ppTheme')).ppTheme === 'dark'), 'Settings › Colours › Dark switches to dark');

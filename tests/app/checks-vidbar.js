@@ -1,0 +1,123 @@
+// Video controls on Instagram (Ben's picks, 2026-11-30): PageProof's bar shows over the video the
+// mouse is on, videos wait for you (no autoplay), the keys play / pause / step a frame / jump,
+// stop at the end (no looping), the seek bar, the bar is hidden while a capture runs and never in
+// the HTML backup, Settings › General switches, saving a frame and "Search this frame".
+// A pretend Instagram Reel page and a 6-second test clip only.
+const fs = require('fs');
+const path = require('path');
+const { start } = require('./h.js');
+let fails = 0;
+const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
+(async () => {
+  const { ctx, sw, url } = await start();
+  await ctx.route('https://www.instagram.com/**', r => {
+    const u = r.request().url();
+    if (u.endsWith('/clip.webm')) {
+      // Answer "part of the file" questions like a real video server, so the video can be seeked.
+      const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
+      if (!m) return r.fulfill({ status: 200, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: CLIP });
+      const a = +m[1], b = m[2] ? Math.min(+m[2], CLIP.length - 1) : CLIP.length - 1;
+      return r.fulfill({ status: 206, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${CLIP.length}` }, body: CLIP.subarray(a, b + 1) });
+    }
+    r.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:#fff">
+      <div style="height:80px">header</div>
+      <article><div style="position:relative;width:468px;height:585px;margin-left:100px">
+        <video id="v" src="https://www.instagram.com/clip.webm" muted autoplay loop playsinline style="width:468px;height:585px;object-fit:cover;display:block"></video>
+        <div id="cover" style="position:absolute;inset:0"></div></div></article>
+      <input id="comment" style="margin:20px" placeholder="Add a comment"></body></html>` });
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
+  const V = fn => page.evaluate(fn);
+  const shown = () => V(() => { const b = document.querySelector('pageproof-vidbar'); return !!b && b.style.display === 'block'; });
+  await page.goto('https://www.instagram.com/reel/TESTCODE1/');
+  await page.waitForTimeout(2000);
+
+  // ---- 1. videos wait for you: autoplay is stopped
+  const w = await V(() => ({ paused: v.paused, t: v.currentTime }));
+  ok(w.paused && w.t < 0.3, 'the video did not play by itself (videos wait for you): ' + JSON.stringify(w));
+
+  // ---- 2. the bar shows only while the mouse is over the video
+  ok(!(await shown()), 'no bar before the mouse is over the video');
+  await page.mouse.move(330, 300); await page.waitForTimeout(300);
+  ok(await shown(), 'the bar shows with the mouse over the video (under a see-through cover)');
+  const pos = await V(() => { const r = document.querySelector('pageproof-vidbar').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); });
+  ok(pos === '100,80,468,585', 'the bar sits exactly on the video: ' + pos);
+  await page.screenshot({ path: path.join(require('os').tmpdir(), 'vidbar.png'), clip: { x: 100, y: 80, width: 468, height: 585 } });
+
+  // ---- 3. keys: Space plays, a full stop steps one frame (and pauses), 5 jumps to 50%
+  await page.keyboard.press(' '); await page.waitForTimeout(900);
+  const k1 = await V(() => ({ paused: v.paused, t: v.currentTime }));
+  ok(!k1.paused && k1.t > 0.3, 'Space plays the video: ' + JSON.stringify(k1));
+  await page.keyboard.press('5'); await page.keyboard.press('.'); await page.waitForTimeout(400);
+  const k2 = await V(() => ({ paused: v.paused, t: v.currentTime }));
+  ok(k2.paused && k2.t > 2.95 && k2.t < 3.2, '5 jumps to the middle, a full stop pauses one frame on: ' + JSON.stringify(k2));
+  await page.keyboard.press(','); await page.keyboard.press(','); await page.waitForTimeout(300);
+  const k3 = await V(() => v.currentTime);
+  ok(Math.abs(k3 - (k2.t - 2 / 30)) < 0.02, 'a comma steps one frame back each time: ' + k3.toFixed(3));
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(200);
+  ok((await V(() => v.currentTime)) < 0.05, '← goes back 5 seconds (stops at 0)');
+  // keys are left alone while typing a comment
+  await page.click('#comment'); await page.mouse.move(330, 300); await page.keyboard.press('5'); await page.waitForTimeout(200);
+  const typed = await V(() => ({ val: document.getElementById('comment').value, t: v.currentTime }));
+  ok(typed.val === '5' && typed.t < 0.05, 'typing a comment is never taken as a video key: ' + JSON.stringify(typed));
+  await page.click('#cover', { position: { x: 5, y: 5 } }).catch(() => {});
+
+  // ---- 4. the seek bar: a click in the middle of the line goes to the middle
+  await page.mouse.move(330, 300); await page.waitForTimeout(200);
+  await page.mouse.click(100 + 234, 80 + 585 - 53); await page.waitForTimeout(300);
+  const sk = await V(() => v.currentTime);
+  ok(sk > 2.6 && sk < 3.4, 'clicking the middle of the seek bar goes to the middle: ' + sk.toFixed(2));
+
+  // ---- 5. stop at the end: a looping video stops on its last frame
+  await V(() => { v.currentTime = v.duration - 0.8; });
+  await page.mouse.move(331, 300); await page.keyboard.press('k'); await page.waitForTimeout(2200);
+  const e = await V(() => ({ paused: v.paused, t: v.currentTime, d: v.duration, loop: v.loop }));
+  ok(e.paused && e.t > e.d - 0.4 && !e.loop, 'the video stops at the end instead of starting again: ' + JSON.stringify(e));
+
+  // ---- 6. a capture is running: the bar is hidden, and it is never in the HTML backup
+  await V(() => document.documentElement.appendChild(document.createElement('pageproof-progress')));
+  await page.mouse.move(335, 310); await page.waitForTimeout(300);
+  ok(!(await shown()), 'while PageProof captures, the bar is hidden');
+  await V(() => document.querySelector('pageproof-progress').remove());
+  await page.mouse.move(330, 300); await page.waitForTimeout(300);
+  ok(await shown(), 'after the capture the bar comes back');
+  const src = fs.readFileSync(path.join(__dirname, '../../extension/content.js'), 'utf8');
+  ok(/querySelectorAll\('pageproof-vidbar/.test(src) && /__ppVid\.hold\(true\)/.test(src), 'the capture holds the bar and takes it out of the HTML copy');
+
+  // ---- 7. Settings › General: the switches, and Video controls off means no bar
+  const app = await ctx.newPage();
+  await app.goto(url('app.html#settings')); await app.waitForTimeout(1500);
+  const rows = await app.evaluate(() => ['sVid', 'sVidEnd', 'sVidWait', 'sVidKeys'].map(id => { const e = document.getElementById(id); return e ? e.checked : null; }));
+  ok(rows.join() === 'true,true,true,true', 'Settings › General has the four video switches, all on: ' + rows.join());
+  await app.evaluate(() => { const e = document.getElementById('sVid'); e.checked = false; e.dispatchEvent(new Event('change')); });
+  await app.waitForTimeout(400);
+  await page.bringToFront(); await page.mouse.move(10, 10); await page.mouse.move(330, 300); await page.waitForTimeout(400);
+  ok(!(await shown()), 'with Video controls off, no bar shows');
+  await app.evaluate(() => chrome.storage.local.set({ ppVideo: { on: true, end: true, wait: true, keys: true } }));
+
+  // ---- 8. save a frame: Downloads › PageProof › Video frames, kept for Search this frame
+  const tabId = await sw.evaluate(async () => (await chrome.tabs.query({ url: 'https://www.instagram.com/*' }))[0].id);
+  const dataUrl = await V(() => { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); return c.toDataURL('image/jpeg', 0.9); });
+  const saved = await sw.evaluate(async ([id, d]) => {
+    const tab = await chrome.tabs.get(id);
+    let asked = '';
+    const orig = chrome.downloads.download;
+    chrome.downloads.download = o => { asked = o.filename; return orig.call(chrome.downloads, o); };
+    const r = await saveVideoFrame({ dataUrl: d, name: 'instagram_reel_TESTCODE1_0m03s.jpg', page: 'https://www.instagram.com/reel/TESTCODE1/', at: '0:03.10' }, tab);
+    chrome.downloads.download = orig;
+    const keys = (await PP_DB.keys()).filter(k => String(k).startsWith('vframe-'));
+    return { r, file: asked, keys };
+  }, [tabId, dataUrl]);
+  ok(saved.r.ok && /^PageProof\/Video frames\/instagram_reel_TESTCODE1_0m03s\.jpg$/.test(saved.file || '') && saved.keys.length === 1, 'Save this frame goes to Downloads › PageProof › Video frames with the post and time in the name: ' + JSON.stringify(saved));
+
+  // ---- 9. Search this frame: New search opens with the frame added
+  await app.goto(url('app.html#search?frame=' + encodeURIComponent(saved.keys[0]))); await app.waitForTimeout(3500);
+  const draft = await app.evaluate(() => { const f = document.querySelector('#view iframe.tool'); try { return (f.contentDocument.body.innerText.match(/instagram_reel_TESTCODE1[^\n]*/g) || []).length; } catch (e) { return 'no frame: ' + e.message; } });
+  ok(draft >= 1, 'Search this frame opens New search with the frame in it: ' + JSON.stringify(draft));
+
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
+  await ctx.close();
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.log('FAIL', e); process.exit(1); });

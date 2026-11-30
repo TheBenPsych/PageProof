@@ -46,6 +46,7 @@
 .mrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mrow .btn { flex: 1 1 auto; min-height: 32px; font-size: 14px; }
 .krow { display: flex; align-items: center; gap: 12px; }
+.krow.vrow { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
 .krow .kt { flex: 1; min-width: 0; }
 .krow .kt b { display: block; font-weight: 600; font-size: 14px; }
 .krow .kt span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
