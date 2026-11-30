@@ -382,7 +382,7 @@ function setupDropAndPaste(onFiles) {
 // =====================================================================================
 let job = null;
 const R = { tasks: new Map(), paused: {}, captchas: {}, gaveUp: {}, queues: {}, stop: false, running: false, winId: null, myTab: null,
-  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), scoreQ: [], scoring: false, origBmp: {}, known: {}, parked: new Set() };
+  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), scoreQ: [], scoring: false, origBmp: new Map(), known: {}, parked: new Set() };
 
 let saveTimer = null;
 function saveJob(now) {
@@ -658,13 +658,20 @@ function saveScoresSoon(p) {
 }
 
 // ---------- % match: line up each found picture with yours (same work as the Compare page) ----------
+// Your photos (640 pixels) are kept for a few photos only (Ben's team: 8 GB laptops). A big
+// search used to keep every one of its photos open (about 1 MB each, 50 to 100 MB for a 100-photo
+// search); an older one is simply opened again from its file if needed. Fewer on a smaller PC.
+const origKeep = () => (LIM.level === 'Strong' && !LIM.trim ? 8 : 3);
 async function origBitmap(p) {
-  if (R.origBmp[p.i]) return R.origBmp[p.i];
+  const M = R.origBmp;
+  if (M.has(p.i)) { const b = M.get(p.i); M.delete(p.i); M.set(p.i, b); return b; }   // most recent last
+  while (M.size >= origKeep()) M.delete(M.keys().next().value);   // not closed: a check may still be copying it
   const b = await createImageBitmap(p.blob);
   const f = Math.min(1, 640 / Math.max(b.width, b.height));
   const s = await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * f)), resizeHeight: Math.max(1, Math.round(b.height * f)), resizeQuality: 'high' });
   b.close && b.close();
-  return (R.origBmp[p.i] = s);
+  M.set(p.i, s);
+  return s;
 }
 // 4.47: your photo for the second, full-size look (close calls, Google's exact matches). Only
 // the photo being checked is kept, so memory stays small.
@@ -756,7 +763,9 @@ const liveDl = () => (EASE.on ? 2 : GENTLE.on ? GL.dl : Math.max(POOL_SIZE + 1, 
 // A smaller computer keeps a SEPARATE graphics card while you work (its processor has less room);
 // built-in graphics (Intel, AMD APUs: they share the processor's memory and power) and any
 // card that can't be told apart are never used while you work.
-const gpuOff = () => GENTLE.on && !(GL.gpu && TIMES.gpuKind === 'separate');
+// Built-in graphics borrow the computer's own memory, so while little memory is free (LIM.trim,
+// e.g. an 8 GB laptop) the checks stay on the processor; a separate card has its own memory.
+const gpuOff = () => (GENTLE.on && !(GL.gpu && TIMES.gpuKind === 'separate')) || (!!LIM.trim && TIMES.gpuKind !== 'separate');
 // How long a worker rests after a check that took ms (0 = straight on to the next).
 const restFor = ms => ((GENTLE.on && GL.rest) || keepSpread() ? Math.min(1500, Math.max(0, ms)) : 0);
 // The stutter meter (Ben's pick): counts the moments the computer was too busy to keep time and
@@ -888,7 +897,7 @@ async function checkInWorker(p, bmp, deep) {
       const copy = await createImageBitmap(o);
       w.worker.postMessage({ type: 'orig', key, bmp: copy }, [copy]);
       w.sent.add(key);
-      if (w.sent.size > 8) { const old = w.sent.values().next().value; w.sent.delete(old); w.worker.postMessage({ type: 'forget', key: old }); }   // keep memory small
+      if (w.sent.size > origKeep()) { const old = w.sent.values().next().value; w.sent.delete(old); w.worker.postMessage({ type: 'forget', key: old }); }   // keep memory small
     } else { w.sent.delete(key); w.sent.add(key); }   // most recently used goes last
   } catch (e) { w.busy--; freeWorker(); throw e; }
   const id = POOL.next++, tc = Date.now();
