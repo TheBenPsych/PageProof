@@ -995,15 +995,35 @@ async function driveNeedsClick() {
         q.onsuccess = () => { db.close(); res(q.result); }; q.onerror = () => { db.close(); rej(q.error); };
       };
     });
-    if (!h || !h.queryPermission) return false;
+    if (!h || !h.queryPermission) return null;
     return (await h.queryPermission({ mode: 'read' })) !== 'granted';
-  } catch (e) { return false; }
+  } catch (e) { return null; }
+}
+// 4.95: why the browser dropped the permission. 'update' = PageProof was just updated (every
+// PageProof tab closes then), 'restart' = the browser just started, 'closed' = no PageProof tab
+// was open (or the browser let a one-time "Allow this time" run out). Only "Allow on every visit"
+// survives all three; a permission that came through an update or restart by itself is noted
+// as remembered (fcAllowKept).
+function driveCause(st, now = Date.now()) {
+  const recent = t => t && now - t < 15 * 60000;
+  return recent(st.ppUpdatedAt) ? 'update' : recent(st.ppStartedAt) ? 'restart' : 'closed';
 }
 async function driveNudge(notify) {
-  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow']);
+  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow', 'ppUpdatedAt', 'ppStartedAt', 'fcAllowKept', 'fcAllowLog']);
   const wanted = st.fcDrive && st.fcDrive.done && st.fcKeep && (st.fcKeep.on || st.fcKeep.fiftyAuto);
-  const need = wanted ? await driveNeedsClick() : false;
-  if (!!st.fcNeedsAllow !== need) { await api.storage.local.set({ fcNeedsAllow: need ? Date.now() : 0 }); newBadge(); }
+  const ans = wanted ? await driveNeedsClick() : false;
+  const need = ans === true;
+  const cause = driveCause(st);
+  if (!!st.fcNeedsAllow !== need) {
+    const ch = { fcNeedsAllow: need ? Date.now() : 0, fcNeedsAllowWhy: need ? cause : '' };
+    if (need) ch.fcAllowLog = [...(st.fcAllowLog || []), { at: Date.now(), lost: cause }].slice(-40);
+    await api.storage.local.set(ch); newBadge();
+  }
+  // Came through an update or restart without a click: the browser remembers it.
+  if (ans === false && wanted && cause !== 'closed') {
+    const since = Math.max(st.ppUpdatedAt || 0, st.ppStartedAt || 0);
+    if (!st.fcAllowKept || st.fcAllowKept.at < since) await api.storage.local.set({ fcAllowKept: { at: Date.now(), after: cause } });
+  }
   if (need && notify && api.notifications) {
     api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof: one click to start today\'s search',
       message: 'Your browser asks once after it restarts. Click here, then press Allow, and PageProof starts searching your photos.', priority: 2, requireInteraction: true });
@@ -1032,10 +1052,10 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { forgetSearchTabs(); swCloseRestored(); fiftySchedule(); keepAlive(false); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); keepAlive(false); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); newBadge();
-  if (d.reason === 'update') freshStart();
+  if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
   // 4.13.1: PageProof no longer asks GitHub for new versions (Ben hands updates out himself). Forget the old notes.
   if (d.reason === 'update') api.storage.local.remove(['ppUpdate', 'ppGhToken']).catch(() => {});
@@ -1080,7 +1100,8 @@ if (api.notifications) {
     api.notifications.clear(id);
     // A search site wants a quick check in a big search: show that tab.
     if (id.startsWith('rsCaptcha:')) ppShowTab(+id.slice(10)).catch(() => {});
-    if (id === 'fcAllow' || id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
+    if (id === 'fcAllow') api.tabs.create({ url: api.runtime.getURL('app.html#reconnect') });
+    if (id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
     if (id.startsWith('fcEngine:')) api.tabs.create({ url: api.runtime.getURL('app.html#health') });
   });
 }
