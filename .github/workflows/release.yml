@@ -5,8 +5,10 @@
 # It does not run the long browser checks first: every pull request has already passed them
 # before it was merged (see checks.yml, which also runs once more on main as a safety net).
 #
-# Ben's download link never changes:
-#   https://github.com/TheBenPsych/PageProof/releases/download/latest/PageProof.zip
+# Then it copies the zips and Update-PageProof.cmd to the public downloads page
+# (github.com/happyfuntimeapps/downloads), so the team can update while this code stays private.
+# The team's download link never changes:
+#   https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip
 name: Build download
 
 on:
@@ -25,7 +27,7 @@ permissions:
 
 jobs:
   zip:
-    if: github.repository == 'TheBenPsych/PageProof'
+    if: github.repository == 'happyfuntimeapps/PageProof'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,4 +101,37 @@ jobs:
             sleep $((i * 15))
           done
           echo "::error::Could not publish the download page after 5 tries. Run 'Build download' again by hand (Actions tab)."
+          exit 1
+      # The public downloads page. It is pushed with a deploy key (secret DOWNLOADS_DEPLOY_KEY)
+      # that can write to that one repository only, so no person's name is on the push. Each
+      # time it is replaced by one fresh commit, so it only ever holds the newest files.
+      - name: Copy to the public downloads page
+        if: steps.v.outputs.skip != 'true'
+        env:
+          KEY: ${{ secrets.DOWNLOADS_DEPLOY_KEY }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::DOWNLOADS_DEPLOY_KEY is not set, so the public downloads page was not updated."
+            exit 0
+          fi
+          mkdir -p ~/.ssh && printf '%s\n' "$KEY" > ~/.ssh/dl && chmod 600 ~/.ssh/dl
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/dl -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          rm -rf dl && mkdir dl
+          cp PageProof.zip PageProof-Firefox.zip dl/
+          # Always the Update file and page text from main (a republish may be on an older tag).
+          git show origin/main:tools/windows/Update-PageProof.cmd > dl/Update-PageProof.cmd
+          git show origin/main:tools/downloads/README.md > dl/README.md
+          echo "$VERSION" > dl/version.txt
+          sed -i "s/{{VERSION}}/$VERSION/g" dl/README.md
+          cd dl
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "PageProof $VERSION"
+          for i in 1 2 3 4 5; do
+            git push -q --force git@github.com:happyfuntimeapps/downloads.git main && { echo "Downloads page now has $VERSION."; exit 0; }
+            echo "Push failed (try $i of 5), trying again in $((i * 10)) seconds."; sleep $((i * 10))
+          done
+          echo "::error::Could not update the public downloads page. Run 'Build download' again by hand (Actions tab)."
           exit 1

@@ -56,7 +56,7 @@ For a step-by-step guide to using PageProof day to day, see **[TUTORIAL.md](exte
 
 ### Step 1: Download
 
-1. Open the [Latest build](https://github.com/TheBenPsych/PageProof/releases/tag/latest) page.
+1. Open the [PageProof downloads](https://github.com/happyfuntimeapps/downloads) page.
 2. Click **PageProof.zip** to download it.
 3. Unzip it into **Documents › PageProof › Install**: on Windows, right-click the file, choose **Extract All**, press **Browse**, go to Documents, make a folder called **PageProof** (if it isn't there yet), open it, make a folder called **Install** inside it, pick that, and press **Extract**. On a Mac, double-click it and move the folder to the same place.
 
@@ -69,11 +69,11 @@ One folder holds everything: **Documents › PageProof** keeps your saved work (
 3. Click **Load unpacked** and choose **Documents › PageProof › Install** (the folder with `manifest.json` in it).
 4. Click the puzzle-piece icon in the toolbar, then the pin next to PageProof so its icon is always visible.
 
-Chrome keeps it installed after a restart. To update later, download the new zip, unzip it into the same **Install** folder (say yes to replacing the files), and click the circular arrow on PageProof's card in `chrome://extensions`. **Quicker (Windows):** download [Update-PageProof.cmd](https://github.com/TheBenPsych/PageProof/releases/download/latest/Update-PageProof.cmd) once, keep it in Documents › PageProof, and double-click it whenever you want the newest version, then click that arrow (see [tools/windows](tools/windows/README.md)). It also does a first install.
+Chrome keeps it installed after a restart. To update later, download the new zip, unzip it into the same **Install** folder (say yes to replacing the files), and click the circular arrow on PageProof's card in `chrome://extensions`. **Quicker (Windows):** download [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd) once, keep it in Documents › PageProof, and double-click it whenever you want the newest version, then click that arrow (see [tools/windows](tools/windows/README.md)). It also does a first install.
 
 ### Step 2b: Firefox
 
-Firefox needs its own download: **PageProof-Firefox.zip** from the [Latest build](https://github.com/TheBenPsych/PageProof/releases/tag/latest) page. Unzip it first.
+Firefox needs its own download: **PageProof-Firefox.zip** from the [PageProof downloads](https://github.com/happyfuntimeapps/downloads) page. Unzip it first.
 
 
 1. Type `about:debugging#/runtime/this-firefox` in the address bar and press Enter.

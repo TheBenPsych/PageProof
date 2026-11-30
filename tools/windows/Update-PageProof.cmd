@@ -1,7 +1,7 @@
 @echo off
 rem ---------------------------------------------------------------------------------------
 rem  Update PageProof (Windows). Double-click this file to install or update PageProof.
-rem  It downloads PageProof.zip from the "Latest build" page on GitHub and puts it into
+rem  It downloads PageProof.zip from the PageProof downloads page on GitHub and puts it into
 rem  Documents\PageProof\Install (your own Documents folder, whoever you are signed in as).
 rem  Your saved work is not in Install, so it is not touched. Then press Reload on
 rem  PageProof's card in chrome://extensions or edge://extensions.
@@ -20,7 +20,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # makes the download much faster in Windows PowerShell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$url = 'https://github.com/TheBenPsych/PageProof/releases/download/latest/PageProof.zip'
+# The public downloads page holds only the newest PageProof.zip (the code itself is private).
+# Two addresses for the same file, in case one of them hiccups.
+$urls = @('https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip',
+          'https://raw.githubusercontent.com/happyfuntimeapps/downloads/main/PageProof.zip')
 $docs = [Environment]::GetFolderPath('MyDocuments')   # also right when Documents is on OneDrive
 $install = Join-Path $docs 'PageProof\Install'
 $tmp = Join-Path $env:TEMP ('PageProof-update-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -49,34 +52,23 @@ try {
   Write-Host '  Downloading the newest version...'
   $new = Join-Path $tmp 'new'
   $got = $false
-  # 1) The "Latest build" page. Tried 3 times, because GitHub sometimes hiccups for a moment.
-  foreach ($try in 1..3) {
-    try {
-      Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-      Expand-Archive -LiteralPath $zip -DestinationPath $new -Force
-      $got = $true; break
-    } catch {
-      $why = $_.Exception.Message
-      if ($try -lt 3) { Start-Sleep -Seconds (3 * $try) }
+  # Each address is tried 3 times, because GitHub sometimes hiccups for a moment.
+  foreach ($url in $urls) {
+    foreach ($try in 1..3) {
+      try {
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+        Expand-Archive -LiteralPath $zip -DestinationPath $new -Force
+        $got = $true; break
+      } catch {
+        $why = $_.Exception.Message
+        if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue }
+        if ($try -lt 3) { Start-Sleep -Seconds (3 * $try) }
+      }
     }
+    if ($got) { break }
+    Write-Host ('  That address did not answer (' + $why + '), trying the other one...') -ForegroundColor Yellow
   }
-  # 2) If that page is missing (for example while a new version is being published, or a
-  #    publish failed), take the newest numbered version (v4.55.0 ...) straight from the code.
-  if (-not $got) {
-    Write-Host ('  The Latest build page did not answer (' + $why + ').') -ForegroundColor Yellow
-    Write-Host '  Getting the newest numbered version instead...'
-    $tags = Invoke-RestMethod -Uri 'https://api.github.com/repos/TheBenPsych/PageProof/tags?per_page=100' -UseBasicParsing
-    $best = $tags | Where-Object { $_.name -match '^v\d+\.\d+\.\d+$' } |
-      Sort-Object { [version]$_.name.Substring(1) } -Descending | Select-Object -First 1
-    if (-not $best) { throw "No download found ($why)." }
-    $src = Join-Path $tmp 'src'
-    Invoke-WebRequest -Uri ('https://github.com/TheBenPsych/PageProof/archive/refs/tags/' + $best.name + '.zip') -OutFile $zip -UseBasicParsing
-    Expand-Archive -LiteralPath $zip -DestinationPath $src -Force
-    $ext = Get-ChildItem -LiteralPath $src -Directory | ForEach-Object { Join-Path $_.FullName 'extension' } |
-      Where-Object { Test-Path -LiteralPath (Join-Path $_ 'manifest.json') } | Select-Object -First 1
-    if (-not $ext) { throw 'The download does not look like PageProof, so nothing was changed.' }
-    Move-Item -LiteralPath $ext -Destination $new
-  }
+  if (-not $got) { throw "The download did not work ($why). Check the internet connection and try again." }
   $nv = Version-Of $new
   if (-not $nv -or $nv.name -ne 'PageProof') { throw 'The download does not look like PageProof, so nothing was changed.' }
   Write-Host ('  Newest version: ' + $nv.version)
@@ -107,7 +99,7 @@ try {
   Write-Host ''
   Write-Host ('  Update stopped: ' + $_.Exception.Message) -ForegroundColor Red
   Write-Host '  Your PageProof was not changed. You can still update by hand from:'
-  Write-Host '  https://github.com/TheBenPsych/PageProof/releases/tag/latest'
+  Write-Host '  https://github.com/happyfuntimeapps/downloads'
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
