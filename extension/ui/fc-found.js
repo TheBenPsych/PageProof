@@ -23,6 +23,8 @@ const FLAG_ICON = {
   cmi: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/><path d="M4 20L20 4"/></svg>',
   sell: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18"/><path d="M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.2 0 4.6 9.1 2.3 9.1 7 0 1.9-1.9 3.3-4.6 3.3-2.3 0-4-.9-4.9-2.3"/></svg>',
 };
+// 4.94: when the copy's post went up (postdate.js), or null.
+const pdOf = c => typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
 const shortDate = iso => { if (!iso) return ''; const d = new Date(iso); const t = new Date(); if (d.toDateString() === t.toDateString()) return 'Today'; const y = new Date(t - 86400000); if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' }); };
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
@@ -91,7 +93,7 @@ async function readFC() {
     c.clientName = (p && p.client) || c.client || '';
     // 4.7: the Damages column. No publish date (an odd file name) means no damages answer at all.
     const pub = PP_CHECKS.pubDate(p);
-    c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs)) : null;
+    c.dmg = pub ? PP_CHECKS.damages(pub, regSync(p, regs), undefined, pdOf(c)) : null;
   }
   // 4.58: how popular each website is (Tranco top 1 million list, kept on this computer).
   if (typeof PP_BAD !== 'undefined') await PP_BAD.prepare(copies.filter(c => !isSoc(c)).map(c => c.site)).catch(() => {});
@@ -390,6 +392,55 @@ async function readPostPicsInTab() {
   }
   return out.slice(0, 15);
 }
+// ---------------------------------------------------------------- hidden post dates (4.94)
+// Reads every date the open post holds for itself (postdate.js readHere) and keeps them on the copy.
+async function datesFromTab(c, tabId, video) {
+  if (typeof PP_POSTDATE === 'undefined' || !api.scripting) return null;
+  await api.scripting.executeScript({ target: { tabId }, files: ['postdate.js'] });
+  const [r] = await api.scripting.executeScript({ target: { tabId }, func: v => globalThis.PP_POSTDATE ? PP_POSTDATE.readHere({ video: v }) : null, args: [!!video] });
+  const got = r && r.result;
+  if (!got) return null;
+  await keepDates(c, got.found.filter(x => x.from !== 'link'), got.at);
+  return got;
+}
+async function keepDates(c, found, at, extra = {}) {
+  const old = (c.pdate && c.pdate.sources) || [];
+  const sources = [...found, ...old.filter(o => !found.some(f => f.from === o.from))];
+  const pdate = { ...(c.pdate || {}), sources, at: at || new Date().toISOString(), ...extra };
+  c.pdate = pdate;
+  const cc = await FC.DB.get('copies', c.id);
+  if (cc) { cc.pdate = pdate; await FC.DB.put('copies', cc); }
+  FCD_STALE = true;
+}
+// "Find the hidden date" (Facebook): opens the post in a quiet tab of your browser, where you are
+// signed in, and reads the date Facebook sends with it. A reel with no date there is opened once
+// more as its plain video page. Nothing is clicked, liked or changed on Facebook.
+const PDATE_BUSY = new Set();
+async function findPostDate(c) {
+  if (!c || PDATE_BUSY.has(c.id) || typeof PP_POSTDATE === 'undefined' || !globalThis.PP_SOCIAL || !PP_SOCIAL.openQuiet) return null;
+  try { if (!(await FC.quietOK()).ok) return { held: true }; } catch (e) { /* no check: carry on */ }
+  PDATE_BUSY.add(c.id);
+  PP_SOCIAL.halt.on = false;
+  let tab, ok = false;
+  try {
+    tab = await PP_SOCIAL.openQuiet(c.url);
+    await new Promise(r => setTimeout(r, 3000));
+    if (PP_SOCIAL.halt.on) return { held: true };
+    const a = await datesFromTab(c, tab.id);
+    ok = !!(a && a.found.some(x => x.from === 'data' || x.from === 'shown'));
+    const vp = PP_POSTDATE.videoPage(c.url);
+    if (!ok && vp && !PP_SOCIAL.halt.on) {
+      PP_SOCIAL.closeQuiet(tab); tab = null;
+      tab = await PP_SOCIAL.openQuiet(vp);
+      await new Promise(r => setTimeout(r, 3000));
+      const b = await datesFromTab(c, tab.id, true);
+      ok = !!(b && b.found.some(x => x.from === 'video' || x.from === 'shown'));
+    }
+    await keepDates(c, [], undefined, { tried: new Date().toISOString(), none: !ok && !PP_POSTDATE.ofCopy(c) });
+    return { ok };
+  } catch (e) { if (e && e.paced) return { held: true }; return null; }
+  finally { if (tab) PP_SOCIAL.closeQuiet(tab); PDATE_BUSY.delete(c.id); }
+}
 async function postInBrowser(c, ours) {
   if (!globalThis.PP_SOCIAL || !PP_SOCIAL.openQuiet || !api.scripting) return null;
   // Quiet tabs follow Keep searching (4.30.2): none while it is paused, off or outside its hours.
@@ -401,6 +452,8 @@ async function postInBrowser(c, ours) {
     if (PP_SOCIAL.halt.on) return { held: true };
     await new Promise(r => setTimeout(r, 3000));      // the sites draw the post after loading
     const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab });
+    // 4.94 (Ben): the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
+    await datesFromTab(c, tab.id).catch(() => {});
     const urls = (res && res.result) || [];
     if (!urls.length) return null;                     // signed out, or the post is gone
     let n = 0, unsure = false;
@@ -510,9 +563,10 @@ function kindSelect(c, kind, id) {
 function checksParts(c, reg, kind, hits, pub, capturedAt) {
   const pf = c.pf, busy = PF_BUSY.has(c.id) || !pf;
   const purpose = PP_CHECKS.onPurpose(pf);
-  const dmg = pub ? PP_CHECKS.damages(pub, reg) : null;
+  const their = pdOf(c);
+  const dmg = pub ? PP_CHECKS.damages(pub, reg, undefined, their) : null;
   const tagFor2 = { ok: 'ok', warn: 'warn', bad: 'bad', '': 'grey' };
-  const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt }) : null;
+  const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt, their }) : null;
   if (legal && typeof ppEntLegal === 'function') { const e = ppEntLegal(c); if (e) legal.push(e); }    // 5d: an active company found
   const ready = legal ? legal.filter(x => x[0] === true).length : 0;
   const fix = { capture: 'Capture', kind: 'Pick', readpage: 'Read it', who: 'Find it' };
@@ -536,6 +590,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
     <dl class="facts" style="margin:0">
       <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:12.5px">From ${esc(pub.from)}</span></dd>
       <dt>3 months</dt><dd>${PP_CHECKS.fmt(dmg.end)}</dd>
+      ${their && their.ms ? `<dt>Their post</dt><dd><b>${esc(PP_CHECKS.fmt(new Date(their.ms)))}</b><br><span class="muted" style="font-size:12.5px">${esc(PP_POSTDATE.said(their).replace(/^./, x => x.toUpperCase()))}</span></dd>` : ''}
     </dl>
     <div class="regbox ${dmg.lvl === 'ok' ? '' : 'none'}" style="${dmg.lvl === 'bad' ? 'border-left-color:var(--bad);background:var(--bad-soft)' : ''}"><span><span class="tag ${tagFor2[dmg.lvl]}">${esc(dmg.title)}</span></span><span class="muted" style="font-size:13px">${esc(dmg.text)}</span></div>
   </section>` : '',
@@ -781,7 +836,7 @@ function colHead(rows) {   // rows = the ids of the copies showing
   const col = (k, label) => !K[k] || (k === 'client' && state.fView === 'client') || (k === 'dmg' && DMG_EMPTY) ? '' : HSORT[k]
     ? `<span class="cc-${k}"><button class="hsort${state.fSort === HSORT[k] ? ' on' : ''}" data-act="fset" data-v="fSort|${state.fSort === HSORT[k] ? 'act' : HSORT[k]}" title="${state.fSort === HSORT[k] ? 'Sorted by this. Click to go back to Best to act on.' : 'Click to sort by this'}" aria-pressed="${state.fSort === HSORT[k]}">${label}<i aria-hidden="true">${state.fSort === HSORT[k] ? '↓' : '↕'}</i></button></span>`
     : `<span class="cc-${k}"><b>${label}</b></span>`;
-  return `<div class="crow calmhdr" id="colHead"><input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
+  return `<div class="crow calmhdr" id="colHead"><input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${state.fTab === 'social' ? col('posted', 'Posted') : ''}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
 }
 let LIST = [];           // the copies in the order they're shown, so an answer can open the next one
 const WHEN = { any: ['Any time', 0], today: ['Today', 1], week: ['This week', 7], month: ['This month', 31] };
@@ -802,7 +857,7 @@ const flagWords = c => {
 // least needed ones by themselves.
 // Check-up fix 9 (Ben, 2026-11-29): short words that fit the How it's used column (the full words show on hover).
 const USE_SHORT = { copied: 'On their site', embedded: 'Embed', social: 'Social post', shop: 'Shop or ad', unknown: 'Not known' };
-const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['found', 'Found']];
+const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['posted', 'Posted (social media)'], ['found', 'Found']];
 // UI overhaul: one coloured pill instead of the old number + thin bar. Green = almost surely the same photo.
 const luBar = p => p == null || p < 0 ? '<span class="faint">–</span>' : `<span class="mpill ${p >= 80 ? 'hi' : p >= 50 ? 'mid' : 'lo'}" data-gloss="Lines up"><b class="num">${p}%</b> match</span>`;
 // UI overhaul: the friendly page when every new copy has an answer.
@@ -811,6 +866,14 @@ const caughtUp = (nStolen, nLater = 0) => `<div class="cempty caught" role="stat
 // Calm look: a blue dot on copies found since you last opened Copies found.
 const isNewSince = c => !!(state.seenAt && c.status === 'new' && c.firstSeen && String(c.firstSeen) > state.seenAt);
 const newSince = c => isNewSince(c) ? '<span class="newdot" title="New since you last looked"></span>' : '';
+// 4.94: the Posted column (Social media tab): when the post went up, a blue dot when the site hides it.
+function postedCell(c) {
+  const r = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
+  if (r && r.disagree && !r.picked) return '<span class="tag warn" title="Two dates more than a day apart. Open the copy to pick one.">Dates disagree</span>';
+  if (!r || !r.ms) return `<span class="faint" title="${typeof PP_POSTDATE !== 'undefined' && PP_POSTDATE.isFacebook(c.url) ? 'Facebook hides the date. Open the copy and press Find the hidden date.' : 'Not known yet'}">–</span>`;
+  const hid = PP_POSTDATE.hides(c.url);
+  return `<span title="${esc('Posted ' + PP_POSTDATE.long(r.ms, r.day) + ', ' + PP_POSTDATE.said(r) + (hid ? '. The site hides this date.' : ''))}">${esc(PP_POSTDATE.short(r.ms, r.day))}${hid ? '<i class="pdh" aria-label="Hidden date"></i>' : ''}</span>`;
+}
 // One copy as a row: both pictures, the site, the page link, quiet warning icons, the columns, and the answer buttons.
 function copyRow(c) {
   const p = FCD.photos.get(c.photo), done = c.status !== 'new' && c.status !== 'later', K = state.fCols;
@@ -823,7 +886,7 @@ function copyRow(c) {
       <a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
     </div>
-    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
+    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
     <div class="acts">${c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done && typeof clOpen === 'function' && clOpen(c) ? `<button class="btn sm" data-act="openrow" data-v="${esc(c.id)}" title="Open the claim steps where you left off">Continue</button>` : done ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`
       : `<button class="btn sm stolen" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;
@@ -905,7 +968,7 @@ V.found = async () => {
   popSoon();
   if (!state.fCols || !state.dView) {
     const pr = await api.storage.local.get(['fcCols', 'fcDView', 'fcCalmCols', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
-    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: true, country: false, found: true }, pr.fcCols || {});
+    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: true, country: false, posted: true, found: true }, pr.fcCols || {});
     // Calm look: Country is off to start with (it mostly says "Not known"). Done once; tick it in Columns to bring it back.
     if (!pr.fcCalmCols) { state.fCols.country = false; api.storage.local.set({ fcCalmCols: 1, fcCols: state.fCols }).catch(() => {}); }
     state.drawerW = +pr.fcDrawerW || 0;
@@ -1295,6 +1358,11 @@ async function answerCopies(ids, status, label) {
   if (status === 'removed') {
     for (const id of ids) { const c = FCD.copies.find(x => x.id === id); if (c) learn(c); }
   }
+  // 4.94: a Facebook post marked Stolen gets its hidden date read straight away (one at a time, quietly).
+  if (status === 'stolen' && typeof PP_POSTDATE !== 'undefined') {
+    const need = ids.map(id => FCD.copies.find(x => x.id === id)).filter(c => c && PP_POSTDATE.isFacebook(c.url) && !(PP_POSTDATE.ofCopy(c) || {}).ms && !(c.pdate && c.pdate.tried));
+    (async () => { for (const c of need.slice(0, 5)) { await findPostDate(c).catch(() => null); if (state.open === c.id) renderAuto(); } })();
+  }
   // 4.42 hot shoots: the rest of that shoot is searched next (Undo puts them back in line too).
   if (undo && undo.hot) label += ' · ' + undo.hot + (undo.hot === 1 ? ' photo' : ' photos') + ' from the same shoot go next';
   const h = { label, undo: async () => { await undo(); if (undoLic) await undoLic(); }, open: ids.length === 1 ? ids[0] : '' };
@@ -1494,7 +1562,7 @@ async function reportChecks(c, p) {
   const pf = c.pf || await readTheirPage(c).catch(() => null);
   const pub = PP_CHECKS.pubDate(p), reg = p ? await FC.regFor(p) : null;
   const kind = (await siteKinds())[FC.baseOf(c.site)] || '';
-  return { pub, damages: PP_CHECKS.damages(pub, reg), pf, purpose: PP_CHECKS.onPurpose(pf), kind: kind ? PP_CHECKS.KIND_NAME[kind] : '' };
+  return { pub, damages: PP_CHECKS.damages(pub, reg, undefined, pdOf(c)), pf, purpose: PP_CHECKS.onPurpose(pf), kind: kind ? PP_CHECKS.KIND_NAME[kind] : '' };
 }
 // The current copy's photo file (from Drive), or the small copy if Drive can't be reached.
 async function ourBlob(p) {
@@ -1773,6 +1841,21 @@ Object.assign(ACTS, {
     const p = postCheck(c); render(true);
     await p.catch(() => {});
     if (state.open === c.id) renderAuto();
+  },
+  // 4.94: Find the hidden date (Facebook), and the person's pick when two dates disagree.
+  pdfind: async () => {
+    const c = FCD.copies.find(x => x.id === state.open);
+    if (!c) return;
+    const p = findPostDate(c); render(true);
+    const r = await p.catch(() => null);
+    if (r && r.held) toast('Quiet tabs are paused (Keep searching is paused, off or outside its hours). Try again after Resume.');
+    if (state.open === c.id) renderAuto();
+  },
+  pdpick: async v => {
+    const c = FCD.copies.find(x => x.id === state.open);
+    if (!c) return;
+    await keepDates(c, [], (c.pdate && c.pdate.at) || undefined, { pick: v || null, pickAt: v ? new Date().toISOString() : '' });
+    render(true);
   },
   readpage: async () => {
     const c = FCD.copies.find(x => x.id === state.open);
