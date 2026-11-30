@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.7** (30 Nov 2026).
+Last updated: version **4.96.8** (30 Nov 2026).
 
 ---
 
@@ -475,3 +475,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.5 | 30 Nov | Fix: Not finished shows the real next step; post captures count |
 | 4.96.6 | 30 Nov | Fix: Which photos choice explained in plain words |
 | 4.96.7 | 30 Nov | Fix: Ticked year folders join their client; Case Evidence left out |
+| 4.96.8 | 30 Nov | Fix: Percent fits inside the progress rings |
