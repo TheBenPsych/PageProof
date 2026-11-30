@@ -213,7 +213,7 @@ function csWarnFor(rel) {
   const name = rel.split('/').pop(), info = state.csInfo.get(rel) || {};
   if (info.id || info.ignore) return '';
   // 4.97: a ticked year folder joins the client folder above it (all its ticked years = one client).
-  const up = rel.split('/').slice(-2, -1)[0];
+  const ps = rel.split('/'), up = /^registered/i.test(ps[ps.length - 2] || '') ? ps[ps.length - 3] : ps[ps.length - 2];
   if (up && FC.YEAR_ONLY.test(name)) return `<b>“${esc(name)}” is a year folder, so it is searched as part of the client “${esc(up)}”</b> (the folder above it), together with any other years you tick there. To search every year of “${esc(up)}”, tick “${esc(up)}” itself instead.`;
   if (CS_PART.test(name.trim())) return `<b>“${esc(name)}” looks like one ${/registered/i.test(name) ? 'part' : 'year, quarter or day'} of a client's photos, not the whole client.</b> Only the photos inside it would be searched, under the client name “${esc(name)}”. Usually you tick the client's own folder (the one above it) instead.`;
   const kids = state.csTree.get(rel);

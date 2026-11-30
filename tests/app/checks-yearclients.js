@@ -25,8 +25,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const b = await dir(grp, 'Client B');
     await file(await dir(b, '2026'), 'b.jpg');
     await file(await dir(b, 'Case Evidence'), 'shot.png');
+    // Client C: a year ticked inside its Registered images folder.
+    const c = await dir(grp, 'Client C');
+    await file(await dir(await dir(c, 'Registered images'), '2024'), 'c.jpg');
     await RS_DB.put('handles', 'fcRoot', top);
-    await FC.meta.set('picked', ['15. Group R-S/Client A/2025', '15. Group R-S/Client A/2026', '15. Group R-S/Client B']);
+    await FC.meta.set('picked', ['15. Group R-S/Client A/2025', '15. Group R-S/Client A/2026', '15. Group R-S/Client B', '15. Group R-S/Client C/Registered images/2024']);
     await chrome.storage.local.set({ fcDrive: { label: 'G:\\Shared drives', done: true } });
     // What older versions saved: the two years as clients, with a photo and a copy each.
     await FC.DB.put('clients', { name: '2025', searching: true, priority: true, photos: 1, licensed: ['ok-site.com'], lastSearched: '2026-11-20T00:00:00Z' });
@@ -41,12 +44,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const photos = await FC.DB.all('photos');
     const old = photos.find(p => p.id === pid);
     const cp = await FC.DB.get('copies', pid + '|x.com/p');
-    return { folders: folders.map(f => f.name), res, clients, A, B, old, cp,
+    return { folders: folders.map(f => f.name).sort(), res, clients, A, B, old, cp,
       aPhotos: photos.filter(p => p.client === 'Client A' && !p.gone).map(p => p.name + ':' + p.year + ':' + p.quarter).sort(),
       bPhotos: photos.filter(p => p.client === 'Client B' && !p.gone).map(p => p.name).sort(),
       yo: [FC.YEAR_ONLY.test('2025'), FC.YEAR_ONLY.test('Year 2024'), FC.YEAR_ONLY.test('2025 Q1'), FC.YEAR_ONLY.test('Case Evidence')] };
   });
-  ok(JSON.stringify(r.folders) === '["Client A","Client B"]', 'two ticked year folders of one client folder are ONE client named by the folder above: ' + r.folders.join(', '));
+  ok(JSON.stringify(r.folders) === '["Client A","Client B","Client C"]', 'two ticked year folders of one client folder are ONE client named by the folder above (a year inside Registered images: the folder above that): ' + r.folders.join(', '));
   ok(!r.clients.includes('2025') && !r.clients.includes('2026'), 'the old "2025" and "2026" clients are gone: ' + r.clients.join(', '));
   ok(r.A && r.A.searching === true && r.A.priority === true && r.A.licensed.includes('ok-site.com') && r.A.lastSearched === '2026-11-20T00:00:00Z', 'their on/off, priority, approved sites and last searched moved to the client');
   ok(JSON.stringify(r.aPhotos) === '["2025-a.jpg:2025:1","2026-a.jpg:2026:1"]' && r.A.photos === 2, 'only the ticked years are read, with their year and quarter (2023 not ticked): ' + r.aPhotos.join(', '));

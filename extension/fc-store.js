@@ -640,9 +640,12 @@ const FC = (() => {
         let uh = null;
         try { uh = await dirAt(up); } catch (e) { /* the client folder could not be opened: the years stay as they were */ }
         if (!uh) { groups.delete(up); continue; }
-        const info = await readInfo(uh);
-        const name = info.id || up.split('/').pop();
-        out.push({ skip: unpick.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), force: force.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), name: tidyClient(name), folder: up, base: uh, baseName: '', rel: up, pick: yrs[0][0],
+        // Years inside "Registered images" belong to the client folder above that.
+        const ups = up.split('/'), inReg = ups.length > 1 && /^registered/i.test(ups[ups.length - 1]);
+        let info = await readInfo(uh);
+        if (inReg) { try { info = { ...(await readInfo(await dirAt(ups.slice(0, -1).join('/')))), ...info }; } catch (e) { /* only the Registered images folder's own client_info.txt */ } }
+        const name = info.id || ups[ups.length - (inReg ? 2 : 1)];
+        out.push({ skip: unpick.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), force: force.filter(r => yrs.some(([rel]) => r.startsWith(rel + '/'))), name: tidyClient(name), folder: inReg ? ups.slice(0, -1).join('/') : up, base: uh, baseName: inReg ? ups[ups.length - 1] : '', rel: up, pick: yrs[0][0],
           roots: yrs.map(([rel, h]) => ({ base: h, rel, year: yearOf(rel.split('/').pop()) })), years: yrs.map(([rel]) => rel.split('/').pop()), was: yrs.map(([rel]) => tidyClient(rel.split('/').pop())) });
       }
       const grouped = new Set([...groups.values()].flat().map(([rel]) => rel));
