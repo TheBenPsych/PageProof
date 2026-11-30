@@ -6,6 +6,7 @@ if (typeof FC === 'undefined' && typeof importScripts === 'function') { try { im
 if (typeof PP_PACE === 'undefined' && typeof importScripts === 'function') { try { importScripts('pp-pace.js'); } catch (e) { /* no site pace */ } }
 if (typeof PP_PACE !== 'undefined') PP_PACE.watch();   // a 429 from Instagram (even in your own tabs) = PageProof rests it
 if (typeof PP_TIKTOK === 'undefined' && typeof importScripts === 'function') { try { importScripts('tiktok.js'); } catch (e) { /* TikTok slide numbers left out */ } }
+if (typeof PP_POSTDATE === 'undefined' && typeof importScripts === 'function') { try { importScripts('postdate.js'); } catch (e) { /* post dates left out */ } }
 
 const api = globalThis.browser || globalThis.chrome;
 const MAX_PAGE_SHOTS = 60;     // stop after this many screens on very long pages
@@ -120,6 +121,16 @@ async function addLog(entry) {
   await api.storage.local.set({ log });
 }
 
+// Every date the page holds for its own post (postdate.js), as one answer. null when none.
+async function postDateIn(tabId) {
+  if (typeof PP_POSTDATE === 'undefined') return null;
+  await api.scripting.executeScript({ target: { tabId }, files: ['postdate.js'] });
+  const [r] = await api.scripting.executeScript({ target: { tabId }, func: () => globalThis.PP_POSTDATE ? PP_POSTDATE.readHere() : null });
+  const got = r && r.result;
+  const res = got ? PP_POSTDATE.combine(got.found) : null;
+  return res ? { ms: res.ms, day: res.day, from: res.from, how: res.how, ways: res.ways, disagree: res.disagree, sources: res.sources, site: (res.sources.find(x => x.site) || {}).site || '' } : null;
+}
+
 async function capture(tab, auto, src) {
   const tabId = tab.id, began = Date.now();
   const windowId = tab.windowId;
@@ -169,6 +180,12 @@ async function capture(tab, auto, src) {
     blocked: info.blocked || null
   };
 
+  // 4.94 (Ben): when the post went up, read from the page itself (Facebook and LinkedIn hide it).
+  try { record.postDate = await postDateIn(tabId); } catch (e) { /* no date */ }
+  // A note only for a date the site hides (read from the post number or the site's own data); an
+  // ordinary article date is on the banner and in the capture record without a note.
+  if (record.postDate && record.postDate.ms && /^(link|data|video)$/.test(record.postDate.from)) record.notes.push('Posted ' + PP_POSTDATE.long(record.postDate.ms, record.postDate.day) + '. The site does not show this date on the post: PageProof read it from ' + record.postDate.how + (record.postDate.ways > 1 ? ', and ' + (record.postDate.ways - 1) + ' more source' + (record.postDate.ways > 2 ? 's agree.' : ' agrees.') : '.'));
+  else if (record.postDate && record.postDate.disagree) record.notes.push('The page holds post dates more than a day apart, so none is shown on the banner: ' + record.postDate.sources.map(x => PP_POSTDATE.long(x.ms, x.day) + ' (' + x.how + ')').join('; ') + '.');
   if (popups.length) record.notes.push('Before the first screen, PageProof closed ' + (popups.length === 1 ? 'a pop-up' : popups.length + ' pop-ups') + ' covering the page, using the site\'s own buttons: ' + popups.join('; ') + '. Nothing else on the page was changed.');
   if (expanded) record.notes.push('PageProof clicked "more" to show the full post description.');
   if (info.locked) record.notes.push('A pop-up window was open and the site had locked the page behind it so it could not be scrolled, so the capture shows the screen as it was, with any scroll box inside the pop-up written out as a numbered section below.');
@@ -273,7 +290,7 @@ async function capture(tab, auto, src) {
   // goes into the capture or the evidence pack.
   await addLog({ id: record.id, captureId: record.captureId, time: record.time, url: record.url, title: record.title,
     src: src || 'link', ms: Date.now() - began, screens: record.main.tiles.length, boxes: record.sections.length, popups: popups.length,
-    ...(stopRequested ? { stopped: 1 } : {}), ...(record.notes.some(n => n.includes('kept loading')) ? { endless: 1 } : {}) });
+    ...(stopRequested ? { stopped: 1 } : {}), ...(record.postDate && record.postDate.ms ? { posted: record.postDate.ms, postedFrom: record.postDate.from } : {}), ...(record.notes.some(n => n.includes('kept loading')) ? { endless: 1 } : {}) });
   const q = new URLSearchParams({ id: record.id, ...(auto || {}) });
   await api.tabs.create({ url: api.runtime.getURL('viewer.html?' + q), index: tab.index + 1, windowId: tab.windowId, active: !auto });
   return record.id;

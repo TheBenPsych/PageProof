@@ -70,7 +70,7 @@
 .cinfo .l3{font-size:13.5px;color:var(--faint);margin-top:1px}
 .crow .ccols{font-size:14.5px;gap:20px;color:var(--ink)}
 .crow .ccols>span>i{display:none}                       /* the names sit once at the top */
-.crow .ccols>.cc-pct{width:104px}.crow .ccols>.cc-client{width:170px}.crow .ccols>.cc-dmg{width:128px}.crow .ccols>.cc-use{width:150px}.crow .ccols>.cc-country{width:120px}.crow .ccols>.cc-found{width:76px}
+.crow .ccols>.cc-pct{width:104px}.crow .ccols>.cc-client{width:170px}.crow .ccols>.cc-dmg{width:128px}.crow .ccols>.cc-use{width:150px}.crow .ccols>.cc-country{width:120px}.crow .ccols>.cc-found{width:76px}.crow .ccols>.cc-posted{width:104px}
 .crow .ccols>.cc-use,.crow .ccols>.cc-found{color:var(--muted)}
 .mpill b,.mpill .num{font-weight:700;font-variant-numeric:tabular-nums}
 .crow .acts{gap:8px;width:312px;justify-content:flex-end;flex:none}
@@ -2275,3 +2275,10 @@ body.ppbusy{cursor:progress}
 body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;background:var(--accent);z-index:9999;animation:ppbar 1s ease-in-out infinite}
 @keyframes ppbar{0%{left:-30%}100%{left:100%}}
 @media (prefers-reduced-motion:reduce){.ppspin{animation-duration:2.4s}body.ppbusy::before{animation:none;left:0;width:100%;opacity:.6}}
+/* 4.94: Tools › Post date finder (beside Opened lately) */
+.tn-side{display:flex;flex-direction:column;gap:20px;min-width:0}
+.pdt{padding:20px 24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pdt-in{width:100%;font:14px var(--f-mono,ui-monospace,Consolas,monospace);padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+.pdt-res{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+.pdt-big{font-size:19px;font-weight:700}
+.pdt-how{font-size:12px}
