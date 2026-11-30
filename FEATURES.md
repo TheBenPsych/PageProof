@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.9** (30 Nov 2026).
+Last updated: version **4.96.10** (30 Nov 2026).
 
 ---
 
@@ -300,6 +300,7 @@ Last updated: version **4.96.9** (30 Nov 2026).
 - **Answers show at once.** The match changes the moment you click; saving happens behind and a failed save puts it back. (4.96.3)
 - **Year folders join their client.** A ticked year folder ("…/Client/2025") is read as part of the client folder above it, and clients saved as "2025" / "2026" are joined into that client. (4.96.7)
 - **Paused searches say so.** A big search held by Keep searching's Pause shows a yellow "Searching is paused" bar with a Resume button. (4.96.9)
+- **Searches fully saved before closing.** A Keep searching or Daily batch page waits until every photo's copies, "searched" mark and stats are saved before it closes; page crashes in the stats name the file and line. (4.96.10)
 
 ---
 
@@ -478,3 +479,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.7 | 30 Nov | Fix: Ticked year folders join their client; Case Evidence left out |
 | 4.96.8 | 30 Nov | Fix: Percent fits inside the progress rings |
 | 4.96.9 | 30 Nov | Fix: Paused searches say so, with Resume |
+| 4.96.10 | 30 Nov | Fix: Daily batch (was Today's 50); searches fully saved before their page closes |
