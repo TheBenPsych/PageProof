@@ -37,7 +37,10 @@ async function draw() {
   const [label, dot] = STATE[s] || ['Starting', ''];
   const today = store.fcToday && store.fcToday.day === new Date().toDateString() ? store.fcToday : { searched: 0, found: 0 };
   const site = canUse(tab) && /^https?:/.test(tab.url) ? RS_SITE.of(tab.url) : '';
-  const extra = await api.storage.local.get(['fcNeedsAllow']);
+  const extra = await api.storage.local.get(['fcNeedsAllow', 'ppVideo']);
+  // Video controls (vidbar.js): its switch shows here on Instagram and Facebook tabs.
+  const vidSite = canUse(tab) && /^https?:\/\/([^/]*\.)?(instagram|facebook)\.com\//i.test(tab.url || '');
+  const vidOn = !extra.ppVideo || extra.ppVideo.on !== false;
   const needAllow = drive.done && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
   let nStolen = 0;
   try { nStolen = (await FC.allCopies()).filter(c => c.status === 'stolen' && !c.packAt).length; } catch (e) { /* none */ }
@@ -60,6 +63,7 @@ async function draw() {
       ${row('keep', 'i-srch', 'find', 'Searched today', today.searched)}</div>` : ''}
     <div class="ntools" id="tools">${TOOLS.map(t => `<button class="ntool" data-go="${t[0]}" title="${t[2]}" aria-label="${t[2]}"><span class="ti"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t[3]}</svg></span><span class="tl">${t[1]}</span></button>`).join('')}</div>
     <div class="msec">
+      ${vidSite ? `<div class="krow vrow"><div class="kt"><b>Video controls</b><span>PageProof's bar on this site's videos</span></div><label class="switch"><input type="checkbox" id="vidon" ${vidOn ? 'checked' : ''} aria-label="Video controls"><span></span></label></div>` : ''}
       ${drive.done ? `<div class="krow"><div class="kt"><b>Keep searching</b><span id="klive">${esc(String(live).replace('Resting between photos. Next photo in', 'Resting · next photo in'))}</span>${k.on ? `<span class="k2">${today.found ? today.found.toLocaleString() + ' new today · ' : ''}<button class="lk" id="pause">${store.fcPause ? 'Resume' : 'Pause'}</button></span>` : ''}</div><label class="switch"><input type="checkbox" id="keepon" ${k.on ? 'checked' : ''} aria-label="Keep searching"><span></span></label></div>`
       : `<h3>Copies found</h3><span class="muted" style="font-size:13px">Search all your clients' photos, all day, from the shared Google Drive.</span><div class="mrow"><button class="btn" data-go="connect">Connect your photos</button></div>`}
     </div>`;
@@ -70,6 +74,8 @@ async function draw() {
     else api.runtime.sendMessage({ type: 'fcKeepStop' }).catch(() => {});
     draw();
   };
+  const vo = $('vidon');
+  if (vo) vo.onchange = async () => { const v = (await api.storage.local.get('ppVideo')).ppVideo || {}; await api.storage.local.set({ ppVideo: { on: true, end: true, wait: true, keys: true, ...v, on: vo.checked } }); };
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
   on('cap', async () => { try { await api.runtime.sendMessage({ type: 'captureTab', tabId: tab.id }); } catch (e) { /* it still starts */ } done(); });
   on('stop', async () => { await api.runtime.sendMessage({ type: 'stop' }).catch(() => {}); done(); });

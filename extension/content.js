@@ -270,6 +270,8 @@
   }
 
   function prepare(wantHtml) {
+    // The video controls bar (vidbar.js) stays hidden for the whole capture.
+    try { if (window.__ppVid) window.__ppVid.hold(true); } catch (e) { /* not on this page */ }
     const se = scroller();
     start = { x: window.scrollX, y: window.scrollY };
 
@@ -277,6 +279,8 @@
     let html = null;
     if (wantHtml) {
       const copy = document.documentElement.cloneNode(true);
+      // PageProof's own bits (video bar, notes, the capture card) are never part of the page's copy.
+      copy.querySelectorAll('pageproof-vidbar, pageproof-note, pageproof-progress').forEach(e => e.remove());
       // Point every picture at the exact file the browser is showing right now.
       const origImgs = document.querySelectorAll('img'), copyImgs = copy.querySelectorAll('img');
       origImgs.forEach((img, i) => {
@@ -640,6 +644,7 @@
   }
 
   function restore() {
+    try { if (window.__ppVid) window.__ppVid.hold(false); } catch (e) { /* not on this page */ }
     guardOff();
     ovRemove();
     removeBadges();
@@ -666,6 +671,7 @@
   // light or dark look you picked in PageProof.
   const OV_STEPS = ['Screens', 'Scroll boxes', 'Pictures', 'PDF and timestamps'];
   function ovShow(title, step) {
+    try { if (window.__ppVid) window.__ppVid.hold(true); } catch (e) { /* not on this page */ }
     if (!ov) {
       ov = document.createElement('pageproof-progress');
       ov.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:16px;bottom:16px;display:block';
