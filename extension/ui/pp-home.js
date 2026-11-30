@@ -27,7 +27,6 @@
     if (c && c.at > from && !c.ok) items.push(['bad', 'The check-up after the update found ' + plural(c.items.filter(i => !i[1]).length, 'problem'), '#health']);
     const w = typeof FC_RULES !== 'undefined' ? await FC_RULES.weakNote() : null;
     if (w && Date.parse(w.at) > from) items.push(['ok', plural(w.n, 'weak Maybe was', 'weak Maybes were') + ' put away by themselves', '#found?filter=Removed']);
-    if (typeof FC_RULES !== 'undefined') for (const s of Object.values(await FC_RULES.sweeps())) if (s.done && Date.parse(s.done) > from) items.push([s.found ? 'copy' : 'ok', 'The sweep of ' + esc(s.base) + ' finished: ' + (s.found ? plural(s.found, 'more photo') + ' found' : 'nothing more found'), '#found']);
     return items;
   }
   async function maybeSince() {

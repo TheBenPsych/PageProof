@@ -996,7 +996,7 @@ async function forgetSearchTabs() {
 // ---------- 4.64 (Ben): everything that was running carries on after an update ----------
 // An update (Update-PageProof.cmd, then Reload) restarts PageProof, and the browser closes every
 // PageProof tab. What carries on, and how:
-//  - Keep searching, its sweeps, watch list, credit steps and folder checks: the Keep searching
+//  - Keep searching, its watch list, credit steps and folder checks: the Keep searching
 //    tab opens again (freshStart above) and they carry on from what they saved.
 //  - Big searches (New search, Today's 50, photos you picked): still in line (fcBgJobs), so the
 //    Keep searching tab starts them again; each one carries on from the photo it had reached.
@@ -1046,7 +1046,7 @@ async function pickUpAfterUpdate(prevVer, before) {
   const st = before || {};
   const paused = !!st.fcPause;
   const items = [];
-  if (st.fcKeep && st.fcKeep.on && st.fcDrive && st.fcDrive.done) items.push(paused ? 'Keep searching (still paused, as you left it)' : 'Keep searching, with its sweeps, watch list, credit steps and folder checks');
+  if (st.fcKeep && st.fcKeep.on && st.fcDrive && st.fcDrive.done) items.push(paused ? 'Keep searching (still paused, as you left it)' : 'Keep searching, with its watch list, credit steps and folder checks');
   const big = (st.fcBgJobs || []).length;
   if (big) items.push((big === 1 ? 'Your big search, from the photo it had reached' : big + ' big searches, each from the photo it had reached') + (paused ? ' (still paused)' : ''));
   if (st.fcFiftyWant) items.push('Today\'s 50' + (paused ? ' (still paused)' : ''));

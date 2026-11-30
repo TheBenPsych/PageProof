@@ -19,14 +19,13 @@ async function ntKeepNote() {
 const ntPer = per => { const p = Object.entries(per || {}); return p.length ? p.map(([e, n]) => (PP_WATCH.ENG_NAME[e] || e) + ' listed ' + n).join(', ') : 'Nothing listed'; };
 
 // ================================================================ Extra searches: progress and "is it worth it?"
-// (Ben, 2026-11-25: "We need stats for almost everything".) Sweeps, Credit search and Watching each
+// (Ben, 2026-11-25: "We need stats for almost everything".) Credit search and Watching each
 // count what they did and how long it took, in PP_STATS (numbers only). The same numbers show on
 // Keep searching (last 7 days) and on Settings › How PageProof is doing (Today / 7 / 30 days).
 function ntExtraRows(D) {
   const c = k => (D && D.c && D.c[k]) || 0, mins = k => Math.round(((D && D.t && D.t[k] && D.t[k].s) || 0) / 60000);
   const per = (m, n) => n ? (m / n < 1 ? 'under 1 min' : '~' + Math.round(m / n).toLocaleString() + ' min') + ' a copy' : 'no copies yet';
   return [
-    { k: 'sweep', name: 'Sweeps of stolen sites', work: `${c('sweep.pic').toLocaleString()} pictures checked · ${c('sweep.page').toLocaleString()} pages · ${c('sweep.map').toLocaleString()} sitemaps`, found: c('sweep.found'), mins: mins('sweep.step'), runs: c('sweep.done') },
     { k: 'credit', name: 'Credit search', work: `${c('credit.search').toLocaleString()} searches (Google ${c('credit.search.google').toLocaleString()}, Bing ${c('credit.search.bing').toLocaleString()}) · links Google ${c('credit.links.google').toLocaleString()}, Bing ${c('credit.links.bing').toLocaleString()}, both ${c('credit.links.both').toLocaleString()} · ${c('credit.page').toLocaleString()} pages read · ${c('credit.none').toLocaleString()} credit but no photo${c('credit.known') ? ' · ' + c('credit.known').toLocaleString() + ' already known' : ''}${c('credit.robot') ? ' · robot checks: Google ' + c('credit.robot.google') + ', Bing ' + c('credit.robot.bing') : ''}`, found: c('credit.found'), mins: mins('credit.step'), runs: c('credit.search') },
     { k: 'watch', name: 'Watching', work: `${c('watch.check').toLocaleString()} checks · ${c('watch.post').toLocaleString()} new posts · ${c('watch.pic').toLocaleString()} pictures${c('watch.wall') ? ' · ' + c('watch.wall') + ' asked to log in' : ''}`, found: c('watch.found'), mins: mins('watch.step'), runs: c('watch.check') },
   ].map(r => ({ ...r, worth: per(r.mins, r.found) }));
@@ -41,13 +40,7 @@ async function ntStatsDays(n) {
 // The rows of the Extra searches card on Keep searching (fc-keep.js): what each one is doing
 // now, and its last 7 days.
 async function ntKeepExtraRows() {
-  let sweepNow = 'Nothing to sweep right now. A sweep starts when you say yes to sweeping a site with a Stolen copy.', creditNow = '', watchNow = '';
-  try {
-    const sw = Object.values(await FC_RULES.sweeps());
-    const run = sw.find(x => x.state === 'running'), q = sw.filter(x => x.state === 'queued').length;
-    if (run) sweepNow = `<b>Sweeping ${esc(run.base)}</b> for more of ${esc(run.client)}'s photos: ${(run.checked || 0).toLocaleString()} pictures checked${run.found ? ', ' + plural(run.found, 'match', 'matches') + ' so far' : ''}.${q ? ' ' + q + ' more waiting.' : ''}`;
-    else if (q) sweepNow = `${plural(q, 'sweep')} waiting to start.`;
-  } catch (e) { /* none */ }
+  let creditNow = '', watchNow = '';
   try {
     const cfg = await PP_WATCH.creditCfg(), st = await PP_WATCH.creditState(), live = PP_WATCH.live() || await PP_WATCH.runInfo();
     const last = st.log[st.log.length - 1];
@@ -63,7 +56,7 @@ async function ntKeepExtraRows() {
       : busy ? `<b>Checking ${esc(busy.label)}</b>: ${plural(busy.pend.length, 'new post')} left to look at.`
       : `${plural(items.length, 'site or account', 'sites and accounts')} watched, each checked once a week.${lastAt ? ' Last check ' + esc(shortDate(new Date(lastAt).toISOString())) + '.' : ''}`;
   } catch (e) { /* none */ }
-  const now = { sweep: sweepNow, credit: creditNow, watch: watchNow }, link = { sweep: '#found', credit: '#credit', watch: '#watching' };
+  const now = { credit: creditNow, watch: watchNow }, link = { credit: '#credit', watch: '#watching' };
   return ntExtraRows(await ntStatsDays(7)).map(r => ({ ...r, now: now[r.k], href: link[r.k] }));
 }
 
@@ -79,7 +72,7 @@ function ntCaptureOf(c, log) {
   const cap = saved || caps.sort((a, b) => String(b.time).localeCompare(String(a.time)))[0] || null;
   return { cap, save: saved ? lastSave(saved) : null };
 }
-const NT_METHOD = c => c.via === 'credit' ? 'Credit search (Google and Bing text search)' : c.via === 'watch' ? 'Watch list (new posts on a repeat site)' : c.sweep ? 'Site sweep (other pictures on a stolen site)'
+const NT_METHOD = c => c.via === 'credit' ? 'Credit search (Google and Bing text search)' : c.via === 'watch' ? 'Watch list (new posts on a repeat site)'
   : 'Reverse image search' + (c.engines && c.engines.length ? ' (' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || e)).join(', ') + ')' : '');
 async function ntPortalValues(c, p, reg) {
   const log = (await api.storage.local.get('log').catch(() => ({}))).log || [];

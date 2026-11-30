@@ -131,7 +131,7 @@ Last updated: version **4.96.1** (30 Nov 2026).
 - **Watching.** A site or social account with 2 or more Stolen copies is watched: once a week only its new posts (its news feed or sitemap, or the account's newest posts) are compared with every client's photos. Old Stolen pages are never opened again. Add or stop watching any site or account by hand. (4.51)
 - **Seal close-ups aren't copies.** A close-up showing only a seal or emblem that also appears in your photo is thrown out. (4.51.3)
 - **Search now on Credit search runs on that page**, with a progress bar (wordings searched, pages read, copies found, credit but no photo) and a summary when it finishes. A page showing a copy already in Copies found is no longer listed as "credit but none of their photos". (4.52)
-- **Extra searches card on Keep searching.** Sweeps, Credit search and Watching each show what they are doing now and their last 7 days: work done, copies found and time spent. (4.52)
+- **Extra searches card on Keep searching.** Credit search and Watching each show what they are doing now and their last 7 days: work done, copies found and time spent. (4.52)
 - **Credit search on Google and Bing.** Each wording is searched on both; a page both list (even spelled a little differently) is read once. A robot check rests only that site for an hour and the other carries on. (4.52)
 - **Photos you stopped.** The client's photos page counts photos nobody searches any more, can show only those, and has Stop searching / Search again for picked photos. (4.55)
 - **One at a time: Websites, Social media or All.** A switch at the top picks which copies to go through; the choice is remembered. (4.56)
@@ -168,7 +168,6 @@ Last updated: version **4.96.1** (30 Nov 2026).
 - **One row per page.** Several of your photos on one page show as one row ("3 of your photos on this page") with one answer for all, or Answer one by one. (4.43)
 - **Same story on many sites.** The same headline on 3 or more sites within 3 days shows as one row (often a news feed the client licenses). (4.43)
 - **Weak Maybes put themselves away.** A Maybe under 50% nobody answered in 30 days moves to Removed ("Weak Maybe, never answered"); not on sites with a Stolen copy; not learned as your answer. (4.43)
-- **Sweep a Stolen site.** Reads the site's sitemap slowly in your hours and compares its pictures with that client's photo fingerprints; matches show in New as "Found by sweep". No search site searches used. (4.43)
 - **Registrations.** Clients › Registrations lists photos that have copies found but only an application number or no number, Stolen ones first, with a list to copy for the registrar. A VA number added later moves the photo to Registered lately. (4.51)
 - **Find the company, the firm's way.** Who's behind this site lists every name the site goes by (footer, Terms of service, Privacy, About, the site's data, the domain record and the site's Facebook Page transparency), marks each as a brand or a company, and gives a 3-step checklist: names, brand to company (Justia, USPTO, OpenCorporates, SEC), is it active (state search, past lawsuits, DMCA agent directory, Delaware last). (4.51)
 - **Company card and status.** Each site gets a company card with the firm's fields (entity name type, entity name, other names, state, entity number, what the registry says, registered agent, addresses, DMCA agent) and status: Seemingly viable, Not a viable entity or Not checked yet. The status shows on every copy from that site, Ready for legal needs an active company, and copies on a site that is not a viable entity go to the bottom. (4.51)
@@ -192,7 +191,6 @@ Last updated: version **4.96.1** (30 Nov 2026).
 - **Finish this claim in the Settings look.** Step N of 5 card with one bar, steps as fold rows with a tag (Next step, Done, Skipped, To do), checks as rows with a round tick, Part 2 locked until Part 1 is done. (4.89)
 - **Legal portal form shows what you copied.** Each line's Copy turns into Copied, and the top says "3 of 10 lines copied". Drop-down lines are marked. (4.89)
 - **Not finished shows the step.** A chip says which of the 5 claim steps a copy is on, and Continue opens it. Change answer is in the ··· menu. (4.90)
-- **Sweep questions fold away.** "N sites could be swept for more of your clients' photos" in one line, Look at them to see each. (4.90)
 - **"Worth a look" says why.** The yellow tag names its sign (new site, .info ending, odd name, copycat name); a hidden owner alone and popular sites never get it. (4.91.1)
 - **Stolen copies always show.** The country list never hides a Stolen copy; one from a country you don't show gets a grey country tag. (4.92)
 - **Home's numbers match Copies found.** New copies to answer leaves out exactly what Copies found and the menu number leave out. (4.92)
@@ -286,7 +284,7 @@ Last updated: version **4.96.1** (30 Nov 2026).
 - **Updater never stuck on a missing download.** Update-PageProof.cmd retries and falls back to the newest numbered version; the release build retries and puts a lost download page back. (4.55.1)
 - **Copies found stays put.** New copies wait behind a "N new copies came in" button, rows never move under you, and One at a time keeps the copy on screen. (4.60.2)
 - **Social sites paced.** Each social site has a safe pace for all of PageProof (Instagram one page every 30 seconds); a "too many requests" answer makes that site rest 1 hour (up to 12). Searches never wait for it. (4.63.1)
-- **Carries on after an update.** Searches, checks, sweeps and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
+- **Carries on after an update.** Searches, checks and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
 - **Pages open straight away.** Keep searching and All copies show the last numbers and copies at once while fresh ones load, and a slow page shows "Opening …" with a spinner instead of looking frozen. (4.92.2)
 - **Stutter meter.** How PageProof is doing counts any stutter while searching and what was running when it happened (photo checks, graphics card, search tabs, gentle mode). (4.93)
 - **Outside pages can never run code.** Every click or load code in a page PageProof reads is renamed first, including code written without a space. (4.93.1)
@@ -302,7 +300,7 @@ Last updated: version **4.96.1** (30 Nov 2026).
 ## Things we tried and took out
 
 So nobody asks for them again by accident:
-PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away).
+PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found).
 
 ---
 

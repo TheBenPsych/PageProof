@@ -192,11 +192,11 @@ function stHelpers(m) {
     (lim.length ? `<p class="ss-cap">Site limits: ${lim.map(([k, n]) => esc(k.startsWith('limit.rest.') ? k.slice(11) + ' rested 6 hours' : k === 'limit.held.limit' ? 'waited for a site\'s limit' : 'waited for a resting site') + ' ' + stN(n) + '×').join(' · ')}</p>` : ''),
     { why: 'Post check, account reader and the others each have a speed limit per site, so no site is opened too often.' });
 }
-// Extra searches (sweeps, Credit search, Watching): what they did, what they found, time spent.
+// Extra searches (Credit search, Watching): what they did, what they found, time spent.
 function stExtra(m) {
   if (typeof ntExtraRows !== 'function') return '';
   const rows = ntExtraRows(m.D);
-  return ssCard('ssExtra', 'search', 'Extra searches: are they worth it?', 'Sweeps, Credit search and Watching, between photo searches.',
+  return ssCard('ssExtra', 'search', 'Extra searches: are they worth it?', 'Credit search and Watching, between photo searches.',
     `<div class="ss-list">${rows.map(r => `<div class="ss-li"><span class="ss-dot ${r.found ? 'ok' : 'off'}"></span><span class="ss-lin">${esc(r.name)}<em>${esc(r.work)} · ${r.mins.toLocaleString()} min spent</em></span><b>${stN(r.found)}<small> ${r.found === 1 ? 'copy' : 'copies'}</small></b><span class="ss-st muted" title="Time per copy">${esc(r.worth)}</span></div>`).join('')}</div><p class="ss-cap">On the right: time per copy, which shows the ones worth running.</p>`,
     { why: 'Time spent is the time they kept Keep searching busy. Time per copy shows which ones are worth it.' });
 }

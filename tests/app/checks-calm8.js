@@ -37,13 +37,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // ---- the shared slot and the cap per computer
   const s = await page.evaluate(async () => {
-    const h = Math.floor(Date.now() / 3600000), M = 60000, set = o => chrome.storage.local.set({ ppSlot: { h, sweep: 0, credit: 0, watch: 0, accts: 0, ...o } });
+    const h = Math.floor(Date.now() / 3600000), M = 60000, set = o => chrome.storage.local.set({ ppSlot: { h, credit: 0, watch: 0, accts: 0, ...o } });
     const out = {};
     await chrome.storage.local.set({ ppHw: { choice: 'Normal' } }); await chrome.storage.local.remove(['fcRest', 'ppWatchCap']);
     out.normal = await PP_WATCH.slotInfo();
     await set({}); out.empty = await PP_WATCH.slotOK('watch');
     await set({ watch: 6.1 * M }); out.capped = await PP_WATCH.slotOK('watch'); out.creditStill = await PP_WATCH.slotOK('credit');
-    await set({ sweep: 5 * M, credit: 5 * M, watch: 2.1 * M }); out.full = [await PP_WATCH.slotOK('watch'), await PP_WATCH.slotOK('credit'), await PP_WATCH.slotOK('sweep')];
+    await set({ credit: 10 * M, watch: 2.1 * M }); out.full = [await PP_WATCH.slotOK('watch'), await PP_WATCH.slotOK('credit')];
     await chrome.storage.local.set({ fcRest: { google: Date.now() + 30 * M } }); out.resting = await PP_WATCH.slotOK('watch');
     await set({ watch: 12.1 * M }); out.restingCap = await PP_WATCH.slotOK('watch');
     await chrome.storage.local.remove('fcRest');
@@ -51,12 +51,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await chrome.storage.local.set({ ppHw: { choice: 'Light' } }); out.light = await PP_WATCH.slotInfo();
     await chrome.storage.local.set({ ppHw: { choice: 'Strong' } }); out.strong = await PP_WATCH.slotInfo();
     await PP_WATCH.setWatchCap(3); out.own = (await PP_WATCH.slotInfo()).watchMax; await PP_WATCH.setWatchCap(0);
-    await chrome.storage.local.set({ ppHw: { choice: 'Normal' } }); await set({ sweep: 210000, credit: 240000, watch: 270000, accts: 2 });
+    await chrome.storage.local.set({ ppHw: { choice: 'Normal' } }); await set({ credit: 240000, watch: 270000, accts: 2 });
     return out;
   });
   ok(s.normal.max === 12 && s.normal.watchMax === 6 && s.light.max === 6 && s.light.watchMax === 3 && s.strong.watchMax === 12, `the slot is 12 minutes an hour (6 on a Light PC), Watching gets 3, 6 or 12: ${s.light.watchMax}/${s.normal.watchMax}/${s.strong.watchMax}`);
   ok(s.empty === true && s.capped === false && s.creditStill === true, 'Watching stops for the hour once its own minutes are used, Credit search carries on');
-  ok(s.full.join() === 'false,false,false', 'when the shared slot is full, sweeps, credit and watching all wait for the next hour');
+  ok(s.full.join() === 'false,false', 'when the shared slot is full, credit and watching both wait for the next hour');
   ok(s.resting === true && s.restingCap === false, 'while Google or Bing rest, Watching may use as much again, and no more');
   ok(s.newHour === true && s.own === 3, 'a new hour starts a new slot, and the minutes can be set by hand for this PC');
 
@@ -121,7 +121,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const turns = await T('#watchTurns');
   ok(/5\s*Every week/.test(turns) && /This PC \(Normal\) gives Watching up to 6 minutes an hour/.test(turns) && /checks a week/.test(turns) && /every site stays on its turn/.test(turns), 'Turns card: who is on which turn, this PC\'s minutes and the forecast');
   const hour = await T('#watchHour');
-  ok(/Sweeps of Stolen sites\s*3\.5 min/.test(hour) && /Credit search\s*4 min/.test(hour) && /Watching\s*2 of 5 social accounts\s*4\.5 min/.test(hour) && /at most 12 minutes an hour/.test(hour), 'This hour on this PC shows the shared slot: ' + hour.slice(0, 160));
+  ok(!/Sweeps/.test(hour) && /Credit search\s*4 min/.test(hour) && /Watching\s*2 of 5 social accounts\s*4\.5 min/.test(hour) && /at most 12 minutes an hour/.test(hour), 'This hour on this PC shows the shared slot: ' + hour.slice(0, 160));
   const head = await page.$$eval('#watchList .wh span', x => x.map(e => e.textContent.trim()).filter(Boolean));
   ok(head.join('|') === 'Site or account|Clients|Stolen there|Last checked|New posts|Found|How often', 'named columns: ' + head.join('|'));
   const row = await T('#watchList .wr[data-key="s:dailyrumble-example.net"]');
