@@ -7,7 +7,7 @@
 //  4. Weak Maybes put themselves away: a Maybe under 50% nobody answered in 30 days moves to Removed
 //     ("Weak Maybe, never answered"). Not on sites with a Stolen copy. Put back still works.
 //  8. (The sweep of a Stolen site was REMOVED 2026-11-30: 30 days, 2,786 pictures, 0 copies found.
-//     Ben, 2026-11-30: don't re-add it.) readMap, pagePics and addFound stay for Credit search and
+//     2026-11-30: don't re-add it.) readMap, pagePics and addFound stay for Credit search and
 //     Watching.
 const FC_RULES = (() => {
   const DAY = 864e5;
