@@ -76,7 +76,7 @@ async function status(state, text, extra = {}) {
 }
 
 // Is the computer busy? (ui/hardware.js) Keep searching waits until it calms down.
-const computerBusy = () => ppBusy(S);
+const computerBusy = () => ppBusy(S, true);   // waits only when under 5% of the memory is free
 
 // Today's 50 (or another big Drive search) is running: it says so every 20 seconds and says
 // "finished" at the end. 5 minutes of silence also counts as finished (its page was closed), so a

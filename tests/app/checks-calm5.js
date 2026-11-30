@@ -52,15 +52,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => chrome.storage.local.remove('rsSettings'));
 
   // ---- Search results
-  await page.evaluate(async () => {
+  // The made-up links carry today's score version, so the page doesn't check them again in the
+  // background (that real check can finish before the readout and replace the made-up 97% / 61%).
+  const SV = +require('fs').readFileSync(require('path').join(__dirname, '../../extension/revsearch.js'), 'utf8').match(/const SCORE_VERSION = (\d+)/)[1];
+  await page.evaluate(async SV => {
     const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     const t = Date.now() - 600000, E = ['google', 'yandex', 'bing'];
-    const link = (i, v, e) => ({ url: 'https://site' + i + '.example/p', site: 'site' + i + '.example', title: 'Page ' + i, thumb: '', engines: [e], fake: v, pct: v === 'same' ? 97 : 61 });
+    const link = (i, v, e) => ({ url: 'https://site' + i + '.example/p', site: 'site' + i + '.example', title: 'Page ' + i, thumb: '', engines: [e], fake: v, pct: v === 'same' ? 97 : 61, sv: SV });
     const pic = (i, links, skip) => ({ i, name: 'photo' + i + '.jpg', thumb: px, w: 1200, h: 800, size: 204800, ingested: true, t0: t + i * 20000, t1: t + i * 20000 + 15000, links,
       runs: Object.fromEntries(E.map(e => [e, { state: skip && e === 'bing' ? 'skip' : 'done', why: skip && e === 'bing' ? 'Bing took too long.' : '', at: t + i * 20000 + 12000 }])) });
     await RS_DB.put('jobs', 'c5', { id: 'c5', created: new Date(t).toISOString(), kind: '', engines: E, started: new Date(t).toISOString(), finished: true, pics: [
       pic(0, [link(1, 'same', 'google'), link(2, 'maybe', 'yandex'), link(3, 'no', 'bing'), link(4, 'no', 'google')]), pic(1, [link(5, 'maybe', 'bing')]), pic(2, []), pic(3, [], true)] });
-  });
+  }, SV);
   await page.goto(url('revsearch.html?job=c5')); await page.waitForSelector('#selcard');
   await page.evaluate(() => { const real = verdict; verdict = l => l.fake || real(l); renderResults(); });
   await page.waitForTimeout(600);
