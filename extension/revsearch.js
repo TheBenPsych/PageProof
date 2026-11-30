@@ -687,11 +687,17 @@ async function bigBitmap(p) {
   return s;
 }
 async function fetchPicture(url, max) {
+  // 4.94: at most 2 pictures at once per website, 0.4 s apart, none while it rests after a robot
+  // check (pp-pace.js). The 7 seconds start when it is this picture's turn.
+  const done = globalThis.PP_PACE ? await PP_PACE.picTurn(url) : () => {};
+  if (!done) { PP_STATS.add('dl.resting'); return null; }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 7000);
   try {
     const t0 = Date.now();
-    const r = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
+    let r;
+    try { r = await fetch(url, { signal: ctl.signal, credentials: 'omit' }); } finally { done(); }
+    if (globalThis.PP_PACE) PP_PACE.note(r.url || url, r, 'pic');
     // "Problems by website" (How PageProof is doing): the website's plain name only, never the address.
     if (!r.ok) { const blocked = [401, 403, 429, 451].includes(r.status); PP_STATS.add(blocked ? 'dl.blocked' : 'dl.failed'); PP_STATS.site(url, blocked ? 'b' : 'f'); return null; }
     const b = await r.blob();
@@ -1038,6 +1044,29 @@ async function secondLook(p, l, m, have) {
   if (r.how) PP_STATS.add('chk.second.' + r.how);
   return { ...r.keep, second: r.how || undefined, fastPct: r.keep === m ? undefined : m.pct };
 }
+// 4.94 (Ben, 2026-11-30: detroitnews.com blocked his own Edge): their page is read ONCE per search
+// (the same page used to be read up to 3 times: own page, exact page, page check), at the
+// website's calm pace (one page every 3 seconds per website, none while it rests after a robot
+// check), and never with your cookies. Scripts are dropped before it is kept.
+const PAGE_CACHE = new Map(), PAGE_KEEP = 10 * 60000;
+function readTheirPage(url) {
+  const hit = PAGE_CACHE.get(url);
+  if (hit && Date.now() - hit.at < PAGE_KEEP) return hit.p;
+  const p = (async () => {
+    if (globalThis.PP_PACE && !(await PP_PACE.turn(url, 0))) throw new Error('paced');
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
+      if (globalThis.PP_PACE) PP_PACE.note(r.url || url, r);
+      const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6).replace(/<script[\s\S]*?<\/script>/gi, '') : '';
+      return { html, final: r.url || url, status: r.status };
+    } finally { clearTimeout(t); }
+  })();
+  PAGE_CACHE.set(url, { at: Date.now(), p });
+  while (PAGE_CACHE.size > 20) PAGE_CACHE.delete(PAGE_CACHE.keys().next().value);
+  p.catch(() => PAGE_CACHE.delete(url));
+  return p;
+}
 const EXACT_PAGE_MAX = 3, EXACT_PAGE_PICS = 8;
 async function exactOnPage(p, l) {
   if ((p.exactPages = (p.exactPages || 0) + 1) > EXACT_PAGE_MAX) return null;
@@ -1047,13 +1076,10 @@ async function exactOnPage(p, l) {
   const t0 = Date.now();
   let hit = null;
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    const { html, final } = await readTheirPage(l.url);
     if (html) {
-      const doc = new DOMParser().parseFromString(ppInertHtml(html.replace(/<script[\s\S]*?<\/script>/gi, '')), 'text/html');
-      for (const u of pagePictures(doc, r.url || l.url, false).slice(0, EXACT_PAGE_PICS)) {
+      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      for (const u of pagePictures(doc, final, false).slice(0, EXACT_PAGE_PICS)) {
         if (R.stop && !BG) break;
         const pic = await fetchPicture(u, DEEP);
         if (!pic) continue;
@@ -1062,7 +1088,7 @@ async function exactOnPage(p, l) {
         if (['same', 'maybe'].includes(PP_VERDICT.score(m))) { hit = { m, u, w: pic.w, h: pic.h }; break; }
       }
     }
-  } catch (e) { PP_STATS.site(l.url, 'f'); }
+  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   PP_STATS.add('job.exact.n'); PP_STATS.add('job.exact.' + (hit ? 'ok' : 'fail')); PP_STATS.time('job.exact', Date.now() - t0);
   return hit;
 }
@@ -1072,13 +1098,10 @@ async function ownPageCheck(l, p) {
   const t0 = Date.now();
   let best = null, bestUrl = '', bw = 0, bh = 0;
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    const { html, final } = await readTheirPage(l.url);
     if (!html) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
-    const doc = new DOMParser().parseFromString(ppInertHtml(html.replace(/<script[\s\S]*?<\/script>/gi, '')), 'text/html');
-    for (const u of pagePictures(doc, r.url || l.url, social).slice(0, 4)) {
+    const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+    for (const u of pagePictures(doc, final, social).slice(0, 4)) {
       if (R.stop && !BG) break;
       const pic = await fetchPicture(u);
       if (!pic) continue;
@@ -1087,7 +1110,7 @@ async function ownPageCheck(l, p) {
       freePic(pic);
       if (['same', 'maybe'].includes(baseVerdict({ ...m }))) break;
     }
-  } catch (e) { PP_STATS.site(l.url, 'f'); }
+  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   PP_STATS.time('job.own', Date.now() - t0);
   if (!best) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
   PP_STATS.add('job.own.n'); PP_STATS.add('job.own.ok');
@@ -1170,16 +1193,11 @@ async function pageCheck(l) {
     // 4.64 (Ben): social sites are read at their own safe pace (Instagram one page every 30 seconds...)
     // and not at all while one rests after "too many requests". The search never waits for that: a
     // link whose site isn't free right now stays a Maybe, and Copies found checks the post later.
-    if (globalThis.PP_PACE && !(await PP_PACE.turn(l.url, 0))) throw new Error('paced');
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    if (globalThis.PP_PACE) PP_PACE.note(r.url || l.url, r.status);
-    const type = r.headers.get('content-type') || 'html';
-    const html = r.ok && /html/i.test(type) ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    // 4.94: every other website one page every 3 seconds (waits its turn), none while it rests.
+    const { html, final } = await readTheirPage(l.url);
     if (html) {
-      const doc = new DOMParser().parseFromString(ppInertHtml(html.replace(/<script[\s\S]*?<\/script>/gi, '')), 'text/html');
-      const pics = pagePictures(doc, r.url || l.url, social);
+      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      const pics = pagePictures(doc, final, social);
       let tried = 0;
       for (const u of pics) {
         if (R.stop && !BG) break;
