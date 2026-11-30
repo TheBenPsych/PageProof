@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.6** (30 Nov 2026).
+Last updated: version **4.96.7** (30 Nov 2026).
 
 ---
 
@@ -298,6 +298,7 @@ Last updated: version **4.96.6** (30 Nov 2026).
 - **Own downloads page.** The zips and Update-PageProof.cmd live on a public downloads-only page, so the code can stay private. (4.96.2)
 - **Help inside PageProof.** Tutorial and Checking a pack open as PageProof pages, offline, matching your version. (4.96.2)
 - **Answers show at once.** The match changes the moment you click; saving happens behind and a failed save puts it back. (4.96.3)
+- **Year folders join their client.** A ticked year folder ("…/Client/2025") is read as part of the client folder above it, and clients saved as "2025" / "2026" are joined into that client. (4.96.7)
 
 ---
 
@@ -473,3 +474,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.4 | 30 Nov | Fix: Sweep of Stolen sites removed (found nothing in 30 days) |
 | 4.96.5 | 30 Nov | Fix: Not finished shows the real next step; post captures count |
 | 4.96.6 | 30 Nov | Fix: Which photos choice explained in plain words |
+| 4.96.7 | 30 Nov | Fix: Ticked year folders join their client; Case Evidence left out |
