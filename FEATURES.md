@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.0** (30 Nov 2026).
+Last updated: version **4.96.1** (30 Nov 2026).
 
 ---
 
@@ -465,3 +465,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.94.2 | 30 Nov | Fix: Each PC picks its own speed level |
 | 4.95 | 30 Nov | Capture them one by one, case binder, 3-year limit, 7 fixes |
 | 4.96 | 30 Nov | Video controls on Instagram and Facebook Reels |
+| 4.96.1 | 30 Nov | Fix: Icons centered in their squares on every page |
