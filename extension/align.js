@@ -979,6 +979,19 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
     outp[o + 1u] = s[0] / 256.0;
   }
 }`;
+  // Separate graphics card, or graphics built into the processor (Intel, AMD APUs, Apple, phones
+  // and tablets)? Built-in graphics share the processor's memory and power, so PageProof never
+  // uses them while someone is working at the PC (Ben, 2026-11-30). Browsers often hide the
+  // card's full name, so anything not clearly a separate card counts as built-in.
+  // Intel Arc B370 / B390 are BUILT INTO Core Ultra (Panther Lake) laptop chips; the separate
+  // Arc cards are A310 to A770 (and the laptop A370M etc.) and B570 / B580 and up.
+  function gpuKind(info) {
+    const v = String(info && info.vendor || '').toLowerCase(), a = String(info && info.architecture || '').toLowerCase(), d = String(info && info.description || '');
+    if (v === 'nvidia' && !/tegra/i.test(d)) return 'separate';
+    if (v === 'amd' && /\bRX\s?\d|Radeon\s?Pro|\bW\d{4}\b|FirePro|Radeon\s?VII/i.test(d)) return 'separate';
+    if (v === 'intel' && (/xe-hpg|alchemist|battlemage|xe2-hpg/.test(a) || /Arc.*\b(A\d{3}M?|B[5-9]\d{2})\b/i.test(d))) return 'separate';
+    return v ? 'built-in' : 'unknown';
+  }
   async function gpuReady() {
     if (GPU.state === 'on') return GPU;
     if (GPU.state === 'failed') return null;
@@ -999,6 +1012,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
         GPU.pipe = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module: mod, entryPoint: 'main' } });
         GPU.smp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
         GPU.dev = dev; GPU.state = 'on'; GPU.why = (ad.info && [ad.info.vendor, ad.info.architecture].filter(Boolean).join(' ')) || 'yes';
+        GPU.kind = gpuKind(ad.info);
       } catch (e) { GPU.state = 'failed'; GPU.why = String(e && e.message || e); }
     })();
     await GPU.starting;
@@ -1445,5 +1459,5 @@ fn cy(y: i32) -> u32 { return u32(clamp(y, 0, i32(p.h) - 1)); }
     return B0;
   }
 
-  return { align, findCut, score, changes, spot, repeats, shot, grayOf, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
+  return { align, findCut, score, changes, spot, repeats, shot, grayOf, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
 })();

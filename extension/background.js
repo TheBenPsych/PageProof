@@ -6,6 +6,7 @@ if (typeof FC === 'undefined' && typeof importScripts === 'function') { try { im
 if (typeof PP_PACE === 'undefined' && typeof importScripts === 'function') { try { importScripts('pp-pace.js'); } catch (e) { /* no site pace */ } }
 if (typeof PP_PACE !== 'undefined') PP_PACE.watch();   // a 429 from Instagram (even in your own tabs) = PageProof rests it
 if (typeof PP_TIKTOK === 'undefined' && typeof importScripts === 'function') { try { importScripts('tiktok.js'); } catch (e) { /* TikTok slide numbers left out */ } }
+if (typeof PP_POSTDATE === 'undefined' && typeof importScripts === 'function') { try { importScripts('postdate.js'); } catch (e) { /* post dates left out */ } }
 
 const api = globalThis.browser || globalThis.chrome;
 const MAX_PAGE_SHOTS = 60;     // stop after this many screens on very long pages
@@ -120,6 +121,16 @@ async function addLog(entry) {
   await api.storage.local.set({ log });
 }
 
+// Every date the page holds for its own post (postdate.js), as one answer. null when none.
+async function postDateIn(tabId) {
+  if (typeof PP_POSTDATE === 'undefined') return null;
+  await api.scripting.executeScript({ target: { tabId }, files: ['postdate.js'] });
+  const [r] = await api.scripting.executeScript({ target: { tabId }, func: () => globalThis.PP_POSTDATE ? PP_POSTDATE.readHere() : null });
+  const got = r && r.result;
+  const res = got ? PP_POSTDATE.combine(got.found) : null;
+  return res ? { ms: res.ms, day: res.day, from: res.from, how: res.how, ways: res.ways, disagree: res.disagree, sources: res.sources, site: (res.sources.find(x => x.site) || {}).site || '' } : null;
+}
+
 async function capture(tab, auto, src) {
   const tabId = tab.id, began = Date.now();
   const windowId = tab.windowId;
@@ -169,6 +180,12 @@ async function capture(tab, auto, src) {
     blocked: info.blocked || null
   };
 
+  // 4.94 (Ben): when the post went up, read from the page itself (Facebook and LinkedIn hide it).
+  try { record.postDate = await postDateIn(tabId); } catch (e) { /* no date */ }
+  // A note only for a date the site hides (read from the post number or the site's own data); an
+  // ordinary article date is on the banner and in the capture record without a note.
+  if (record.postDate && record.postDate.ms && /^(link|data|video)$/.test(record.postDate.from)) record.notes.push('Posted ' + PP_POSTDATE.long(record.postDate.ms, record.postDate.day) + '. The site does not show this date on the post: PageProof read it from ' + record.postDate.how + (record.postDate.ways > 1 ? ', and ' + (record.postDate.ways - 1) + ' more source' + (record.postDate.ways > 2 ? 's agree.' : ' agrees.') : '.'));
+  else if (record.postDate && record.postDate.disagree) record.notes.push('The page holds post dates more than a day apart, so none is shown on the banner: ' + record.postDate.sources.map(x => PP_POSTDATE.long(x.ms, x.day) + ' (' + x.how + ')').join('; ') + '.');
   if (popups.length) record.notes.push('Before the first screen, PageProof closed ' + (popups.length === 1 ? 'a pop-up' : popups.length + ' pop-ups') + ' covering the page, using the site\'s own buttons: ' + popups.join('; ') + '. Nothing else on the page was changed.');
   if (expanded) record.notes.push('PageProof clicked "more" to show the full post description.');
   if (info.locked) record.notes.push('A pop-up window was open and the site had locked the page behind it so it could not be scrolled, so the capture shows the screen as it was, with any scroll box inside the pop-up written out as a numbered section below.');
@@ -273,7 +290,7 @@ async function capture(tab, auto, src) {
   // goes into the capture or the evidence pack.
   await addLog({ id: record.id, captureId: record.captureId, time: record.time, url: record.url, title: record.title,
     src: src || 'link', ms: Date.now() - began, screens: record.main.tiles.length, boxes: record.sections.length, popups: popups.length,
-    ...(stopRequested ? { stopped: 1 } : {}), ...(record.notes.some(n => n.includes('kept loading')) ? { endless: 1 } : {}) });
+    ...(stopRequested ? { stopped: 1 } : {}), ...(record.postDate && record.postDate.ms ? { posted: record.postDate.ms, postedFrom: record.postDate.from } : {}), ...(record.notes.some(n => n.includes('kept loading')) ? { endless: 1 } : {}) });
   const q = new URLSearchParams({ id: record.id, ...(auto || {}) });
   await api.tabs.create({ url: api.runtime.getURL('viewer.html?' + q), index: tab.index + 1, windowId: tab.windowId, active: !auto });
   return record.id;
@@ -858,31 +875,11 @@ async function newBadge() {
     });
     // A red "!" wins: Google Drive is waiting for its one click (see driveNudge).
     if ((await api.storage.local.get('fcNeedsAllow')).fcNeedsAllow) { api.action.setBadgeBackgroundColor({ color: '#E11D48' }); api.action.setBadgeText({ text: '!' }); return; }
-    // 4.5 (Ben): a small red dot in the top-right corner of the logo instead of a number, so the
-    // logo stays visible. The count is in the icon's tooltip.
+    // No number and no red dot on the icon (Ben, 4.92: there are nearly always new copies, so a
+    // dot never went away). The count is only in the icon's tooltip. Don't add a dot back.
     api.action.setBadgeText({ text: '' });
-    await dotIcon(n > 0);
     api.action.setTitle({ title: n ? 'PageProof: ' + n + ' new ' + (n === 1 ? 'copy' : 'copies') + ' found' : 'PageProof' });
   } catch (e) { /* nothing found yet */ }
-}
-// The toolbar icon, with or without the red "new copies found" dot (top right, white ring).
-let dotNow = null;
-async function dotIcon(on) {
-  if (dotNow === on) return;
-  const imageData = {};
-  for (const size of [16, 32]) {
-    const bmp = await createImageBitmap(await (await fetch(api.runtime.getURL('icons/icon' + size + '.png'))).blob());
-    const c = new OffscreenCanvas(size, size), x = c.getContext('2d');
-    x.drawImage(bmp, 0, 0, size, size);
-    if (on) {
-      const r = size * 0.16, cx = size - r - size * 0.04, cy = r + size * 0.04;
-      x.beginPath(); x.arc(cx, cy, r + size * 0.06, 0, 7); x.fillStyle = '#fff'; x.fill();
-      x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = '#E11D48'; x.fill();
-    }
-    imageData[size] = x.getImageData(0, 0, size, size);
-  }
-  await api.action.setIcon({ imageData });
-  dotNow = on;
 }
 // ---------- after an update or a Reload: a fresh Keep searching tab (4.9.4, Ben) ----------
 // An update (or Reload on the extensions page) leaves the old pinned Keep searching tab running
@@ -985,6 +982,8 @@ api.runtime.onStartup.addListener(async () => {
 // A PageProof page you closed yourself: forgotten, so it never comes back after an update. Done a
 // moment later, so the tabs the browser closes while PageProof itself restarts are kept.
 api.tabs.onRemoved.addListener(id => { setTimeout(() => api.storage.local.remove('ppPage:' + id).catch(() => {}), 3000); });
+// Lighter search pages: the tab's rules go with it (social.js ppLightTab).
+api.tabs.onRemoved.addListener(id => { try { const r = 800000000 + (id % 50000000) * 2; api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [r, r + 1] }).catch(() => {}); } catch (e) { /* none */ } });
 // What was running, in a few words, for the "Picked up after the update" note (app.js, runner.js).
 async function pickUpAfterUpdate(prevVer, before) {
   const st = before || {};
@@ -1027,15 +1026,35 @@ async function driveNeedsClick() {
         q.onsuccess = () => { db.close(); res(q.result); }; q.onerror = () => { db.close(); rej(q.error); };
       };
     });
-    if (!h || !h.queryPermission) return false;
+    if (!h || !h.queryPermission) return null;
     return (await h.queryPermission({ mode: 'read' })) !== 'granted';
-  } catch (e) { return false; }
+  } catch (e) { return null; }
+}
+// 4.95: why the browser dropped the permission. 'update' = PageProof was just updated (every
+// PageProof tab closes then), 'restart' = the browser just started, 'closed' = no PageProof tab
+// was open (or the browser let a one-time "Allow this time" run out). Only "Allow on every visit"
+// survives all three; a permission that came through an update or restart by itself is noted
+// as remembered (fcAllowKept).
+function driveCause(st, now = Date.now()) {
+  const recent = t => t && now - t < 15 * 60000;
+  return recent(st.ppUpdatedAt) ? 'update' : recent(st.ppStartedAt) ? 'restart' : 'closed';
 }
 async function driveNudge(notify) {
-  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow']);
+  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow', 'ppUpdatedAt', 'ppStartedAt', 'fcAllowKept', 'fcAllowLog']);
   const wanted = st.fcDrive && st.fcDrive.done && st.fcKeep && (st.fcKeep.on || st.fcKeep.fiftyAuto);
-  const need = wanted ? await driveNeedsClick() : false;
-  if (!!st.fcNeedsAllow !== need) { await api.storage.local.set({ fcNeedsAllow: need ? Date.now() : 0 }); newBadge(); }
+  const ans = wanted ? await driveNeedsClick() : false;
+  const need = ans === true;
+  const cause = driveCause(st);
+  if (!!st.fcNeedsAllow !== need) {
+    const ch = { fcNeedsAllow: need ? Date.now() : 0, fcNeedsAllowWhy: need ? cause : '' };
+    if (need) ch.fcAllowLog = [...(st.fcAllowLog || []), { at: Date.now(), lost: cause }].slice(-40);
+    await api.storage.local.set(ch); newBadge();
+  }
+  // Came through an update or restart without a click: the browser remembers it.
+  if (ans === false && wanted && cause !== 'closed') {
+    const since = Math.max(st.ppUpdatedAt || 0, st.ppStartedAt || 0);
+    if (!st.fcAllowKept || st.fcAllowKept.at < since) await api.storage.local.set({ fcAllowKept: { at: Date.now(), after: cause } });
+  }
   if (need && notify && api.notifications) {
     api.notifications.create('fcAllow', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof: one click to start today\'s search',
       message: 'Your browser asks once after it restarts. Click here, then press Allow, and PageProof starts searching your photos.', priority: 2, requireInteraction: true });
@@ -1064,10 +1083,10 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { forgetSearchTabs(); swCloseRestored(); fiftySchedule(); keepAlive(false); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); keepAlive(false); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); newBadge();
-  if (d.reason === 'update') freshStart();
+  if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
   // 4.13.1: PageProof no longer asks GitHub for new versions (Ben hands updates out himself). Forget the old notes.
   if (d.reason === 'update') api.storage.local.remove(['ppUpdate', 'ppGhToken']).catch(() => {});
@@ -1113,7 +1132,8 @@ if (api.notifications) {
     api.notifications.clear(id);
     // A search site wants a quick check in a big search: show that tab.
     if (id.startsWith('rsCaptcha:')) ppShowTab(+id.slice(10)).catch(() => {});
-    if (id === 'fcAllow' || id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
+    if (id === 'fcAllow') api.tabs.create({ url: api.runtime.getURL('app.html#reconnect') });
+    if (id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
     if (id.startsWith('fcEngine:')) api.tabs.create({ url: api.runtime.getURL('app.html#health') });
   });
 }

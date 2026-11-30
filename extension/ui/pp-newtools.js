@@ -56,7 +56,7 @@ async function ntKeepExtraRows() {
     else creditNow = (st.queue.length ? `<b>${plural(st.queue.length, 'credited page')} waiting to be read.</b> ` : '') + (last ? `Last search ${esc(shortDate(last.at))}: ${esc(last.client)}, <span class="mono">${esc(last.words)}</span> (${last.per ? esc(ntPer(last.per)) : plural(last.links, 'page') + ' listed'}).` : 'No searches yet.') + ` One wording on Google and Bing every ${cfg.every} minutes at most.`;
   } catch (e) { /* none */ }
   try {
-    const items = (await PP_WATCH.watchList()).filter(x => !x.off);
+    const items = (await PP_WATCH.watchList(await FC.allCopiesSoft())).filter(x => !x.off);   // 2026-11-30: the last copies at once, Keep searching opens faster
     const busy = items.find(x => x.pend && x.pend.length);
     const lastAt = Math.max(0, ...items.map(x => Date.parse(x.last || 0) || 0));
     watchNow = !items.length ? 'Nothing watched yet. Sites and accounts with 2 or more Stolen copies are added by themselves.'
@@ -93,7 +93,8 @@ async function ntPortalValues(c, p, reg) {
   const commercial = useKind === 'shop' || sells || kind === 'company';
   const editorial = !commercial && ['nonprofit', 'university', 'gov', 'church', 'person', 'celeb', 'ugc'].includes(kind);
   const pub = p ? PP_CHECKS.pubDate(p) : null;
-  const dmg = PP_CHECKS.damages(pub, reg);
+  const their = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
+  const dmg = PP_CHECKS.damages(pub, reg, undefined, their);
   const imgs = [...new Set([c.img, ...(c.alts || []).filter(u => /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u))].filter(u => /^https?:/.test(u || '')))];
   const page = (c.rp && c.rp.post) || c.url || '';
   const e = typeof entOf === 'function' ? entOf(c.site) || {} : {};
@@ -105,7 +106,7 @@ async function ntPortalValues(c, p, reg) {
   ].filter(Boolean).join(' ');
   return {
     artwork: (p && p.name) || c.photoName || '', cert: (reg && reg.va) || '', app: (reg && reg.app) || '',
-    discDate: ntDate(c.firstSeen), discMethod: 'Reverse Image Search', infDate: '',
+    discDate: ntDate(c.firstSeen), discMethod: 'Reverse Image Search', infDate: their && their.ms ? ntDate(new Date(their.ms).toISOString()) : '', infDateWhy: their && their.ms ? 'When their post went up, ' + PP_POSTDATE.said(their) : '',
     infType: useKind === 'social' ? 'Social Media' : useKind === 'embedded' ? 'Embed' : c.site ? 'Website' : '', domain: FC.baseOf(c.site || ''), page,
     use: commercial ? 'Commercial' : editorial ? 'Editorial' : '', ads: pf ? (pf.ads && pf.ads.length ? 'Yes' : 'No') : '', adsWhy: pf && pf.ads && pf.ads.length ? pf.ads.join(', ') : '',
     sells: pf ? (sells ? 'Yes' : 'No') : '', sellsWhy: sells && pf.sells.price ? 'Price ' + pf.sells.price : '',
@@ -139,7 +140,7 @@ async function ppPortalCard(c, p, reg) {
   NT.portal = { id: c.id, v };
   const got = ntCopiedKeys(c.id);
   const DROP = { discMethod: 1, infType: 1, use: 1, ads: 1, sells: 1, damages: 1 };
-  const sub = k => k === 'ads' && v.adsWhy ? `<small>${esc(v.adsWhy)}</small>` : k === 'sells' && v.sellsWhy ? `<small>${esc(v.sellsWhy)}</small>` : k === 'damages' && v.damagesWhy ? `<small>${esc(v.damagesWhy)}</small>` : k === 'discMethod' ? `<small>${esc(NT_METHOD(c))}</small>` : '';
+  const sub = k => k === 'ads' && v.adsWhy ? `<small>${esc(v.adsWhy)}</small>` : k === 'sells' && v.sellsWhy ? `<small>${esc(v.sellsWhy)}</small>` : k === 'damages' && v.damagesWhy ? `<small>${esc(v.damagesWhy)}</small>` : k === 'infDate' && v.infDateWhy ? `<small>${esc(v.infDateWhy)}</small>` : k === 'discMethod' ? `<small>${esc(NT_METHOD(c))}</small>` : '';
   const row = (k, label, empty, val, i) => { const key = k + (i != null ? '|' + i : ''); return `<button class="prow${val ? '' : ' empty'}" data-act="pcopy" data-v="${key}" title="${val ? (DROP[k] ? 'Pick this in the drop-down: ' : 'Copy ') + esc(val) : esc(empty)}"${val ? '' : ' disabled'}><span class="pk">${esc(label)}${i != null ? ' ' + (i + 1) : ''}</span><span class="pv">${DROP[k] && val ? '<span class="pick">Drop-down</span>' : ''}${esc(val || empty || 'Not known')}${DROP[k] && val ? sub(k) : ''}</span><span class="pc">${val ? ntCopyMark(got.has(key)) : ''}</span></button>`; };
   const list = NT_PORTAL.flatMap(([k, label, empty]) => k === 'images' ? (v.images.length ? v.images.map((u, i) => [k, label, empty, u, i]) : [[k, label + ' 1', empty, '']]) : [[k, label, empty, v[k]]]);
   const all = list.filter(x => x[3]).length;

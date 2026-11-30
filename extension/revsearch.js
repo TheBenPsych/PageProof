@@ -382,7 +382,7 @@ function setupDropAndPaste(onFiles) {
 // =====================================================================================
 let job = null;
 const R = { tasks: new Map(), paused: {}, captchas: {}, gaveUp: {}, queues: {}, stop: false, running: false, winId: null, myTab: null,
-  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), scoreQ: [], scoring: false, origBmp: {}, known: {}, parked: new Set() };
+  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), scoreQ: [], scoring: false, origBmp: new Map(), known: {}, parked: new Set() };
 
 let saveTimer = null;
 function saveJob(now) {
@@ -462,11 +462,11 @@ async function runOne(p, engine) {
   let tab;
   try { tab = await ppOpenSearchTab(ENGINES[engine].start, R.winId); }   // searching window, or pinned (4.57)
   catch (e) { run.state = 'fail'; run.why = 'Could not open a tab'; renderSoon(); return; }
-  run.tabId = tab.id;
-  tagTab(tab.id);
+  run.tabId = tab.id; HIC.tabAt = Date.now();
+  tagTab(tab.id); const light = ppLightTab(tab.id, ENGINES[engine].start);   // lighter search pages (Ben's pick)
   // Search tabs are pinned (small icons at the left of the tab bar) so they don't fill it. A
   // pinned tab can't be in a tab group, so the old coloured groups are no longer made.
-  await new Promise(done => R.tasks.set(tab.id, { p, engine, tabId: tab.id, stage: 'upload', deadline: Date.now() + TASK_TIMEOUT, done, start: Date.now() }));
+  await new Promise(done => R.tasks.set(tab.id, { p, engine, tabId: tab.id, stage: 'upload', deadline: Date.now() + TASK_TIMEOUT, done, start: Date.now(), light }));
 }
 
 // Marks PageProof's own search tabs, so rsearch.js puts the PageProof logo on them straight away
@@ -515,6 +515,8 @@ function statEngine(t, state, why) {
     if (t.start) PP_STATS.time(k + 'ms', Date.now() - t.start);
   } else if (state === 'fail') {
     PP_STATS.add(k + 'n'); PP_STATS.add(k + (/No answer/.test(why || '') ? 'noAnswer' : 'fail'));
+    // No answer on a lighter page: after twice in 6 hours that site gets normal pages for a day.
+    if (/No answer/.test(why || '') && t.light) Promise.resolve(t.light).then(on => { if (on) ppLightTrouble(ENGINES[t.engine].start); });
   } else if (state === 'skip' && /robot/.test(why || '')) PP_STATS.add(k + 'robotSkip');
 }
 
@@ -656,13 +658,20 @@ function saveScoresSoon(p) {
 }
 
 // ---------- % match: line up each found picture with yours (same work as the Compare page) ----------
+// Your photos (640 pixels) are kept for a few photos only (Ben's team: 8 GB laptops). A big
+// search used to keep every one of its photos open (about 1 MB each, 50 to 100 MB for a 100-photo
+// search); an older one is simply opened again from its file if needed. Fewer on a smaller PC.
+const origKeep = () => (LIM.level === 'Strong' && !LIM.trim ? 8 : 3);
 async function origBitmap(p) {
-  if (R.origBmp[p.i]) return R.origBmp[p.i];
+  const M = R.origBmp;
+  if (M.has(p.i)) { const b = M.get(p.i); M.delete(p.i); M.set(p.i, b); return b; }   // most recent last
+  while (M.size >= origKeep()) M.delete(M.keys().next().value);   // not closed: a check may still be copying it
   const b = await createImageBitmap(p.blob);
   const f = Math.min(1, 640 / Math.max(b.width, b.height));
   const s = await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * f)), resizeHeight: Math.max(1, Math.round(b.height * f)), resizeQuality: 'high' });
   b.close && b.close();
-  return (R.origBmp[p.i] = s);
+  M.set(p.i, s);
+  return s;
 }
 // 4.47: your photo for the second, full-size look (close calls, Google's exact matches). Only
 // the photo being checked is kept, so memory stays small.
@@ -678,11 +687,17 @@ async function bigBitmap(p) {
   return s;
 }
 async function fetchPicture(url, max) {
+  // 4.94: at most 2 pictures at once per website, 0.4 s apart, none while it rests after a robot
+  // check (pp-pace.js). The 7 seconds start when it is this picture's turn.
+  const done = globalThis.PP_PACE ? await PP_PACE.picTurn(url) : () => {};
+  if (!done) { PP_STATS.add('dl.resting'); return null; }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 7000);
   try {
     const t0 = Date.now();
-    const r = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
+    let r;
+    try { r = await fetch(url, { signal: ctl.signal, credentials: 'omit' }); } finally { done(); }
+    if (globalThis.PP_PACE) PP_PACE.note(r.url || url, r, 'pic');
     // "Problems by website" (How PageProof is doing): the website's plain name only, never the address.
     if (!r.ok) { const blocked = [401, 403, 429, 451].includes(r.status); PP_STATS.add(blocked ? 'dl.blocked' : 'dl.failed'); PP_STATS.site(url, blocked ? 'b' : 'f'); return null; }
     const b = await r.blob();
@@ -737,8 +752,84 @@ let LIM = { checks: POOL_SIZE, tabs: 3, dl: POOL_SIZE + 4, decode: POOL_SIZE + 1
 // so today's 50 still finishes. (Only the work on this computer changes; how fast the search sites
 // are asked never goes up.)
 const EASE = { on: false, why: '', calm: 0, st: {}, since: 0, timer: null };
-const liveChecks = () => (EASE.on ? 1 : POOL_SIZE);
-const liveDecode = () => (EASE.on ? 1 : Math.max(1, LIM.decode || POOL_SIZE + 1));
+// Gentle while you're using the PC (Ben, 2026-11-30; ui/hardware.js ppGentle). GENTLE.on = you
+// used the mouse or keyboard in the last minute and the setting isn't Full speed. GL = what
+// "gently" means on this computer (ppGentleLimits: a strong one moves checks off the graphics
+// card, a smaller one keeps it but rests after each check).
+const GENTLE = { on: false, mode: 'gentle', since: 0 };
+let GL = ppGentleLimits(navigator.hardwareConcurrency || 4, LIM);
+// Keep searching (one photo every minute or so) never needs its checks done in a few seconds:
+// at most 2 at once, and each worker rests as long as its check took, so the work is spread out
+// instead of coming in spikes. Full speed (the setting) turns this off.
+const keepSpread = () => !!(job && job.kind === 'keep' && GENTLE.mode !== 'full');
+const liveChecks = () => (EASE.on ? 1 : GENTLE.on ? Math.min(GL.checks, POOL_SIZE) : keepSpread() ? Math.min(2, POOL_SIZE) : POOL_SIZE);
+const liveDecode = () => (EASE.on || GENTLE.on ? 1 : Math.max(1, LIM.decode || POOL_SIZE + 1));
+const liveDl = () => (EASE.on ? 2 : GENTLE.on ? GL.dl : Math.max(POOL_SIZE + 1, LIM.dl || POOL_SIZE + 4));
+// The graphics card is left to the screen while you work, on a computer with room to spare.
+// A smaller computer keeps a SEPARATE graphics card while you work (its processor has less room);
+// built-in graphics (Intel, AMD APUs: they share the processor's memory and power) and any
+// card that can't be told apart are never used while you work.
+// Built-in graphics borrow the computer's own memory, so while little memory is free (LIM.trim,
+// e.g. an 8 GB laptop) the checks stay on the processor; a separate card has its own memory.
+const gpuOff = () => (GENTLE.on && !(GL.gpu && TIMES.gpuKind === 'separate')) || (!!LIM.trim && TIMES.gpuKind !== 'separate');
+// How long a worker rests after a check that took ms (0 = straight on to the next).
+const restFor = ms => ((GENTLE.on && GL.rest) || keepSpread() ? Math.min(1500, Math.max(0, ms)) : 0);
+// The stutter meter (Ben's pick): counts the moments the computer was too busy to keep time and
+// notes what this search was doing then (How PageProof is doing › Computer strain). One search
+// page at a time runs it, so a moment is not counted twice.
+// What kind of graphics this computer has, asked straight away without using it: the photo
+// checker only learns it once it starts the card, and while someone works a built-in or unknown
+// card is never started, so the kind stayed unknown (Ben's 4.93.0 stats showed no kind).
+async function gpuKindProbe() {
+  try {
+    if (TIMES.gpuKind || !navigator.gpu) return;
+    const ad = await navigator.gpu.requestAdapter();
+    const k = ad ? PP_ALIGN.gpuKind(ad.info || { vendor: '' }) : '';
+    if (k && !TIMES.gpuKind) {
+      TIMES.gpuKind = k;
+      for (const w of POOL.list) try { w.worker.postMessage({ type: 'gpu', off: gpuOff() }); } catch (e) { /* gone */ }
+      const st = (await api.storage.local.get('rsTiming')).rsTiming || { days: {} }; st.gpuKind = k; await api.storage.local.set({ rsTiming: st });
+    }
+  } catch (e) { /* no graphics card offered */ }
+}
+const HIC = { started: false, last: 0, tabAt: 0 };
+function hiccupMeter() {
+  if (HIC.started || typeof Worker === 'undefined' || !navigator.locks) return;
+  HIC.started = true;
+  navigator.locks.request('pageproof-stutter-meter', () => new Promise(() => {
+    let w; try { w = new Worker('hiccup-worker.js'); } catch (e) { return; }
+    w.onmessage = e => {
+      if (!job || (!R.running && !R.scoring)) return;           // only while this search works
+      const now = Date.now(); if (now - HIC.last < 1000) return;  // one per second at most
+      HIC.last = now;
+      PP_STATS.add('strain.hic'); PP_STATS.max('strain.hicMax', e.data.late);
+      if (busyWorkers()) PP_STATS.add('strain.hic.checks');
+      if (busyWorkers() && TIMES.gpu && !gpuOff()) PP_STATS.add('strain.hic.gpu');
+      if (now - HIC.tabAt < 8000) PP_STATS.add('strain.hic.tabs');
+      if (GENTLE.on) PP_STATS.add('strain.hic.gentle');
+    };
+  })).catch(() => {});
+}
+// Time spent working gently, added as it goes (a search page usually closes while still gentle,
+// so counting only when gentle ended lost it: Ben's 4.93.0 stats said 24 times, 0 min).
+function gentleTime() {
+  if (!GENTLE.since) return;
+  const now = Date.now(); PP_STATS.add('strain.gentleSec', Math.round((now - GENTLE.since) / 1000)); GENTLE.since = GENTLE.on ? now : 0;
+}
+async function gentleTick() {
+  const g = await ppGentle().catch(() => null);
+  if (!g) return;
+  const was = GENTLE.on; GENTLE.mode = g.mode;
+  GENTLE.on = !!(g.gentle && job && (R.running || R.scoring));
+  gentleTime();
+  if (GENTLE.on !== was) {
+    if (GENTLE.on) { GENTLE.since = Date.now(); PP_STATS.add('strain.gentle'); }
+    else GENTLE.since = 0;
+    for (const w of POOL.list) try { w.worker.postMessage({ type: 'gpu', off: gpuOff() }); } catch (e) { /* gone */ }
+    freeWorker(); freeSlots(); const n = DECODE.wait.splice(0); n.forEach(f => f());
+    trimWorkers(); renderSoon();
+  }
+}
 const liveTabs = () => (EASE.on ? 1 : Math.max(1, LIM.tabs || 3));
 async function easeTick() {
   if (!job || (!R.running && !R.scoring)) { EASE.st = {}; if (EASE.on) easeSet(false); return; }
@@ -761,7 +852,16 @@ function trimWorkers() {
 }
 function newWorker() {
   const w = { worker: new Worker('score-worker.js'), busy: 0, sent: new Set(), waits: new Map() };
-  w.worker.onmessage = e => { const r = w.waits.get(e.data.id); if (r) { w.waits.delete(e.data.id); w.busy--; r(e.data); freeWorker(); } };
+  // A worker that should rest (restFor) keeps its place until the rest is over, so fewer checks
+  // run in that time and the computer gets breathing room.
+  w.worker.onmessage = e => {
+    const r = w.waits.get(e.data.id); if (!r) return;
+    w.waits.delete(e.data.id); r(e.data);
+    const rest = restFor(Date.now() - (w.t0 || Date.now()));
+    if (rest > 0) { TIMES.rested = (TIMES.rested || 0) + rest; sleep(rest).then(() => { w.busy--; freeWorker(); }); }
+    else { w.busy--; freeWorker(); }
+  };
+  w.worker.postMessage({ type: 'gpu', off: gpuOff() });
   w.worker.onerror = () => killWorker(w);
   return w;
 }
@@ -803,12 +903,12 @@ async function checkInWorker(p, bmp, deep) {
       const copy = await createImageBitmap(o);
       w.worker.postMessage({ type: 'orig', key, bmp: copy }, [copy]);
       w.sent.add(key);
-      if (w.sent.size > 8) { const old = w.sent.values().next().value; w.sent.delete(old); w.worker.postMessage({ type: 'forget', key: old }); }   // keep memory small
+      if (w.sent.size > origKeep()) { const old = w.sent.values().next().value; w.sent.delete(old); w.worker.postMessage({ type: 'forget', key: old }); }   // keep memory small
     } else { w.sent.delete(key); w.sent.add(key); }   // most recently used goes last
   } catch (e) { w.busy--; freeWorker(); throw e; }
   const id = POOL.next++, tc = Date.now();
   const res = await new Promise(resolve => {
-    w.waits.set(id, resolve);
+    w.waits.set(id, resolve); w.t0 = Date.now();
     w.worker.postMessage({ type: 'check', id, key, bmp, deep: !!deep }, [bmp]);
     setTimeout(() => { if (w.waits.has(id)) killWorker(w); }, deep ? 60000 : 30000);
   });
@@ -816,6 +916,10 @@ async function checkInWorker(p, bmp, deep) {
   timeAdd('check', Date.now() - tc);
   if (res.fast !== undefined) TIMES.fast = res.fast;
   if (res.gpu !== undefined && res.gpu !== null) { TIMES.gpu = res.gpu; TIMES.gpuWhy = res.gpuWhy || ''; }
+  if (res.gpuKind && res.gpuKind !== TIMES.gpuKind) {   // now known: tell every worker again
+    TIMES.gpuKind = res.gpuKind;
+    for (const x of POOL.list) try { x.worker.postMessage({ type: 'gpu', off: gpuOff() }); } catch (e) { /* gone */ }
+  }
   if (res.out) res.out._w = waited;
   return res.out;
 }
@@ -940,6 +1044,29 @@ async function secondLook(p, l, m, have) {
   if (r.how) PP_STATS.add('chk.second.' + r.how);
   return { ...r.keep, second: r.how || undefined, fastPct: r.keep === m ? undefined : m.pct };
 }
+// 4.94 (Ben, 2026-11-30: detroitnews.com blocked his own Edge): their page is read ONCE per search
+// (the same page used to be read up to 3 times: own page, exact page, page check), at the
+// website's calm pace (one page every 3 seconds per website, none while it rests after a robot
+// check), and never with your cookies. Scripts are dropped before it is kept.
+const PAGE_CACHE = new Map(), PAGE_KEEP = 10 * 60000;
+function readTheirPage(url) {
+  const hit = PAGE_CACHE.get(url);
+  if (hit && Date.now() - hit.at < PAGE_KEEP) return hit.p;
+  const p = (async () => {
+    if (globalThis.PP_PACE && !(await PP_PACE.turn(url, 0))) throw new Error('paced');
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
+      if (globalThis.PP_PACE) PP_PACE.note(r.url || url, r);
+      const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6).replace(/<script[\s\S]*?<\/script>/gi, '') : '';
+      return { html, final: r.url || url, status: r.status };
+    } finally { clearTimeout(t); }
+  })();
+  PAGE_CACHE.set(url, { at: Date.now(), p });
+  while (PAGE_CACHE.size > 20) PAGE_CACHE.delete(PAGE_CACHE.keys().next().value);
+  p.catch(() => PAGE_CACHE.delete(url));
+  return p;
+}
 const EXACT_PAGE_MAX = 3, EXACT_PAGE_PICS = 8;
 async function exactOnPage(p, l) {
   if ((p.exactPages = (p.exactPages || 0) + 1) > EXACT_PAGE_MAX) return null;
@@ -949,13 +1076,10 @@ async function exactOnPage(p, l) {
   const t0 = Date.now();
   let hit = null;
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    const { html, final } = await readTheirPage(l.url);
     if (html) {
-      const doc = new DOMParser().parseFromString(html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html');
-      for (const u of pagePictures(doc, r.url || l.url, false).slice(0, EXACT_PAGE_PICS)) {
+      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      for (const u of pagePictures(doc, final, false).slice(0, EXACT_PAGE_PICS)) {
         if (R.stop && !BG) break;
         const pic = await fetchPicture(u, DEEP);
         if (!pic) continue;
@@ -964,7 +1088,7 @@ async function exactOnPage(p, l) {
         if (['same', 'maybe'].includes(PP_VERDICT.score(m))) { hit = { m, u, w: pic.w, h: pic.h }; break; }
       }
     }
-  } catch (e) { PP_STATS.site(l.url, 'f'); }
+  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   PP_STATS.add('job.exact.n'); PP_STATS.add('job.exact.' + (hit ? 'ok' : 'fail')); PP_STATS.time('job.exact', Date.now() - t0);
   return hit;
 }
@@ -974,13 +1098,10 @@ async function ownPageCheck(l, p) {
   const t0 = Date.now();
   let best = null, bestUrl = '', bw = 0, bh = 0;
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    const html = r.ok && /html/i.test(r.headers.get('content-type') || 'html') ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    const { html, final } = await readTheirPage(l.url);
     if (!html) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
-    const doc = new DOMParser().parseFromString(html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html');
-    for (const u of pagePictures(doc, r.url || l.url, social).slice(0, 4)) {
+    const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+    for (const u of pagePictures(doc, final, social).slice(0, 4)) {
       if (R.stop && !BG) break;
       const pic = await fetchPicture(u);
       if (!pic) continue;
@@ -989,7 +1110,7 @@ async function ownPageCheck(l, p) {
       freePic(pic);
       if (['same', 'maybe'].includes(baseVerdict({ ...m }))) break;
     }
-  } catch (e) { PP_STATS.site(l.url, 'f'); }
+  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   PP_STATS.time('job.own', Date.now() - t0);
   if (!best) { PP_STATS.add('job.own.n'); PP_STATS.add('job.own.fail'); return false; }
   PP_STATS.add('job.own.n'); PP_STATS.add('job.own.ok');
@@ -1072,16 +1193,11 @@ async function pageCheck(l) {
     // 4.64 (Ben): social sites are read at their own safe pace (Instagram one page every 30 seconds...)
     // and not at all while one rests after "too many requests". The search never waits for that: a
     // link whose site isn't free right now stays a Maybe, and Copies found checks the post later.
-    if (globalThis.PP_PACE && !(await PP_PACE.turn(l.url, 0))) throw new Error('paced');
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(l.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
-    if (globalThis.PP_PACE) PP_PACE.note(r.url || l.url, r.status);
-    const type = r.headers.get('content-type') || 'html';
-    const html = r.ok && /html/i.test(type) ? (await r.text()).slice(0, 3e6) : '';
-    clearTimeout(t);
+    // 4.94: every other website one page every 3 seconds (waits its turn), none while it rests.
+    const { html, final } = await readTheirPage(l.url);
     if (html) {
-      const doc = new DOMParser().parseFromString(html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html');
-      const pics = pagePictures(doc, r.url || l.url, social);
+      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      const pics = pagePictures(doc, final, social);
       let tried = 0;
       for (const u of pics) {
         if (R.stop && !BG) break;
@@ -1119,7 +1235,7 @@ function unpark() {
 }
 // "Where the time goes" (Settings › Is everything working?): how long each kind of work takes
 // on this computer, added up per day for the last 7 days. Numbers only.
-const TIMES = { search: [0, 0], dl: [0, 0], check: [0, 0], wait: [0, 0], skipped: 0, eased: 0, fast: null, gpu: null, gpuWhy: '' };
+const TIMES = { search: [0, 0], dl: [0, 0], check: [0, 0], wait: [0, 0], skipped: 0, eased: 0, fast: null, gpu: null, gpuWhy: '', gpuKind: '' };
 function timeAdd(k, ms) { TIMES[k][0]++; TIMES[k][1] += Math.max(0, ms); timesSoon(); }
 let timesT = null;
 function timesSoon() {
@@ -1133,7 +1249,7 @@ function timesSoon() {
       d.skipped += TIMES.skipped; TIMES.skipped = 0;
       d.eased = (d.eased || 0) + TIMES.eased; TIMES.eased = 0;
       if (TIMES.fast !== null) st.fast = TIMES.fast;
-      if (TIMES.gpu !== null) { st.gpu = TIMES.gpu; st.gpuWhy = TIMES.gpuWhy; }
+      if (TIMES.gpu !== null) { st.gpu = TIMES.gpu; st.gpuWhy = TIMES.gpuWhy; st.gpuKind = TIMES.gpuKind; }
       st.checks = POOL_SIZE; st.level = LIM.level || ''; st.at = Date.now();
       for (const k of Object.keys(st.days).sort().slice(0, -7)) delete st.days[k];
       await api.storage.local.set({ rsTiming: st });
@@ -1144,11 +1260,11 @@ function timesSoon() {
 // Checks every picture's links in the background, three at a time, the picture on screen first.
 async function scoreAll() {
   if (R.scoring || R.watch) return;                 // the pinned tab does the checks
-  R.scoring = true;
+  R.scoring = true; gentleTick().catch(() => {});
   // Downloads overlap: a few more than the checks that can run at once (the computer check sets
   // how many), so a check never waits on the internet (pictures are opened a few at a time, see
   // decodeTurn).
-  const run = () => Promise.all(Array.from({ length: Math.max(POOL_SIZE + 1, LIM.dl || POOL_SIZE + 4) }, scoreWorker));
+  const run = () => Promise.all(Array.from({ length: Math.max(POOL_SIZE + 1, LIM.dl || POOL_SIZE + 4) }, (x, i) => scoreWorker(i)));
   // Holding a lock while checking tells Chrome and Edge this page is busy, so they don't put it
   // to sleep when the window is minimized or left in the background. One lock per search: a
   // single shared lock made every other open search (and Keep searching) wait for this one's
@@ -1157,9 +1273,11 @@ async function scoreAll() {
 }
 // Coming back to the window: carry on with anything still waiting, in case the browser paused us.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && job && R.scoreQ.length) scoreAll(); });
-async function scoreWorker() {
+async function scoreWorker(me = 0) {
   {
     while (R.scoreQ.length) {
+      // Fewer downloads at once while you're using the PC (or it is busy): the extra ones wait.
+      if (me >= liveDl()) { await sleep(1000); continue; }
       // Exact matches and the picture on screen go first.
       // The picture on screen first, then the others in order, finishing one list before the next.
       // (Sorted only when something was added or another picture was picked: sorting thousands
@@ -1213,18 +1331,23 @@ function fiftyBeat(running) {
 const STOPPED = 'Stopped by you while this site was searching the photo';
 const STOPPED_BEFORE = 'Stopped by you before this site searched the photo';
 const byYou = r => r && r.state === 'skip' && /^Stopped/.test(r.why || '');
+const STAGGER = 6000;   // ms between one search site's page opening and the next
 async function runJob(onlyEngines) {
-  R.running = true; R.stop = false;
+  R.running = true; R.stop = false; gentleTick().catch(() => {});
   job.started = true; delete job.finished; saveJob(true);
   stayAwake(true); fiftyBeat(true);
   const sp = SPEED[job.speed] || SPEED.normal;
   const workers = [];
-  for (const e of onlyEngines || job.engines) {
+  // Ben's pick (2026-11-30): the search sites open one after another (Google first, as it is the
+  // slowest, then the next one STAGGER later), so three heavy pages never load at the same moment.
+  const engs = onlyEngines || job.engines;
+  for (const e of engs) {
     R.gaveUp[e] = false; R.captchas[e] = 0;
     const q = R.queues[e] = job.pics.filter(p => p.runs[e].state === 'wait');
+    const late = STAGGER * [...engs].sort((a, b) => (a === 'google' ? -1 : 0) - (b === 'google' ? -1 : 0)).indexOf(e);
     for (let w = 0; w < sp.per; w++) {
       workers.push((async () => {
-        await sleep(w * rand(sp.gap));
+        await sleep(late + w * rand(sp.gap));
         while (q.length && !R.stop && !R.gaveUp[e]) {
           while (R.paused[e] && !R.stop && !R.gaveUp[e]) await sleep(500);
           const p = q.shift();
@@ -1351,7 +1474,10 @@ function autoDone() {
   if (!job.pics.every(p => p.ingested || picDone(p) && !job.engines.some(e => p.runs[e].state === 'done'))) return;
   if (job.pics.some(p => !p.ingested && job.engines.some(e => p.runs[e].state === 'done'))) return;
   autoClosing = true;
-  saveJob(true).finally(() => {
+  // The numbers for How PageProof is doing go in before the page closes: they used to wait up to
+  // 15 seconds and were lost when it closed (Ben's 4.93.0 stats counted 2 photos for 76 searches).
+  gentleTime();
+  Promise.all([saveJob(true), PP_STATS.flush()]).finally(() => {
     // In the pinned tab: tell it this search is finished, so it closes the frame and starts the next.
     if (BG) { api.runtime.sendMessage({ type: 'fcBgDone', job: job.id }).catch(() => {}); return; }
     api.runtime.sendMessage({ type: 'fcAutoDone', job: job.id, found: job.pics.reduce((a, p) => a + p.links.filter(isSame).length, 0) }).catch(() => {});
@@ -1838,7 +1964,11 @@ async function initResults() {
   // Never more tabs or photo checks than this computer can take.
   try { const hw = await ppHardware(); LIM = { ...hw.limits, level: hw.level }; } catch (e) { LIM = { ...LIM, ...(job.limits || {}) }; }
   POOL_SIZE = Math.max(1, LIM.checks || 1);
+  try { const hw = await ppHardware(); GL = ppGentleLimits(hw.cores, LIM, hw.level); } catch (e) { /* the default above */ }
   if (!EASE.timer) EASE.timer = CLOCK.every(30000, () => easeTick().catch(() => {}));
+  // You came back to the PC or stepped away: checked at once (where the browser tells us), and
+  // every 15 seconds as well.
+  hiccupMeter(); gpuKindProbe(); gentleTick().catch(() => {}); CLOCK.every(15000, () => gentleTick().catch(() => {})); ppOnUseChange(() => gentleTick().catch(() => {}));
   if (job.kind === 'fifty' || BG) CLOCK.every(20000, () => { if (R.running) fiftyBeat(true); });
   for (const p of job.pics) {
     try {

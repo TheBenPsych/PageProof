@@ -20,7 +20,7 @@ const PP_REPORT = (() => {
   // Keep searching, minute by minute (runner.js): what each state means.
   const KEEP = {
     running: ['Searching a photo', 'work'], waiting: ['Resting between photos (the pace)', 'work'], fifty: ['A big search was running', 'work'], idle: ['Every photo up to date', 'work'],
-    paused: ['Paused by you', 'stop'], offline: ['Google Drive offline', 'stop'], allow: ['Waiting for one click on Allow', 'stop'], busy: ['Computer busy', 'stop'], resting: ['Every search site resting', 'stop'], setup: ['Not set up', 'stop'],
+    paused: ['Paused by you', 'stop'], offline: ['Google Drive offline', 'stop'], allow: ['Waiting for one click on Allow', 'stop'], busy: ['Computer busy', 'stop'], using: ['Waiting while you used the PC', 'stop'], resting: ['Every search site resting', 'stop'], setup: ['Not set up', 'stop'],
     hours: ['Outside your hours', 'off'], off: ['Switched off', 'off'],
   };
   const DROP = [
@@ -96,7 +96,7 @@ const PP_REPORT = (() => {
     const m = {
       range, n, keys, D, P, days: st.days, test: st.test || null, weekly: st.weekly || null,
       version: api.runtime.getManifest().version, browser: browserName(), hw, keep: { on: !!keep.on, pace: keep.pace || '', hours: keep.hours === 'all' ? 'all day' : (keep.from ?? 8) + '-' + (keep.to ?? 18) },
-      fast: rs.fast, gpu: rs.gpu, checks: rs.checks || (hw && hw.limits && hw.limits.checks) || null,
+      fast: rs.fast, gpu: rs.gpu, gpuKind: rs.gpuKind || '', checks: rs.checks || (hw && hw.limits && hw.limits.checks) || null,
       firstDay: Object.keys(st.days).sort()[0] || null,
     };
     if (!opts.light) { m.copies = await copiesNow(); m.cover = await coverNow(); }
@@ -204,7 +204,7 @@ const PP_REPORT = (() => {
     for (const e of ENG) if (t(D, 'eng.' + e + '.ms')) L.push('  ' + ENGN[e] + ' answers: ' + ms(usual(D, 'eng.' + e + '.ms')) + ' / ' + ms(t(D, 'eng.' + e + '.ms').x));
     L.push('  Download a found picture: ' + ms(usual(D, 'dl')) + ' / ' + ms((t(D, 'dl') || {}).x) + ' (' + num((t(D, 'dl') || {}).n) + ')');
     L.push('', 'Photo checker');
-    L.push('  Fast checker ' + (m.fast == null ? 'not known' : m.fast ? 'on' : 'off') + ' · graphics card ' + (m.gpu == null ? 'not used yet' : m.gpu ? 'in use' : 'not available') + ' · ' + (m.checks || '?') + ' checks at once');
+    L.push('  Fast checker ' + (m.fast == null ? 'not known' : m.fast ? 'on' : 'off') + ' · graphics card ' + (m.gpu == null ? 'not used yet' : m.gpu ? 'in use' : 'not available') + (m.gpuKind ? ' (' + (m.gpuKind === 'separate' ? 'separate card' : m.gpuKind === 'built-in' ? 'built into the processor' : 'kind not known') + ')' : '') + ' · ' + (m.checks || '?') + ' checks at once');
     L.push('  One check: ' + ms(usual(D, 'chk.all')) + ' usual (' + num((t(D, 'chk.all') || {}).n) + ' checks) · Different ' + ms(usual(D, 'chk.no')) + ' · Same ' + ms(usual(D, 'chk.same')) + ' · Maybe ' + ms(usual(D, 'chk.maybe')));
     L.push('  Waiting for a free checker: ' + ms(usual(D, 'chk.wait')) + ' usual, ' + ms((t(D, 'chk.wait') || {}).x) + ' slowest · could not check (over 30 s) ' + num(c(D, 'chk.stuck')));
     L.push('  Second looks: close Same kept ' + num(c(D, 'chk.second.kept')) + ', made Maybe ' + num(c(D, 'chk.second.maybe')) + ', thrown out ' + num(c(D, 'chk.second.out')) + ' · exact saved ' + num(c(D, 'chk.second.saved')) + ', found on their page ' + num(c(D, 'chk.second.page')) + ', still different ' + num(c(D, 'chk.second.exactNo')) + ' · posts kept to check every picture ' + num(c(D, 'chk.cover')) + ' · slow look ' + ms(usual(D, 'chk.deep')));
@@ -261,6 +261,12 @@ const PP_REPORT = (() => {
     }
     L.push('', 'Computer strain');
     L.push('  Searches slowed down: busy ' + num(c(D, 'strain.eased.busy')) + ', memory ' + num(c(D, 'strain.eased.memory')) + ', battery ' + num(c(D, 'strain.eased.battery')) + ' · Keep searching waited for a busy computer ' + Math.round((km.by.busy || 0)) + ' min · search pages restarted ' + num(c(D, 'strain.resumed')) + ' · highest page memory ' + ((D.x || {})['mem.page'] ? num(D.x['mem.page']) + ' MB' : 'not known'));
+    // Ben's picks (2026-11-30): the stutter meter, and the gentle mode while you use the PC.
+    if (c(D, 'strain.hic') || c(D, 'strain.gentle')) {
+      const h = c(D, 'strain.hic');
+      L.push('  PC hiccups noticed (moments the computer was too busy to keep time): ' + num(h) + (h ? ' · longest ' + num((D.x || {})['strain.hicMax'] || 0) + ' ms · while photo checks ran ' + num(c(D, 'strain.hic.checks')) + ', on the graphics card ' + num(c(D, 'strain.hic.gpu')) + ', while a search page opened ' + num(c(D, 'strain.hic.tabs')) + ', while working gently ' + num(c(D, 'strain.hic.gentle')) : ''));
+      L.push('  Worked gently while you used the PC: ' + num(c(D, 'strain.gentle')) + ' times, ' + num(Math.round(c(D, 'strain.gentleSec') / 60 + c(D, 'strain.gentleMin'))) + ' min · lighter search pages turned off for a site ' + num(c(D, 'strain.lightOff')));
+    }
     return L;
   }
   // The JSON part: the raw daily numbers for the range, plus the same facts as above.

@@ -18,8 +18,9 @@ const FC_RULES = (() => {
   // ---------------------------------------------------------------- 1 + 2 rule suggestions
   async function asked() { return (await FC.meta.get('ruleAsked')) || {}; }
   async function setAsked(key, v) { const a = await asked(); a[key] = v; await FC.meta.set('ruleAsked', a); }
-  async function suggestions(now = Date.now()) {
-    const all = await FC.allCopies();
+  // list: the copies a page has just read (All copies passes its own, so nothing is read twice).
+  async function suggestions(now = Date.now(), list = null) {
+    const all = list || await FC.allCopiesSoft();
     const clients = new Map((await FC.DB.all('clients')).map(c => [c.name, c]));
     const a = await asked();
     const open = k => !(a[k] === true || (typeof a[k] === 'number' && a[k] > now));
@@ -127,7 +128,7 @@ const FC_RULES = (() => {
   async function dropSweep(base) { await putSweep(base, null); }
   async function pauseSweep(base, on) { const s = await sweepOf(base); if (s && s.state !== 'done') await putSweep(base, { ...s, state: on ? 'paused' : 'queued' }); }
   const late = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('no answer')), ms))]);
-  const get = async (url, kind = 'text', ms = 15000) => { const r = await late(fetch(url, { credentials: 'omit', redirect: 'follow' }), ms); if (!r.ok) throw new Error('answered ' + r.status); return kind === 'blob' ? r.blob() : r.text(); };
+  const get = async (url, kind = 'text', ms = 15000) => { const r = await late(typeof ppCalmFetch === 'function' ? ppCalmFetch(url, kind) : fetch(url, { credentials: 'omit', redirect: 'follow' }), ms); if (!r.ok) throw new Error('answered ' + r.status); return kind === 'blob' ? r.blob() : r.text(); };
   // The sitemaps a site lists in robots.txt, else the usual addresses.
   async function firstMaps(base) {
     const home = (globalThis.PP_SWEEP_HOME || (b => 'https://' + b))(base);       // tests point it at a local server

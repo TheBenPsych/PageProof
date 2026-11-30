@@ -19,7 +19,7 @@ const PP_EVIDENCE = (() => {
       if (!u) continue;
       try {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
-        const r = await fetch(u, { credentials: 'omit', signal: ctl.signal });
+        const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(u, 'pic', { signal: ctl.signal }) : fetch(u, { credentials: 'omit', signal: ctl.signal }));
         clearTimeout(t);
         if (!r.ok) continue;
         const bytes = new Uint8Array(await r.arrayBuffer());
@@ -65,6 +65,17 @@ const PP_EVIDENCE = (() => {
       return out;
     };
     const INK = '#111827', MUTED = '#4B5563', BLUE = '#2A4BE0', ORANGE = '#C2410C', RED = '#B91C1C', GREEN = '#047857', LINE = '#D1D5DB';
+    function postedRows(copy) {
+      const P = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE : null;
+      const r = P ? P.ofCopy(copy) : null;
+      if (!r) return [];
+      if (r.disagree && !r.picked) return [['Posted on', { t: 'Dates disagree: ' + r.sources.map(s => P.long(s.ms, s.day) + ' (' + s.how + ')').join('; ') + '. None is used until someone picks one.', color: ORANGE, max: 4 }]];
+      const site = P.hides(copy.url) ? (/linkedin/i.test(copy.url) ? 'LinkedIn' : 'Facebook') : '';
+      const others = r.sources.filter(s => s.from !== r.from && Math.abs(s.ms - r.ms) <= 1.5 * 864e5);
+      const how = (site ? site + ' hides this date on the post. ' : '') + 'Read from ' + r.how + (copy.pdate && copy.pdate.at && r.from !== 'link' && r.from !== 'tags' ? ' on ' + dayText(copy.pdate.at) : '') + '.'
+        + (others.length ? ' The same date is in ' + others.map(s => s.how).join(' and ') + '.' : '') + (r.picked ? ' Two dates disagreed; this one was picked by hand.' : '');
+      return [['Posted on', { t: P.long(r.ms, r.day) + (r.ways > 1 ? '  (checked ' + r.ways + ' ways)' : ''), color: r.ways > 1 ? GREEN : undefined }], ['', { t: how, color: MUTED, max: 4 }]];
+    }
     // A table: label column + one or two value columns. Returns the new y.
     const table = (y, title, rows, cols) => {
       rows = rows.filter(r => r && r[1]);
@@ -150,6 +161,8 @@ const PP_EVIDENCE = (() => {
       copy.pic && copy.pic.url ? ['Their picture', { t: (copy.pic.slide && copy.pic.slide.n ? 'Slide ' + copy.pic.slide.n + (copy.pic.slide.of ? ' of ' + copy.pic.slide.of : '') + ':  ' : '') + copy.pic.url, mono: true, max: 3 }] : null,
       copy.pic && copy.pic.exp ? ['', { t: 'The site signs this picture link, so it stops working on ' + dayText(copy.pic.exp) + '. The picture as downloaded today is fingerprinted below.', color: MUTED }] : null,
       copy.acct && copy.acct.handle ? ['Posted by', { t: (copy.acctInfo && copy.acctInfo.ok && copy.acctInfo.name && copy.acctInfo.name !== copy.acct.handle ? copy.acctInfo.name + ' (' + copy.acct.handle + ')' : copy.acct.handle) + (copy.acct.url ? '  ' + copy.acct.url : ''), mono: true, max: 2 }] : null,
+      // 4.94 (Ben): when the post went up, and how PageProof knows (Facebook and LinkedIn hide it).
+      ...postedRows(copy),
       copy.acctInfo && copy.acctInfo.ok ? ['The account', { t: [
         copy.acctInfo.followers != null ? copy.acctInfo.followers.toLocaleString('en-US') + ' ' + copy.acctInfo.fw + ' on ' + dayText(copy.acctInfo.at) : '',
         { blue: 'Verified', paid: 'Paid check (bought, not verification)', gold: 'Verified organisation (gold check)', grey: 'Government account (grey check)', meta: 'Instagram/Facebook check (paid or earned)', yes: 'Verified by the site', no: 'No check' }[copy.acctInfo.verified] || '',

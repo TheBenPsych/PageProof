@@ -431,7 +431,7 @@ const PP_SOCIAL = (() => {
     let win;
     try { const me = await api.tabs.getCurrent(); if (me) win = me.windowId; } catch (e) { /* not in a tab */ }
     const tab = await ppOpenSearchTab(url, win);   // the searching window, or pinned (4.57)
-    QUIET.add(tab.id);
+    QUIET.add(tab.id); ppLightTab(tab.id, url);   // lighter page (Ben's pick, 2026-11-30)
     await new Promise(res => {
       const t = setTimeout(done, ms);
       function done() { clearTimeout(t); api.tabs.onUpdated.removeListener(on); res(); }
@@ -793,4 +793,48 @@ async function ppShowTab(tabId) {
   await api.windows.update(t.windowId, w && w.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
   return t;
 }
-if (typeof self !== 'undefined') Object.assign(self, { ppSearchWindow, ppOpenSearchTab, ppShowTab });
+// Lighter search pages (Ben's pick, 2026-11-30): in PageProof's own search tabs only, videos,
+// web fonts and ads are not loaded, so the pages draw with less work. Pictures and the page itself
+// load as normal (they are what PageProof reads). Your own tabs are never touched. The rules go
+// with the tab (the background removes them when it closes, and the browser on restart).
+// A site that stops answering twice in 6 hours while this is on gets normal pages for a day.
+const PP_LIGHT_ADS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com', 'amazon-adsystem.com',
+  'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net', 'adnxs.com', 'rubiconproject.com', 'pubmatic.com', 'openx.net', 'casalemedia.com',
+  'moatads.com', 'scorecardresearch.com', 'quantserve.com', 'teads.tv', 'sharethrough.com', '3lift.com', 'yieldmo.com', 'media.net', 'adsrvr.org',
+  'smartadserver.com', 'an.yandex.ru', 'yandexadexchange.net', 'bat.bing.com', 'ads.linkedin.com', 'connatix.com', 'jwpltx.com', 'imasdk.googleapis.com'];
+const ppLightId = tabId => 800000000 + (tabId % 50000000) * 2;
+const ppLightHost = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+async function ppLightTab(tabId, url) {
+  const api = typeof browser !== 'undefined' ? browser : chrome;
+  try {
+    if (!api.declarativeNetRequest || !api.declarativeNetRequest.updateSessionRules) return false;
+    const st = await api.storage.local.get(['ppLightPages', 'ppLightOff']);
+    if (st.ppLightPages === false) return false;
+    const off = (st.ppLightOff || {})[ppLightHost(url)];
+    if (off && off > Date.now()) return false;
+    const id = ppLightId(tabId);
+    await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id, id + 1], addRules: [
+      { id, priority: 1, action: { type: 'block' }, condition: { tabIds: [tabId], resourceTypes: ['media', 'font'] } },
+      { id: id + 1, priority: 1, action: { type: 'block' }, condition: { tabIds: [tabId], requestDomains: PP_LIGHT_ADS } },
+    ] });
+    return true;
+  } catch (e) { return false; }
+}
+async function ppUnlightTab(tabId) {
+  const api = typeof browser !== 'undefined' ? browser : chrome;
+  try { const id = ppLightId(tabId); await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id, id + 1] }); } catch (e) { /* none */ }
+}
+// A search site gave no answer on a lighter page.
+async function ppLightTrouble(url) {
+  const api = typeof browser !== 'undefined' ? browser : chrome;
+  const host = ppLightHost(url); if (!host) return;
+  try {
+    const st = await api.storage.local.get(['ppLightTrouble', 'ppLightOff']);
+    const T = st.ppLightTrouble || {}, now = Date.now();
+    const list = (T[host] || []).filter(t => now - t < 6 * 3600000); list.push(now); T[host] = list;
+    const set = { ppLightTrouble: T };
+    if (list.length >= 2) { set.ppLightOff = { ...(st.ppLightOff || {}), [host]: now + 86400000 }; T[host] = []; if (typeof PP_STATS !== 'undefined') PP_STATS.add('strain.lightOff'); }
+    await api.storage.local.set(set);
+  } catch (e) { /* only a safety net */ }
+}
+if (typeof self !== 'undefined') Object.assign(self, { ppSearchWindow, ppOpenSearchTab, ppShowTab, ppLightTab, ppUnlightTab, ppLightTrouble });

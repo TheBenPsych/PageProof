@@ -28,28 +28,51 @@ function ppHwLimits(level, cores, memGB) {
   L.dl = Math.max(L.dl, L.checks + 1);
   return L;
 }
+// Which level PageProof picks by itself (Ben, 2026-11-30, team PC checks; see TEAM-PCS.md).
+// Browsers count processor THREADS, not cores: a 4-core laptop chip with 2 threads per core shows
+// as 8. So 8 threads alone is a 4-core machine, which only counts as Strong with 16 GB or more of
+// memory; with 12 or more threads (6 or more real cores) 12 GB is enough. When the browser can't
+// tell the real memory size (Firefox: it never says more than 8 GB), the old rule is kept.
+function ppHwAuto(cores, memGB, memKnown) {
+  const strong = memKnown ? (cores >= 8 && memGB >= 16) || (cores >= 12 && memGB >= 12) : cores >= 8 && memGB >= 8;
+  return strong ? 'Strong' : cores >= 4 && memGB >= 4 ? 'Normal' : 'Light';
+}
+// Little memory free right now (Ben's team: a 12 GB laptop with only 2.5 GB free): the same
+// features, just fewer search tabs and photo checks at once. Under 3 GB free = no more than a
+// Normal computer does; under 1.5 GB free = no more than a Light one. Read again at every search.
+function ppHwTrim(L, freeGB) {
+  if (freeGB == null) return L;
+  const cap = freeGB < 1.5 ? PP_HW_LIMITS.Light : freeGB < 3 ? PP_HW_LIMITS.Normal : null;
+  if (!cap) return L;
+  const T = { ...L };
+  for (const k of ['checks', 'tabs', 'decode']) T[k] = Math.max(1, Math.min(T[k], cap[k]));
+  T.dl = Math.max(T.checks + 1, Math.min(T.dl, cap.dl));
+  if (cap === PP_HW_LIMITS.Light) T.pace = cap.pace;   // and photos a bit further apart
+  T.ram = cap.ram; T.trim = freeGB < 1.5 ? 'very little memory free' : 'little memory free';
+  return T;
+}
 async function ppHardware() {
   const api = globalThis.browser || globalThis.chrome;
   const nav = globalThis.navigator || {};
   let cores = nav.hardwareConcurrency || 4;
   let memGB = nav.deviceMemory || 0;          // the browser rounds this and stops at 8
-  let freeGB = null;
+  let freeGB = null, memKnown = false;
   try { if (api.system && api.system.cpu) cores = (await api.system.cpu.getInfo()).numOfProcessors || cores; } catch (e) { /* not allowed */ }
   try {
     if (api.system && api.system.memory) {
       const m = await api.system.memory.getInfo();
-      memGB = Math.round(m.capacity / 1073741824);
+      memGB = Math.round(m.capacity / 1073741824); memKnown = memGB > 0;
       freeGB = Math.round(m.availableCapacity / 1073741824 * 10) / 10;
     }
   } catch (e) { /* not allowed */ }
   if (!memGB) memGB = 8;
   const ua = nav.userAgent || '';
   const system = /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /CrOS/.test(ua) ? 'Chromebook' : 'Linux PC';
-  const auto = cores >= 8 && memGB >= 8 ? 'Strong' : cores >= 4 && memGB >= 4 ? 'Normal' : 'Light';
+  const auto = ppHwAuto(cores, memGB, memKnown);
   let choice = 'auto';
   try { choice = ((await api.storage.local.get('ppHw')).ppHw || {}).choice || 'auto'; } catch (e) { /* default */ }
   const level = choice === 'auto' ? auto : choice;
-  return { cores, memGB, freeGB, system, auto, choice, level, limits: ppHwLimits(level, cores, memGB) };
+  return { cores, memGB, freeGB, system, auto, choice, level, limits: ppHwTrim(ppHwLimits(level, cores, memGB), freeGB) };
 }
 
 // Is the computer busy right now? Call it about every 30 seconds with the same state object.
@@ -57,7 +80,11 @@ async function ppHardware() {
 // that counts PageProof's own work too). Returns the reason in plain words, or '' when the computer is fine.
 // Keep searching waits while it is busy; a big search (today's 50, a 100-photo search) slows
 // down to one photo check and one search tab instead, so it still finishes.
-async function ppBusy(state) {
+// keep = asked by Keep searching (Ben's rule: every PC keeps searching). A team laptop with 8 GB
+// sits at about 13% free all day, so with 5 to 10% free Keep searching carries on, one photo
+// check and one search tab at a time (the search page eases off by itself); it only waits when
+// under 5% is free.
+async function ppBusy(state, keep) {
   const api = globalThis.browser || globalThis.chrome;
   try {
     if (api.system && api.system.cpu) {
@@ -76,7 +103,7 @@ async function ppBusy(state) {
   try {
     if (api.system && api.system.memory) {
       const m = await api.system.memory.getInfo();
-      if (m.availableCapacity / m.capacity < 0.1) return 'Almost all of the memory is in use';
+      if (m.availableCapacity / m.capacity < (keep ? 0.05 : 0.1)) return 'Almost all of the memory is in use';
     }
   } catch (e) { /* not allowed */ }
   try {
@@ -86,4 +113,47 @@ async function ppBusy(state) {
     }
   } catch (e) { /* no battery info */ }
   return '';
+}
+
+// ---------- while you're using the computer (Ben, 2026-11-30) ----------
+// Ben: even a strong PC stuttered while searches ran. The browser can tell whether the mouse or
+// keyboard was used in the last minute (the "idle" permission; nothing about what you type or
+// click is read). Settings › Searching › "While I'm using my PC":
+//   full   = searches run at full speed all the time (as before)
+//   gentle = while you're at the PC: fewer photo checks at once, fewer downloads, no built-in
+//            graphics, Keep searching's checks spread out; on a smaller PC also a longer gap
+//            between photos. Full speed a minute after you step away. (the starting choice)
+//   pause  = Keep searching waits while you're at the PC (a search you start yourself still runs,
+//            gently). Only when someone picks it: by itself PageProof never stops searching.
+// Every computer gets every feature (Ben): a smaller one only does the same work more slowly.
+const PP_USE_MODES = ['full', 'gentle', 'pause'];
+const PP_USE_IDLE = 60;   // seconds without mouse or keyboard = "away"
+async function ppUseMode() {
+  const api = globalThis.browser || globalThis.chrome;
+  try { const m = (await api.storage.local.get('ppWhileUsing')).ppWhileUsing; return PP_USE_MODES.includes(m) ? m : 'gentle'; } catch (e) { return 'gentle'; }
+}
+async function ppUserActive() {
+  const api = globalThis.browser || globalThis.chrome;
+  try { if (api.idle && api.idle.queryState) return (await api.idle.queryState(PP_USE_IDLE)) === 'active'; } catch (e) { /* not allowed */ }
+  return false;   // can't tell: treat as away (today's behaviour)
+}
+// { mode, active, gentle: work gently now, pause: Keep searching waits now }
+async function ppGentle() {
+  const [mode, active] = [await ppUseMode(), await ppUserActive()];
+  return { mode, active, gentle: active && mode !== 'full', pause: active && mode === 'pause' };
+}
+// Calls fn() at once when you come back to the PC or step away (where the browser can tell).
+function ppOnUseChange(fn) {
+  const api = globalThis.browser || globalThis.chrome;
+  try { if (api.idle && api.idle.onStateChanged) { api.idle.setDetectionInterval && api.idle.setDetectionInterval(PP_USE_IDLE); api.idle.onStateChanged.addListener(() => fn()); } } catch (e) { /* not allowed */ }
+  try { api.storage.onChanged.addListener(ch => { if (ch.ppWhileUsing) fn(); }); } catch (e) { /* no storage events */ }
+}
+// What "gently" means on THIS computer (Ben: the team has weaker PCs too). A strong one (8 or
+// more cores, and set to Strong) has room on the processor, so the graphics card is left to the screen and 2 checks
+// run on the processor. A smaller one keeps the graphics card where it is quicker (moving the
+// work to a small processor would make things worse) but runs 1 check at a time with a pause
+// after each, as long as the check took, so the screen gets its turn.
+function ppGentleLimits(cores, L, level) {
+  const roomy = (cores || 4) >= 8 && (!level || level === 'Strong');
+  return { roomy, checks: roomy ? Math.min(2, L.checks || 2) : 1, gpu: !roomy, rest: !roomy, dl: Math.min(4, L.dl || 4), decode: 1 };
 }

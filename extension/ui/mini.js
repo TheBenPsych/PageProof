@@ -37,7 +37,8 @@ async function draw() {
   const [label, dot] = STATE[s] || ['Starting', ''];
   const today = store.fcToday && store.fcToday.day === new Date().toDateString() ? store.fcToday : { searched: 0, found: 0 };
   const site = canUse(tab) && /^https?:/.test(tab.url) ? RS_SITE.of(tab.url) : '';
-  const extra = await api.storage.local.get(['fcNeedsAllow']);
+  const extra = await api.storage.local.get(['fcNeedsAllow', 'fcNeedsAllowWhy']);
+  const allowWhy = { update: 'after the update', restart: 'after the browser restarted' }[extra.fcNeedsAllowWhy] || 'to start searching';
   const needAllow = drive.done && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
   let nStolen = 0;
   try { nStolen = (await FC.allCopies()).filter(c => c.status === 'stolen' && !c.packAt).length; } catch (e) { /* none */ }
@@ -50,7 +51,7 @@ async function draw() {
   // tools sit in one row, Keep searching is one row with its switch on the right, and Open full
   // PageProof and the light/dark button live in a bar at the bottom.
   $('mini').innerHTML = `
-    ${needAllow ? `<div class="ibar warn${here ? ' two' : ''}" role="alert"><span class="ii" aria-hidden="true">!</span><span class="it"><b>Drive needs one click</b>${here ? '' : '<span class="i2">to start searching</span>'}</span><button class="btn primary" id="allow">Allow</button></div>` : ''}
+    ${needAllow ? `<div class="ibar warn${here ? ' two' : ''}" role="alert"><span class="ii" aria-hidden="true">!</span><span class="it"><b>Drive needs one click</b>${here ? '' : '<span class="i2">' + allowWhy + '</span>'}</span><button class="btn primary" id="allow">Allow</button></div>` : ''}
     ${here ? `<div class="ibar bad mfind${needAllow ? ' two' : ''}" role="alert"><span class="ii" aria-hidden="true">!</span><span class="it">${needAllow ? `<b>${here.n} ${here.stolen ? 'stolen ' : ''}${here.n === 1 ? 'copy' : 'copies'} ${here.stolen ? 'here' : 'on this site'}</b>` : `<b>Found on this site</b><span class="i2">${here.n} ${here.n === 1 ? 'copy' : 'copies'}${here.stolen ? ' · stolen' : ''}</span>`}</span><button class="btn" data-go="found?open=${encodeURIComponent(here.first)}">See ${here.n === 1 ? 'it' : 'them'}</button></div>` : ''}
     ${busy ? `<button class="mcap stop" id="stop"><span class="cico" aria-hidden="true">⏹</span><span class="mct"><b>Stop the capture</b><small>Keeps what's captured so far</small></span></button>`
       : `<button class="mcap" id="cap"${canUse(tab) ? '' : ' disabled data-why="This tab is a browser page (like a new tab or settings), not a website. Open the website you want to capture, then press Capture."'}${title ? ` title="${esc(title)}"` : ''}><span class="cico" aria-hidden="true">${ic('capture', 22)}</span><span class="mct"><b>Capture this page</b><small>${site ? esc(site.replace(/^www\./, '')) : 'Open a website first'}</small></span>${keys && canUse(tab) ? `<span class="kc">${esc(keys)}</span>` : ''}</button>`}
@@ -73,11 +74,10 @@ async function draw() {
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
   on('cap', async () => { try { await api.runtime.sendMessage({ type: 'captureTab', tabId: tab.id }); } catch (e) { /* it still starts */ } done(); });
   on('stop', async () => { await api.runtime.sendMessage({ type: 'stop' }).catch(() => {}); done(); });
-  on('allow', async () => {
-    // Asking has to happen straight from this click.
-    try { if (await FC.allowDrive()) { await api.storage.local.set({ fcNeedsAllow: 0 }); return draw(); } } catch (e) { /* the menu can't ask here */ }
-    open('keep');
-  });
+  // 4.95: the browser's question can't show properly in this pop-up (and a question it couldn't
+  // show may count as "No", which stops it offering "Allow on every visit"). So Allow opens the
+  // Reconnect page in a normal tab, where the question shows under the address bar.
+  on('allow', () => open('reconnect'));
   on('pause', async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await api.storage.local.remove('fcPause'); else await api.storage.local.set({ fcPause: Date.now() }); draw(); });
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => open(b.dataset.go);
 }

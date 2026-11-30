@@ -26,7 +26,7 @@ const FC_PREV = (() => {
   async function get(url, ms = 15000, image = true) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     try {
-      const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+      const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(url, image ? 'pic' : 'text', { referrerPolicy: 'no-referrer', signal: ctl.signal }) : fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }));
       if (!r.ok) return null;
       const type = (r.headers.get('content-type') || '').toLowerCase();
       if (image && type && !type.startsWith('image/')) return null;
@@ -36,7 +36,7 @@ const FC_PREV = (() => {
   }
   // The pictures on their page, most likely first (the page's share picture, then big pictures).
   function candidates(html, base) {
-    const doc = new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html'), out = [];
+    const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html'), out = [];
     const add = u => { if (!u) return; try { const x = new URL(u.trim(), base).href; if (/^https?:/i.test(x) && !/\.svg(\?|$)/i.test(x) && !out.includes(x)) out.push(x); } catch (e) { /* bad link */ } };
     for (const s of ['meta[property="og:image"]', 'meta[property="og:image:url"]', 'meta[name="twitter:image"]', 'meta[name="twitter:image:src"]']) doc.querySelectorAll(s).forEach(m => add(m.getAttribute('content')));
     doc.querySelectorAll('link[rel="image_src"]').forEach(l => add(l.getAttribute('href')));

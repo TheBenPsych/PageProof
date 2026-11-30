@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.91.1** (26 Nov 2026).
+Last updated: version **4.94.2** (30 Nov 2026).
 
 ---
 
@@ -33,6 +33,7 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Needs a capture list:** copies marked Stolen that don't have an evidence pack yet. (4.14)
 - **TikTok slideshows in a capture.** A capture of a TikTok photo post lists every picture's link in post-pictures.txt (the files are in images/). (4.33)
 - **Fit the window or Real size.** The capture page preview fits the window or shows the capture at its real size, with the size in pixels. (4.91)
+- **Post date on the capture banner.** When the page holds its post's date (even one Facebook or LinkedIn hides), the banner gets a line saying when it was posted and where the date was read. (4.94)
 
 ## 2. Prove it (the evidence pack)
 
@@ -67,6 +68,8 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Health.** One page with three tabs: Right now (every light, with what needs you first on top), Stats, and Space used (what takes room and Free up space). (4.87)
 - **Stats.** A tab of Health: tiles with trends, a card per search site, speed bars, the checker test ring, a week grid for Keep searching, and "What is this?" on every card. (4.88)
 - **No timestamp, said plainly.** If no timestamp service answers, an amber bar says so and folds what each service said underneath. (4.91)
+- **Register in time.** Home lists photos with copies, no registration number yet, whose 3-month window closes in the next 14 days, by client. (4.92)
+- **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
 
 ## 3. Look closer at pictures
 
@@ -133,6 +136,9 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Calm Clients and photos, Registrations inside.** Tiles, command bar, one line per client (Done by and Registration columns, switched-off clients at the bottom), floating bar for ticked clients and photos, Registrations panel (Not registered / Applied / Registered lately, one number box per folder, Copy for the registrar, opens from a copy's Claim tab on that folder), client page with folder number lights, filters, sort, picture size, photos grouped by folder and a photo panel. (4.76)
 - **Calm Skipped photos.** Four reason cards that filter, find box, group by client or flat, sort, Download list (CSV), Try all again, tick boxes with a floating bar, a photo panel (what to do, Copy folder path, Take off this list with Undo) and an "N skipped" chip on each client. (4.77)
 - **TIFF and HEIC photos are searched.** PageProof reads them in memory with its own readers (read only, nothing is saved or changed in Drive). Files over the size limit are left out. (4.77)
+- **Smooth PC while searching.** While you use the mouse or keyboard, searches ease off by an amount set for that computer (a strong PC keeps 2 photo checks, a smaller one 1 with short rests, built-in graphics only when you're away), then go back to full speed a minute after you step away. Settings › Searching › While I'm using my PC: Gentle, Full speed or Pause Keep searching. (4.93)
+- **Lighter search pages.** PageProof's own search tabs skip videos, web fonts and ads, and search sites open a few seconds apart. A site that stops answering gets normal pages for a day. (4.93)
+- **Hidden post dates found.** LinkedIn, X and TikTok dates are read from the post number in the link; Facebook dates from the post in a quiet signed-in tab (Find the hidden date), with the reel's video page as a backup. Facebook posts marked Stolen get their date read straight away. (4.94)
 
 ## 5. Review the copies found
 
@@ -185,6 +191,9 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Not finished shows the step.** A chip says which of the 5 claim steps a copy is on, and Continue opens it. Change answer is in the ··· menu. (4.90)
 - **Sweep questions fold away.** "N sites could be swept for more of your clients' photos" in one line, Look at them to see each. (4.90)
 - **"Worth a look" says why.** The yellow tag names its sign (new site, .info ending, odd name, copycat name); a hidden owner alone and popular sites never get it. (4.91.1)
+- **Stolen copies always show.** The country list never hides a Stolen copy; one from a country you don't show gets a grey country tag. (4.92)
+- **Home's numbers match Copies found.** New copies to answer leaves out exactly what Copies found and the menu number leave out. (4.92)
+- **Posted column and their post date in the damages check.** The Social media tab shows when each post went up; the damages box and Date of Infringement use it. (4.94)
 
 ## 6. Social media accounts
 
@@ -215,6 +224,7 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Open odd files:** Outlook .msg and .eml (with attachments), ZIP/RAR/7-Zip/TAR, Mac Pages/Numbers/Keynote. (3.6)
 - **Right-click menu:** Inspect this photo, Find copies of it, Save biggest copy (Save As window), Open biggest copy, Capture this page, Capture the linked page. Finds pictures hidden under Instagram/Facebook covers. (3.7 to 4.5.1)
 - **Copy** a whole capture to the clipboard. (3.0)
+- **Post date finder (Tools).** Paste a post link and get the date it went up. (4.94)
 
 ## 8. Easy to use
 
@@ -237,6 +247,8 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Status tiles at the top right.** Google Drive, Keep searching and Search sites show as three small tiles beside every page title, and turn red with a Fix it link when something stopped. (4.65)
 - **Calm Home.** Number-first tiles (answered today, oldest capture wait in days), jobs and Most copied photos on one level, client and site chips, folded While you were away line, Clients board, photo panel from a most copied photo, red warning when a Stolen copy has waited 3 days or more for its capture. (4.74)
 - **Calm pop-up.** Blue Capture this page with the site and the shortcut, New copies / To capture / Searched today as rows, five tool buttons (Inspect, Compare, Mark up, Convert, Open file), Keep searching row with switch and Pause link, bottom bar with Open full PageProof and light/dark, slim warning bars that fold so the pop-up stays under the browser's height limit. (4.75)
+- **The browser tab names the page** ("All copies (145) · PageProof"), so several PageProof tabs can be told apart. (4.92)
+- **Same page title everywhere.** New search, All searches and the tool pages have the usual title and status tiles. (4.92)
 
 ## 9. Safety nets
 
@@ -269,13 +281,22 @@ Last updated: version **4.91.1** (26 Nov 2026).
 - **Copies found stays put.** New copies wait behind a "N new copies came in" button, rows never move under you, and One at a time keeps the copy on screen. (4.60.2)
 - **Social sites paced.** Each social site has a safe pace for all of PageProof (Instagram one page every 30 seconds); a "too many requests" answer makes that site rest 1 hour (up to 12). Searches never wait for it. (4.63.1)
 - **Carries on after an update.** Searches, checks, sweeps and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
+- **Pages open straight away.** Keep searching and All copies show the last numbers and copies at once while fresh ones load, and a slow page shows "Opening …" with a spinner instead of looking frozen. (4.92.2)
+- **Stutter meter.** How PageProof is doing counts any stutter while searching and what was running when it happened (photo checks, graphics card, search tabs, gentle mode). (4.93)
+- **Outside pages can never run code.** Every click or load code in a page PageProof reads is renamed first, including code written without a space. (4.93.1)
+- **Speed level fits the PC.** 4-core laptops count as Normal unless they have 16 GB, and every PC does less at once while little memory is free. (4.93.3)
+- **Small PCs keep searching.** With little memory free, Keep searching goes one photo at a time instead of waiting, and only waits when under 5% of the memory is free. (4.93.4)
+- **Lighter on memory.** Big searches keep only the last few photos open, and built-in graphics are left alone while memory is short. (4.93.5)
+- **Calm reads.** Every website is read at a calm pace (one page every 3 seconds, 2 pictures at once), never with your cookies, and a website that shows a robot check (to PageProof or in your own tab) is left alone for 6 hours or more. (4.93.6)
+- **Never a guessed date.** When two dates for one post are more than a day apart, none is used until you pick one. (4.94)
+- **Drive stops asking.** Allow opens the Reconnect page, which shows the browser's "Allow on every visit" choice, why it asked and how often; a slow Drive gets Try again before Pick the folder again. (4.94.1)
 
 ---
 
 ## Things we tried and took out
 
 So nobody asks for them again by accident:
-PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates).
+PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away).
 
 ---
 
@@ -423,3 +444,16 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.90 | 26 Nov | Not finished rows show the step and Continue, sweep questions fold into one line |
 | 4.91 | 26 Nov | Capture page: blue Save, one row of four, timestamp bar, Fit the window / Real size |
 | 4.91.1 | 26 Nov | Fix: "Worth a look" much rarer, and says why |
+| 4.92 | 29 Nov | Check-up: Stolen always shows, matching numbers, register-in-time card, tidier pages |
+| 4.92.1 | 30 Nov | Fix: Red "new copies" dot taken off the toolbar icon |
+| 4.92.2 | 30 Nov | Fix: Keep searching and All copies open straight away, with an "Opening …" spinner when needed |
+| 4.93 | 30 Nov | Searches go gentle while you use your PC, sized to each computer, with a stutter meter |
+| 4.93.1 | 30 Nov | Fix: No more "inline event handler" errors on the extensions page |
+| 4.93.2 | 30 Nov | Fix: Stats count every searched photo, gentle minutes and graphics kind fixed |
+| 4.93.3 | 30 Nov | Fix: Speed level fits 4-core laptops and low free memory |
+| 4.93.4 | 30 Nov | Fix: Keep searching keeps going on 8 GB laptops |
+| 4.93.5 | 30 Nov | Fix: Searches use less memory on smaller PCs |
+| 4.93.6 | 30 Nov | Fix: Calm reads: no more news sites blocking your browser |
+| 4.94 | 30 Nov | Hidden post dates (Facebook Reels, LinkedIn) |
+| 4.94.1 | 30 Nov | Fix: Drive asks less: "Allow on every visit" shown, Allow opens a real tab |
+| 4.94.2 | 30 Nov | Fix: Each PC picks its own speed level |

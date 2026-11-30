@@ -451,15 +451,38 @@ function socLine(c) {
 }
 // Websites tab: a website showing an embedded social post names the account.
 const embedTag = c => c.pf && Array.isArray(c.pf.embeds) && c.pf.embeds.length ? `<span class="tag grey" title="${esc(c.pf.embeds.map(e => e.handle).join(', '))}">Embedded post by ${esc(c.pf.embeds[0].handle)}${c.pf.embeds.length > 1 ? ' +' + (c.pf.embeds.length - 1) : ''}</span>` : '';
+// 4.94 (Ben): when the post went up, and where PageProof read it. Facebook and LinkedIn hide it.
+const pdUp = t => t ? t[0].toUpperCase() + t.slice(1) : '';
+function postDateBox(c) {
+  if (typeof PP_POSTDATE === 'undefined') return '';
+  const r = PP_POSTDATE.ofCopy(c), fb = PP_POSTDATE.isFacebook(c.url);
+  const busy = typeof PDATE_BUSY !== 'undefined' && PDATE_BUSY.has(c.id);
+  const site = platOf(c).name;
+  if (r && r.disagree && !r.picked) {
+    return `<div class="pdbox warn" id="pdbox"><span class="tag warn">Dates disagree</span><span style="font-size:13px">These dates are more than a day apart, so none is used until you pick one:</span>
+      ${r.sources.map(s => `<div class="row" style="gap:8px;font-size:13px"><b>${esc(PP_POSTDATE.short(s.ms, s.day))}</b><span class="faint" style="flex:1;min-width:0">${esc(pdUp(s.how))}</span><button class="btn sm" data-act="pdpick" data-v="${esc(s.from)}">Use this one</button></div>`).join('')}</div>`;
+  }
+  if (r && r.ms) {
+    return `<div class="pdbox" id="pdbox"><span><b class="pddate">Posted ${esc(PP_POSTDATE.long(r.ms, r.day))}</b>${PP_POSTDATE.hides(c.url) ? ' <span class="tag blue" title="' + esc(site) + ' does not show this date on the post">Hidden date</span>' : ''}${r.ways > 1 ? ` <span class="tag ok" title="${esc(r.sources.map(s => pdUp(s.how)).join('\n'))}">Checked ${r.ways} ways</span>` : ''}</span>
+      <span class="faint" style="font-size:12.5px">${PP_POSTDATE.hides(c.url) ? esc(site) + ' hides this date. ' : ''}${esc(pdUp(PP_POSTDATE.said(r)))}${r.picked ? ', picked by you <a href="#" data-act="pdpick" data-v="">Change</a>' : ''}.</span></div>`;
+  }
+  if (fb) {
+    const none = c.pdate && c.pdate.none;
+    return `<div class="pdbox" id="pdbox"><span class="muted" style="font-size:13px">${busy ? 'Finding the hidden date in a quiet tab…' : none ? 'Facebook hid this post\'s date and PageProof could not find it. Check that you are signed in to Facebook in this browser, then try again.' : 'Facebook hides this post\'s date. PageProof can read it from the post in a quiet tab (you need to be signed in to Facebook).'}</span>
+      ${busy ? '' : `<span><button class="btn sm" data-act="pdfind">${none ? 'Try again' : 'Find the hidden date'}</button></span>`}</div>`;
+  }
+  return '';
+}
 // "The post": shown instead of the live page for social copies (they nearly all block it).
 function postCard(c) {
   const fromPage = c.pf && c.pf.ok && c.pf.soc ? (PP_SOCIAL.fromTags(c.pf.soc, c.pf.url || c.url) || {}).post : null;
   const p = { ...(fromPage || {}), ...(c.post || {}) };
   const busy = PF_BUSY.has(c.id) || FIND_BUSY.has(c.id);
-  const bits = [p.date ? 'Posted ' + shortDate(p.date) : '', p.likes != null ? p.likes.toLocaleString() + ' likes' : '', p.comments != null ? p.comments.toLocaleString() + ' comments' : ''].filter(Boolean);
+  const pd = postDateBox(c);
+  const bits = [p.date && !pd ? 'Posted ' + shortDate(p.date) : '', p.likes != null ? p.likes.toLocaleString() + ' likes' : '', p.comments != null ? p.comments.toLocaleString() + ' comments' : ''].filter(Boolean);
   return `<section class="dsec postcard" id="postcard"><div class="row" style="justify-content:space-between;gap:8px"><div class="dsh" style="margin:0">The post</div><span class="faint" style="font-size:12px">No live preview: ${esc(platOf(c).name)} blocks it</span></div>
     ${p.caption ? `<p class="cap">“${esc(p.caption)}”</p>` : `<p class="faint" style="margin:0;font-size:13px">${busy ? 'Reading the post…' : 'The caption isn\'t public. Open the post to see it.'}</p>`}
-    ${bits.length ? `<span class="muted" style="font-size:12.5px">${esc(bits.join(' · '))}</span>` : ''}
+    ${pd}${bits.length ? `<span class="muted" style="font-size:12.5px">${esc(bits.join(' · '))}</span>` : ''}
     <div class="row" style="gap:6px"><a class="btn sm" href="${safeUrl(linkOf(c))}" target="_blank" rel="noreferrer">${ic('ext', 14)} Open post</a><button class="btn sm" data-act="capturecopy">${ic('capture', 14)} Capture the post</button><button class="btn ghost sm" data-act="trypage">Try the live preview anyway</button></div></section>${rpBox(c)}`;
 }
 // The panel's Account tab.

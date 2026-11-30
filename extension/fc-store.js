@@ -166,7 +166,7 @@ const FC = (() => {
     try {
       if (await kept.get(c.id)) return true;
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
-      const r = await fetch(c.img, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+      const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(c.img, 'pic', { referrerPolicy: 'no-referrer', signal: ctl.signal }) : fetch(c.img, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }));
       clearTimeout(t);
       if (!r.ok) return false;
       const type = (r.headers.get('content-type') || '').split(';')[0];
@@ -253,10 +253,10 @@ const FC = (() => {
   // The copies list and the "how up to date" numbers are kept in this page's memory between
   // looks, because reading thousands of copies or hundreds of thousands of photos takes seconds.
   // They are dropped the moment anything changes them, here or in another PageProof page.
-  let COPIES = null, COPIES_GEN = 0, COVER = null;
+  let COPIES = null, COPIES_GEN = 0, COVER = null, COVER_DIRTY = false;   // DIRTY = changed on this page: wait for fresh numbers
   function stale(store) {
-    if (store === 'copies') { COPIES = null; COPIES_GEN++; }
-    if (store === 'photos' || store === 'clients') COVER = null;
+    if (store === 'copies') { COPIES = null; COPIES_GEN++; COPIES_LAST = null; }   // changed on this page: no old list
+    if (store === 'photos' || store === 'clients') { COVER = null; COVER_DIRTY = true; }
   }
   try {
     api.storage.onChanged.addListener(ch => {
@@ -438,11 +438,27 @@ const FC = (() => {
     }
     return driveSeen.st;
   }
-  // Must be called from a click.
+  // 4.95 (Ben: "Drive constantly needs to be allowed"): every time the browser asks, and every
+  // answer, goes in a short log, so the Reconnect page can say how often it happens and whether
+  // "Allow on every visit" stuck. The background adds why it was lost (update, restart, closed).
+  async function allowLog(e) {
+    try {
+      const r = (await api.storage.local.get('fcAllowLog')).fcAllowLog || [];
+      await api.storage.local.set({ fcAllowLog: [...r, { at: Date.now(), ...e }].slice(-40) });
+    } catch (x) { /* only a log */ }
+  }
+  // Must be called from a click, on a normal PageProof tab (not the toolbar pop-up: the browser
+  // can't show its question there, and a question it couldn't show may count as "No" and stop it
+  // offering "Allow on every visit").
   async function allowDrive() {
     driveSeen = null;
     const h = await rootHandle();
-    if (h && (await h.requestPermission({ mode: 'read' })) !== 'granted') return false;
+    if (h) {
+      let got = 'error';
+      try { got = await h.requestPermission({ mode: 'read' }); } catch (e) { allowLog({ asked: 1, got }); throw e; }
+      allowLog({ asked: 1, got });
+      if (got !== 'granted') return false;
+    }
     for (const x of await extraHandles()) { try { await x.h.requestPermission({ mode: 'read' }); } catch (e) { /* skip */ } }
     if (h) driveAskNow().catch(() => {});      // a fresh check clears any red "can't reach" note
     return !!h;
@@ -1232,8 +1248,30 @@ const FC = (() => {
     return got;
   }
   // How up to date each group is ("Where the searches go").
-  async function coverage() {
+  // Only one read of every photo runs at a time: two parts of a page asking at once share it.
+  let COVER_P = null, COVER_LAST = null;
+  function coverage() {
+    if (COVER && Date.now() - COVER.at < 600000) return Promise.resolve(COVER.v);
+    if (!COVER_P) COVER_P = coverRead().finally(() => { COVER_P = null; });
+    return COVER_P;
+  }
+  // Ben, 2026-11-30 (Keep searching was slow to open): Keep searching changes a photo every minute or
+  // so, and each change made the next look read every photo again (seconds on a big library).
+  // A page can now show the last numbers at once (kept up to a day, also across restarts) while
+  // fresh ones are read in the background, at most every 90 seconds. onFresh is called when the
+  // fresh numbers are in, so the page can draw them.
+  async function coverageSoft(onFresh) {
     if (COVER && Date.now() - COVER.at < 600000) return COVER.v;
+    let last = COVER_LAST;
+    if (!last) {
+      try { const s = (await api.storage.local.get('fcCoverLast')).fcCoverLast; if (s && s.v && s.v.first && Date.now() - s.at < DAY) last = COVER_LAST = s; } catch (e) { /* none kept */ }
+    }
+    if (!last || COVER_DIRTY) return coverage();
+    if (COVER_P || Date.now() - last.at > 90000) coverage().then(v => { if (onFresh) onFresh(v); }).catch(() => {});
+    return last.v;
+  }
+  async function coverRead() {
+    COVER_DIRTY = false;
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const g = { top: [0, 0], recent: [0, 0], year: [0, 0], older: [0, 0] };
     let quiet = 0, doubles = 0, total = 0;
@@ -1261,7 +1299,8 @@ const FC = (() => {
     first.never = first.total - first.done;
     first.pri = [...clients.values()].filter(c => c.priority).map(c => c.name);
     await firstFinished(first.clients).catch(() => {});
-    COVER = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
+    COVER = COVER_LAST = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
+    api.storage.local.set({ fcCoverLast: COVER_LAST }).catch(() => {});
     // A small copy for Home, so Home never has to read every photo.
     api.storage.local.set({ fcFirst: { at: Date.now(), done: first.done, total: first.total, never: first.never, cant: first.cant, week: first.week, pri: first.pri, clients: first.clients } }).catch(() => {});
     return COVER.v;
@@ -1595,7 +1634,7 @@ const FC = (() => {
         clearTimeout(t);
         if (!r || !r.ok || !/html/i.test(r.headers.get('content-type') || 'html')) continue;
         const html = (await r.text()).slice(0, 2e6);
-        res = countryFromDoc(new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1').replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/gi, ''), 'text/html'));
+        res = countryFromDoc(new DOMParser().parseFromString(ppInertHtml(html).replace(/<script(?![^>]*ld\+json)[\s\S]*?<\/script>/gi, ''), 'text/html'));
       } catch (e) { /* not reachable */ }
     }
     const f = (await DB.get('sites', site)) || { site, at: new Date().toISOString(), names: [], emails: [], phones: [], social: [], ids: [], pages: [], clues: [], partial: true };
@@ -1758,12 +1797,29 @@ const FC = (() => {
     return out;
   }
   async function copiesOf(photoId) { return DB.by('copies', 'photo', photoId); }
+  // 2026-11-30: parts of a page asking at the same moment share one read, and the last list read is
+  // kept (COPIES_LAST) for allCopiesSoft below.
+  let COPIES_P = null, COPIES_P_GEN = -1, COPIES_LAST = null;
   async function allCopies() {
     if (COPIES) return COPIES;
-    const t0 = Date.now(), gen = COPIES_GEN, list = await DB.all('copies');
-    if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
-    perf('readCopies', Date.now() - t0, list.length);
-    return list;
+    if (COPIES_P && COPIES_P_GEN === COPIES_GEN) return COPIES_P;
+    const gen = COPIES_P_GEN = COPIES_GEN;
+    const p = COPIES_P = (async () => {
+      const t0 = Date.now(), list = await DB.all('copies');
+      if (gen === COPIES_GEN) COPIES = list;      // nothing changed while reading
+      if (gen === COPIES_GEN) COPIES_LAST = list;
+      perf('readCopies', Date.now() - t0, list.length);
+      return list;
+    })();
+    p.finally(() => { if (COPIES_P === p) COPIES_P = null; }).catch(() => {});
+    return p;
+  }
+  // For counts that can be a minute old (Keep searching's Watching row, the rule suggestions):
+  // the last list at once, with a fresh read started in the background.
+  async function allCopiesSoft() {
+    if (COPIES || !COPIES_LAST) return allCopies();
+    allCopies().catch(() => {});
+    return COPIES_LAST;
   }
   // 4.8.2: the "new copies" number (menu, toolbar dot, side panel) counts only the new copies
   // Copies found shows: copies on hidden sites or from hidden countries stay out of it. Before,
@@ -1773,7 +1829,9 @@ const FC = (() => {
   try { api.storage.onChanged.addListener(ch => { if (ch.rsHidden) HID = null; }); } catch (e) { /* no storage events here */ }
   // 4.24: also leaves out website copies from countries not shown, and government accounts
   // (unless Show government is on), the same as Copies found.
-  async function countNew() {
+  async function countNew() { return (await newShown()).length; }
+  // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
+  async function newShown() {
     const st = await api.storage.local.get(HID ? ['fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
     if (!HID) HID = st.rsHidden || [];
     const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START;
@@ -1803,7 +1861,7 @@ const FC = (() => {
       if (t === 'Government' && !st.ppShowGov) return false;
       if (t === 'Person' && !st.ppShowPerson) return false;
       return true;
-    }).length;
+    });
   }
   // Is this copy on a hidden site, or posted by a hidden account? (4.9: an Instagram /p/ link has
   // no account in it, so "Hide this account" is matched against the account PageProof found.)
@@ -2309,11 +2367,11 @@ const FC = (() => {
       if (changed.length) { await DB.putMany('copies', changed); touched.add(id); }
     }
     if (touched.size) { await recount(touched); backupCopiesSoon(); touch('copies'); }
-    COVER = null; queueDirty(); backupSoon(true);
+    COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true);
     const undo = async () => {
       for (const [id, st] of was) { const p = await DB.get('photos', id); if (!p) continue; if (st) p.stopped = st; else delete p.stopped; await DB.put('photos', p); }
       if (copiesWas.length) { await DB.putMany('copies', copiesWas); await recount(touched); backupCopiesSoon(); touch('copies'); }
-      COVER = null; queueDirty(); backupSoon(true);
+      COVER = null; COVER_DIRTY = true; queueDirty(); backupSoon(true);
     };
     undo.moved = copiesWas.length;
     return undo;
@@ -2418,7 +2476,7 @@ const FC = (() => {
         f.pages.push({ url: r.url || url, label });
         // Nothing in it ever runs, but the browser still logs a red "inline event handler" error for every
         // onclick= / onload= on their page. Renaming those first keeps the Errors list clean.
-        return { html, doc: new DOMParser().parseFromString(html.replace(/\son([a-z]+\s*=)/gi, ' data-pp-on$1'), 'text/html'), url: r.url || url, label };
+        return { html, doc: new DOMParser().parseFromString(ppInertHtml(html), 'text/html'), url: r.url || url, label };
       } catch (e) { return null; }
     };
     const addClue = (kind, title, value, src) => { if (value && !f.clues.some(c => c.kind === kind && c.value === value)) f.clues.push({ kind, title, value, src }); };
@@ -2664,7 +2722,7 @@ const FC = (() => {
     const flags = await flagList();
     const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual));
     return { app: 'PageProof', version: api.runtime.getManifest().version, saved: new Date().toISOString(), name: (st.lastCase || {}).collector || '', theme: st.ppTheme || 'light',
-      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw || null,
+      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (Ben's picks): the company cards, credit search wordings and the watch list you set.
@@ -2698,7 +2756,13 @@ const FC = (() => {
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
     if (typeof j.showPerson === 'boolean') set.ppShowPerson = j.showPerson;
     if (j.socialSites && typeof j.socialSites === 'object') set.ppSocialSites = Object.fromEntries(Object.entries(j.socialSites).filter(([k, v]) => typeof k === 'string' && (v === 'social' || v === 'web')).map(([k, v]) => [k.slice(0, 200), v]));
-    if (j.hardware && typeof j.hardware === 'object') set.ppHw = { choice: ['auto', 'Light', 'Normal', 'Strong'].includes(j.hardware.choice) ? j.hardware.choice : 'auto' };
+    // A speed level picked by hand belongs to the computer it was picked on (Ben, 2026-11-30: team
+    // PCs differ a lot). Settings brought over from another computer, or from a backup made before
+    // this note, keep "Let PageProof decide", so each PC still sizes itself.
+    if (j.hardware && typeof j.hardware === 'object') {
+      const same = j.hardware.threads && j.hardware.threads === ((globalThis.navigator || {}).hardwareConcurrency || -1);
+      set.ppHw = { choice: same && ['auto', 'Light', 'Normal', 'Strong'].includes(j.hardware.choice) ? j.hardware.choice : 'auto' };
+    }
     await api.storage.local.set(set);
     if (Array.isArray(j.clients)) await DB.putMany('clients', j.clients.filter(c => c && typeof c.name === 'string').map(c => ({ name: tidyClient(c.name), searching: c.searching === true ? true : c.searching === false ? false : null, priority: !!c.priority, licensed: Array.isArray(c.licensed) ? c.licensed.map(str) : [], licensedAcc: Array.isArray(c.licensedAcc) ? c.licensedAcc.map(str) : [], photos: 0 })));
     if (j.accounts && typeof j.accounts === 'object') { const a = {}; for (const [k, v] of Object.entries(j.accounts)) if (v && typeof v.key === 'string') a[str(k)] = { key: str(v.key), handle: str(v.handle), url: /^https?:\/\//.test(v.url || '') ? str(v.url) : '', plat: str(v.plat), from: v.from === 'browser' ? 'browser' : 'you' }; await meta.set('acctKept', a); }
@@ -2749,13 +2813,13 @@ const FC = (() => {
       });
       await DB.putMany('photos', put);
       await meta.set('pendingHist', left);
-      if (put.length) { queueDirty(); COVER = null; }
+      if (put.length) { queueDirty(); COVER = null; COVER_DIRTY = true; }
     }
   }
 
-  return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
-    regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage,
-    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
+  return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+    regIn, regFor, setReg, scan, quickClients, clientFolders, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();
