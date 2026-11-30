@@ -70,6 +70,15 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(L.on === 2 && L.after === 0, 'A search tab gets its own two light rules, removed when it closes (' + JSON.stringify(L) + ')');
   ok(L.off === 0, 'With Lighter search pages off, no rules are added');
 
+  // 5. The stats: gentle minutes add up as they go, and the report shows them.
+  const rep = await page.evaluate(async () => {
+    PP_STATS.add('strain.gentle'); PP_STATS.add('strain.gentleSec', 185); PP_STATS.add('strain.hic', 2); PP_STATS.max('strain.hicMax', 240);
+    await PP_STATS.flush();
+    return PP_REPORT.text(await PP_REPORT.model('today'));
+  });
+  ok(/Worked gently while you used the PC: 1 times, 3 min/.test(rep), 'Stats: gently 1 time for 3 min (from seconds added as it goes)');
+  ok(/PC hiccups noticed[^\n]*: 2 · longest 240 ms/.test(rep), 'Stats: hiccups and the longest one');
+
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'All gentle checks passed');
   process.exit(fails ? 1 : 0);

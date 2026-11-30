@@ -6,6 +6,6 @@ let last = performance.now();
 setInterval(() => {
   const now = performance.now(), late = now - last - 100;
   last = now;
-  // Under 120 ms late is normal; over 10 seconds is the computer sleeping, not a hiccup.
-  if (late >= 120 && late < 10000) postMessage({ late: Math.round(late) });
+  // Under 60 ms late is normal timer wobble (a screen frame is 16 ms, so 60 ms is 3 or 4 frames missed); over 10 seconds is the computer sleeping, not a hiccup.
+  if (late >= 60 && late < 10000) postMessage({ late: Math.round(late) });
 }, 100);

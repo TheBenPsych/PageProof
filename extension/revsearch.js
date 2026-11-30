@@ -762,6 +762,21 @@ const restFor = ms => ((GENTLE.on && GL.rest) || keepSpread() ? Math.min(1500, M
 // The stutter meter (Ben's pick): counts the moments the computer was too busy to keep time and
 // notes what this search was doing then (How PageProof is doing › Computer strain). One search
 // page at a time runs it, so a moment is not counted twice.
+// What kind of graphics this computer has, asked straight away without using it: the photo
+// checker only learns it once it starts the card, and while someone works a built-in or unknown
+// card is never started, so the kind stayed unknown (Ben's 4.93.0 stats showed no kind).
+async function gpuKindProbe() {
+  try {
+    if (TIMES.gpuKind || !navigator.gpu) return;
+    const ad = await navigator.gpu.requestAdapter();
+    const k = ad ? PP_ALIGN.gpuKind(ad.info || { vendor: '' }) : '';
+    if (k && !TIMES.gpuKind) {
+      TIMES.gpuKind = k;
+      for (const w of POOL.list) try { w.worker.postMessage({ type: 'gpu', off: gpuOff() }); } catch (e) { /* gone */ }
+      const st = (await api.storage.local.get('rsTiming')).rsTiming || { days: {} }; st.gpuKind = k; await api.storage.local.set({ rsTiming: st });
+    }
+  } catch (e) { /* no graphics card offered */ }
+}
 const HIC = { started: false, last: 0, tabAt: 0 };
 function hiccupMeter() {
   if (HIC.started || typeof Worker === 'undefined' || !navigator.locks) return;
@@ -780,14 +795,21 @@ function hiccupMeter() {
     };
   })).catch(() => {});
 }
+// Time spent working gently, added as it goes (a search page usually closes while still gentle,
+// so counting only when gentle ended lost it: Ben's 4.93.0 stats said 24 times, 0 min).
+function gentleTime() {
+  if (!GENTLE.since) return;
+  const now = Date.now(); PP_STATS.add('strain.gentleSec', Math.round((now - GENTLE.since) / 1000)); GENTLE.since = GENTLE.on ? now : 0;
+}
 async function gentleTick() {
   const g = await ppGentle().catch(() => null);
   if (!g) return;
   const was = GENTLE.on; GENTLE.mode = g.mode;
   GENTLE.on = !!(g.gentle && job && (R.running || R.scoring));
+  gentleTime();
   if (GENTLE.on !== was) {
     if (GENTLE.on) { GENTLE.since = Date.now(); PP_STATS.add('strain.gentle'); }
-    else if (GENTLE.since) { PP_STATS.add('strain.gentleMin', Math.max(1, Math.round((Date.now() - GENTLE.since) / 60000))); GENTLE.since = 0; }
+    else GENTLE.since = 0;
     for (const w of POOL.list) try { w.worker.postMessage({ type: 'gpu', off: gpuOff() }); } catch (e) { /* gone */ }
     freeWorker(); freeSlots(); const n = DECODE.wait.splice(0); n.forEach(f => f());
     trimWorkers(); renderSoon();
@@ -1425,7 +1447,10 @@ function autoDone() {
   if (!job.pics.every(p => p.ingested || picDone(p) && !job.engines.some(e => p.runs[e].state === 'done'))) return;
   if (job.pics.some(p => !p.ingested && job.engines.some(e => p.runs[e].state === 'done'))) return;
   autoClosing = true;
-  saveJob(true).finally(() => {
+  // The numbers for How PageProof is doing go in before the page closes: they used to wait up to
+  // 15 seconds and were lost when it closed (Ben's 4.93.0 stats counted 2 photos for 76 searches).
+  gentleTime();
+  Promise.all([saveJob(true), PP_STATS.flush()]).finally(() => {
     // In the pinned tab: tell it this search is finished, so it closes the frame and starts the next.
     if (BG) { api.runtime.sendMessage({ type: 'fcBgDone', job: job.id }).catch(() => {}); return; }
     api.runtime.sendMessage({ type: 'fcAutoDone', job: job.id, found: job.pics.reduce((a, p) => a + p.links.filter(isSame).length, 0) }).catch(() => {});
@@ -1916,7 +1941,7 @@ async function initResults() {
   if (!EASE.timer) EASE.timer = CLOCK.every(30000, () => easeTick().catch(() => {}));
   // You came back to the PC or stepped away: checked at once (where the browser tells us), and
   // every 15 seconds as well.
-  hiccupMeter(); gentleTick().catch(() => {}); CLOCK.every(15000, () => gentleTick().catch(() => {})); ppOnUseChange(() => gentleTick().catch(() => {}));
+  hiccupMeter(); gpuKindProbe(); gentleTick().catch(() => {}); CLOCK.every(15000, () => gentleTick().catch(() => {})); ppOnUseChange(() => gentleTick().catch(() => {}));
   if (job.kind === 'fifty' || BG) CLOCK.every(20000, () => { if (R.running) fiftyBeat(true); });
   for (const p of job.pics) {
     try {
