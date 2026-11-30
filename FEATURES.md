@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.94.1** (30 Nov 2026).
+Last updated: version **4.94.2** (30 Nov 2026).
 
 ---
 
@@ -456,3 +456,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.93.6 | 30 Nov | Fix: Calm reads: no more news sites blocking your browser |
 | 4.94 | 30 Nov | Hidden post dates (Facebook Reels, LinkedIn) |
 | 4.94.1 | 30 Nov | Fix: Drive asks less: "Allow on every visit" shown, Allow opens a real tab |
+| 4.94.2 | 30 Nov | Fix: Each PC picks its own speed level |
