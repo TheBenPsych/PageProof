@@ -312,7 +312,9 @@
 .kmuted{color:var(--muted);font-size:14.5px;margin:0;line-height:1.55}
 .kfoot{color:var(--faint);font-size:13.5px;margin:auto 0 0;padding-top:4px}
 .ksq{display:inline-grid;place-items:center;border-radius:8px;background:var(--c);color:#fff;flex:none}
-.ksq svg{width:56%;height:56%}
+.ksq svg{width:56%;height:56%;margin:auto;flex:none}
+/* Icon tiles: the glyph sits dead center and the tile keeps its size whatever the row around it says (4.95.x icon fix). */
+.ksq.ksq{display:inline-grid;flex-direction:row;place-items:center;flex:none;min-width:0}
 :root[data-theme="dark"] .ksq{background:color-mix(in srgb,var(--c) 70%,#fff 0%);filter:saturate(1.1)}
 
 /* control line */
@@ -398,7 +400,7 @@
 /* tiles */
 .ktiles2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 .kt2{display:flex;align-items:center;gap:18px;padding:16px 24px}
-.kt2>span{display:flex;flex-direction:column;min-width:0}
+.kt2>span:not(.ksq){display:flex;flex-direction:column;min-width:0}
 .kt2 b{font-size:30px;font-weight:600;line-height:1.15}
 .kt2 .l{font-size:15px;color:var(--ink)}
 .kt2 .s{font-size:13.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -418,10 +420,10 @@
 .kfifty,.kextra{padding:18px 24px;display:flex;flex-direction:column;gap:10px}
 .kfifty .kh2,.kextra .kh2{margin-bottom:0}
 .kf1{display:flex;align-items:center;gap:14px}
-.kf1>span{display:flex;flex-direction:column}
+.kf1>span:not(.ksq){display:flex;flex-direction:column}
 .kf1 b{font-size:16.5px;font-weight:600}
 .kf1>span>span{color:var(--muted);font-size:14px}
-.kf2{display:flex;gap:10px;align-items:center}
+.kf2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .kxr{display:grid;grid-template-columns:32px minmax(0,1fr) auto 14px;gap:14px;align-items:center;padding:2px 0}
 .kxr>svg{color:var(--faint)}
 .kxn{display:flex;flex-direction:column;align-items:flex-end}
@@ -450,8 +452,8 @@
 .kgoal>svg{color:var(--warn);flex:none;margin-top:3px}
 .kgoal a{white-space:nowrap;margin-left:auto;font-weight:500}
 .kfr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.kmini{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
-.kmini>span{display:flex;flex-direction:column;min-width:0}
+.kmini{display:flex;gap:12px;align-items:center;padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.kmini>span:not(.ksq){display:flex;flex-direction:column;min-width:0}
 .kmini b{font-size:20px;font-weight:600;line-height:1.2}
 .kmini>span>span{font-size:13.5px;color:var(--muted)}
 .kfresh{display:flex;flex-direction:column}
@@ -968,7 +970,7 @@ body.cpopen .stiles{visibility:hidden}
 .owhy,.osay{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
 .owhy:last-of-type,.osay:last-of-type{border-bottom:0}
 .owhy .kn1{flex:1}
-.osay{align-items:flex-start}
+.osay{align-items:center}
 .osay .kn1 b{white-space:normal;font-weight:500;overflow-wrap:anywhere}
 .olab{font-size:13px;color:var(--faint)}
 .okc{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:500;font-size:14px;white-space:nowrap}
@@ -2070,7 +2072,7 @@ a.sx-link:hover{text-decoration:underline}
 .ss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .ss-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .ss-card.ss-wide{grid-column:1/-1}
-.ss-ch{display:flex;align-items:flex-start;gap:14px}
+.ss-ch{display:flex;align-items:center;gap:14px}
 .ss-ci{width:36px;height:36px;border-radius:6px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
 .ss-ct{flex:1;min-width:0}.ss-ct h3{margin:0;font:600 16px var(--f-display);color:var(--ink)}.ss-ct p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
 .ss-cr{display:flex;gap:8px;align-items:center}
