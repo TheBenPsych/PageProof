@@ -112,7 +112,7 @@ async function supportDetails() {
     'Where the time goes (last 7 days, average each)',
     ...(await (async () => { const t = await timeSums(); if (!t) return ['  Nothing measured yet.']; return [
       '  Fast checker (WebAssembly): ' + (t.fast == null ? 'not known' : t.fast ? 'on' : 'off'),
-      '  Graphics card: ' + (t.gpu == null ? 'not used yet' : t.gpu ? 'in use' : 'not available') + (t.gpuWhy ? ' (' + t.gpuWhy + ')' : ''),
+      '  Graphics card: ' + (t.gpu == null ? 'not used yet' : t.gpu ? 'in use' : 'not available') + (t.gpuKind ? ', ' + (t.gpuKind === 'separate' ? 'a separate card' : t.gpuKind === 'built-in' ? 'built into the processor' : 'kind not known') : '') + (t.gpuWhy ? ' (' + t.gpuWhy + ')' : ''),
       ...[['search', 'Search site, one photo'], ['dl', 'Download a found picture'], ['check', 'Check a found picture'], ['wait', 'Wait for a free checker']].map(([k, l]) => '  ' + l + ': ' + (t.avg(k) == null ? '–' : msText(t.avg(k))) + ' (' + t.sum[k][0] + ' times)'),
       '  Hidden-site links skipped: ' + t.sum.skipped]; })()), '',
     'The lights',

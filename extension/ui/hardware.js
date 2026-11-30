@@ -87,3 +87,46 @@ async function ppBusy(state) {
   } catch (e) { /* no battery info */ }
   return '';
 }
+
+// ---------- while you're using the computer (Ben, 2026-11-30) ----------
+// Ben: even a strong PC stuttered while searches ran. The browser can tell whether the mouse or
+// keyboard was used in the last minute (the "idle" permission; nothing about what you type or
+// click is read). Settings › Searching › "While I'm using my PC":
+//   full   = searches run at full speed all the time (as before)
+//   gentle = while you're at the PC: fewer photo checks at once, fewer downloads, no built-in
+//            graphics, Keep searching's checks spread out; on a smaller PC also a longer gap
+//            between photos. Full speed a minute after you step away. (the starting choice)
+//   pause  = Keep searching waits while you're at the PC (a search you start yourself still runs,
+//            gently). Only when someone picks it: by itself PageProof never stops searching.
+// Every computer gets every feature (Ben): a smaller one only does the same work more slowly.
+const PP_USE_MODES = ['full', 'gentle', 'pause'];
+const PP_USE_IDLE = 60;   // seconds without mouse or keyboard = "away"
+async function ppUseMode() {
+  const api = globalThis.browser || globalThis.chrome;
+  try { const m = (await api.storage.local.get('ppWhileUsing')).ppWhileUsing; return PP_USE_MODES.includes(m) ? m : 'gentle'; } catch (e) { return 'gentle'; }
+}
+async function ppUserActive() {
+  const api = globalThis.browser || globalThis.chrome;
+  try { if (api.idle && api.idle.queryState) return (await api.idle.queryState(PP_USE_IDLE)) === 'active'; } catch (e) { /* not allowed */ }
+  return false;   // can't tell: treat as away (today's behaviour)
+}
+// { mode, active, gentle: work gently now, pause: Keep searching waits now }
+async function ppGentle() {
+  const [mode, active] = [await ppUseMode(), await ppUserActive()];
+  return { mode, active, gentle: active && mode !== 'full', pause: active && mode === 'pause' };
+}
+// Calls fn() at once when you come back to the PC or step away (where the browser can tell).
+function ppOnUseChange(fn) {
+  const api = globalThis.browser || globalThis.chrome;
+  try { if (api.idle && api.idle.onStateChanged) { api.idle.setDetectionInterval && api.idle.setDetectionInterval(PP_USE_IDLE); api.idle.onStateChanged.addListener(() => fn()); } } catch (e) { /* not allowed */ }
+  try { api.storage.onChanged.addListener(ch => { if (ch.ppWhileUsing) fn(); }); } catch (e) { /* no storage events */ }
+}
+// What "gently" means on THIS computer (Ben: the team has weaker PCs too). A strong one (8 or
+// more cores, and set to Strong) has room on the processor, so the graphics card is left to the screen and 2 checks
+// run on the processor. A smaller one keeps the graphics card where it is quicker (moving the
+// work to a small processor would make things worse) but runs 1 check at a time with a pause
+// after each, as long as the check took, so the screen gets its turn.
+function ppGentleLimits(cores, L, level) {
+  const roomy = (cores || 4) >= 8 && (!level || level === 'Strong');
+  return { roomy, checks: roomy ? Math.min(2, L.checks || 2) : 1, gpu: !roomy, rest: !roomy, dl: Math.min(4, L.dl || 4), decode: 1 };
+}

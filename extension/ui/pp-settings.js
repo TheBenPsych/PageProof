@@ -88,7 +88,7 @@ const SX = (() => {
     ['Your name', 'collected by', 'settings', 'sxName'], ['Text size', 'bigger zoom large', 'settings', 'textsize'], ['Colours: light or dark', 'theme dark mode', 'settings', 'themeSet'],
     ['Close pop-ups before the first screen', 'cookie notice capture', 'settings', 'popSet'], ['Pin PageProof to the toolbar', 'icon jigsaw', 'settings', 'sxPin'],
     ['Capture shortcut', 'keyboard keys alt shift p', 'settings', 'sxShort'], ['Right-click menu', 'context', 'settings', 'sxRc'], ['PageProof version and what\'s new', 'about update', 'settings', 'sxAbout'],
-    ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
+    ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I\'m using my PC', 'gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
     ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['Speed level', 'light normal strong', 'ssearch', 'sxSpeed'],
     ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'],
@@ -222,7 +222,11 @@ delete V.browser.after;
 V.ssearch = async () => {
   const { row, fold, group, sw, tag, ic } = SX;
   const hw = await ppHardware(), L = hw.limits, k = await FC.keep();
-  const st = await api.storage.local.get(['ppAcctRead', 'fcPageAuto', 'ppSearchPlace']);
+  const st = await api.storage.local.get(['ppAcctRead', 'fcPageAuto', 'ppSearchPlace', 'ppLightPages']);
+  const use = await ppUseMode(), GLm = ppGentleLimits(hw.cores, L, hw.level), light = st.ppLightPages !== false;
+  // What Gentle does on THIS computer, in plain words (Ben, 2026-11-30).
+  const useSay = GLm.roomy ? `On this computer: ${GLm.checks} photo checks at a time on the processor (not the graphics card), fewer downloads, Keep searching at its normal pace`
+    : 'On this computer: 1 photo check at a time with a short rest after each, the graphics card only if it is a separate one, and a little more time between Keep searching\'s photos';
   const acct = st.ppAcctRead !== false, pageAuto = st.fcPageAuto !== false, place = st.ppSearchPlace === 'pinned' ? 'pinned' : 'window';
   const hr = h => (h % 12 || 12) + (h < 12 || h === 24 ? ' AM' : ' PM');
   const keepSay = (k.on ? 'On' : 'Off') + (k.hours === 'work' ? ' · ' + hr(k.from) + ' to ' + hr(k.to) : '');
@@ -232,6 +236,9 @@ V.ssearch = async () => {
     <div class="sx-col">
       ${group('Where searches run', `<div class="sx-picks" role="radiogroup" aria-label="Where searches run">${pick('window', 'win', 'Separate minimized window', 'Every search tab opens in one small PageProof window, kept minimized, so your own window stays clear')}${pick('pinned', 'pin', 'Pinned tabs', 'Small pinned tabs at the left of your own window, like before')}</div>`, 'sxPlace')}
       ${group('While searching',
+        row('pc', 'While I\'m using my PC', (use === 'full' ? 'Searches run at full speed all the time.' : use === 'pause' ? 'Keep searching waits while you use the mouse or keyboard, and carries on a minute after you step away. A search you start yourself still runs, gently.' : 'Searches work more gently while you use the mouse or keyboard, and go back to full speed a minute after you step away. ' + useSay + '.'),
+          `<select id="usesel" aria-label="While I'm using my PC">${[['gentle', 'Gentle'], ['full', 'Full speed'], ['pause', 'Pause Keep searching']].map(([v, l]) => `<option value="${v}"${use === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxUse' }) +
+        row('page', 'Lighter search pages', 'In PageProof\'s own search tabs only: videos, web fonts and ads are not loaded, so the pages take less work. A site that stops answering gets normal pages for a day.', sw('data-act="lightpages"', light, 'Lighter search pages'), { id: 'sxLight' }) +
         row('acct', 'Read account details by itself', 'Followers, verified and owner company of social accounts, one a minute, only while Keep searching is on', sw('data-act="acctread"', acct, 'Read account details by itself'), { id: 'sxAcct' }) +
         row('page', 'Show their pages by themselves', 'Loads the site’s page in a copy’s panel and keeps a small picture of it', sw('data-act="pageauto"', pageAuto, 'Show their pages by themselves'), { id: 'sxPages' }) +
         row('repeat', 'Keep searching', 'Pace, hours, a goal date and Today’s 50', `<span class="sx-val">${keepSay}</span>`, { id: 'sxKeep', href: 'keep' }))}
@@ -248,6 +255,7 @@ V.ssearch = async () => {
 V.ssearch.after = () => {
   SX.after();
   document.getElementById('hwsel').onchange = async e => { await api.storage.local.set({ ppHw: { choice: e.target.value } }); toast('Speed level saved'); render(true); };
+  document.getElementById('usesel').onchange = async e => { await api.storage.local.set({ ppWhileUsing: e.target.value }); toast({ gentle: 'Searches work gently while you use your PC.', full: 'Searches run at full speed all the time.', pause: 'Keep searching waits while you use your PC.' }[e.target.value] || 'Saved'); render(true); };
 };
 // "Your computer" is part of Searching now. Its old address still works.
 V.computer = async () => { state.sxFlash = 'sxPc'; setTimeout(() => location.replace('#ssearch'), 0); return ''; };

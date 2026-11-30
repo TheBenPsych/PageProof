@@ -934,6 +934,8 @@ api.runtime.onStartup.addListener(async () => {
 // A PageProof page you closed yourself: forgotten, so it never comes back after an update. Done a
 // moment later, so the tabs the browser closes while PageProof itself restarts are kept.
 api.tabs.onRemoved.addListener(id => { setTimeout(() => api.storage.local.remove('ppPage:' + id).catch(() => {}), 3000); });
+// Lighter search pages: the tab's rules go with it (social.js ppLightTab).
+api.tabs.onRemoved.addListener(id => { try { const r = 800000000 + (id % 50000000) * 2; api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [r, r + 1] }).catch(() => {}); } catch (e) { /* none */ } });
 // What was running, in a few words, for the "Picked up after the update" note (app.js, runner.js).
 async function pickUpAfterUpdate(prevVer, before) {
   const st = before || {};
