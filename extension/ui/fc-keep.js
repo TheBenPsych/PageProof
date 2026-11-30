@@ -14,7 +14,6 @@ const KI = (() => {
     gauge: s('<path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5 10.8 7"/>'),
     ring: s('<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2a5.8 5.8 0 0 1 5.8 5.8"/>'),
     clock: s('<circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/>'),
-    sweep: s('<path d="M2 13.5h12M4 13.5l1.2-5h5.6l1.2 5M6.5 8.5 8 2.5l1.5 6"/>'),
     credit: s('<path d="M3 3.5h10M3 6.5h10M3 9.5h6"/><circle cx="12" cy="11.5" r="2"/><path d="m13.4 12.9 1.1 1.1"/>'),
     eye: s('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
     chev: s('<path d="m6 3.5 4.5 4.5L6 12.5"/>', 14),
@@ -224,7 +223,7 @@ V.keep = async () => {
       <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="Today\'s check is already running. It carries on by itself."' : ''}>${KI.play}Check ${k.perDay} now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
     let extras = '';
     if (typeof ntKeepExtraRows === 'function') {
-      const ex = await ntKeepExtraRows(), look = { sweep: [KC.amber, KI.sweep], credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye] };
+      const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye] };
       extras = `<section class="card kextra" id="keepExtras"><div class="kh2">Extra searches <span class="kfaint">Between photo searches</span><a href="#stats">7 and 30 days ›</a></div>
         ${ex.map(r => `<a class="kxr" href="${r.href}" title="Last 7 days: ${esc(r.work)}">${kSq(look[r.k][0], look[r.k][1], 32)}<span class="kn1"><b>${esc(r.name)}</b><span>${r.now}</span></span><span class="kxn"><b class="num">${r.found.toLocaleString()}</b><span>found · ${r.mins.toLocaleString()} min</span></span>${KI.chev}</a>`).join('')}
         </section>`;

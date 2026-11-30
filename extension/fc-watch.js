@@ -13,7 +13,7 @@
 //    newest posts in a quiet tab) and compares their pictures with every client's photos.
 //    Old Stolen pages are never opened again.
 //
-// Both use the small "look" fingerprints every searched photo already has, like the sweep (4.43).
+// Both use the small "look" fingerprints every searched photo already has.
 // Nothing is answered by itself and nothing is sent anywhere except normal visits to the pages.
 const PP_WATCH = (() => {
   const api = globalThis.browser || globalThis.chrome;
@@ -502,7 +502,7 @@ const PP_WATCH = (() => {
     endCheck(it, true); stat('watch.stopped');
   }
 
-  // ---- The shared slot (picks 18, 19, 21, 23). Sweeps, Credit search and Watching take
+  // ---- The shared slot (picks 18, 19, 21, 23). Credit search and Watching take
   // turns in one slot of at most 12 minutes an hour (6 on a Light computer), and Watching has its
   // own share per computer. While Google or Bing rest after a robot check Watching may use as
   // much again, because it never asks them anything. At most 5 social accounts an hour.
@@ -510,7 +510,7 @@ const PP_WATCH = (() => {
   const hourNow = () => Math.floor(Date.now() / 3600000);
   async function slot() {
     const s = (await api.storage.local.get('ppSlot').catch(() => ({}))).ppSlot || {};
-    return s.h === hourNow() ? s : { h: hourNow(), sweep: 0, credit: 0, watch: 0, accts: 0 };
+    return s.h === hourNow() ? s : { h: hourNow(), credit: 0, watch: 0, accts: 0 };
   }
   async function slotAdd(kind, ms, accts) {
     const s = await slot();
@@ -530,7 +530,7 @@ const PP_WATCH = (() => {
   async function setWatchCap(n) { if ([3, 6, 12].includes(n)) await api.storage.local.set({ ppWatchCap: n }); else await api.storage.local.remove('ppWatchCap'); }
   async function slotOK(kind) {
     const i = await slotInfo(), u = i.used, M = 60000;
-    const all = (u.sweep || 0) + (u.credit || 0) + (u.watch || 0);
+    const all = (u.credit || 0) + (u.watch || 0);
     if (kind === 'watch') {
       if ((u.watch || 0) < i.watchMax * M && all < i.max * M) return true;
       return i.resting && (u.watch || 0) < i.watchMax * 2 * M;

@@ -134,10 +134,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- Progress and stats for the extra searches (Ben: "We need stats for almost everything")
   const sx = await page.evaluate(async () => { await PP_STATS.flush(); const D = await ntStatsDays(1); return { c: D.c, t: Object.keys(D.t) }; });
   ok(sx.c['credit.search'] >= 3 && sx.c['credit.page'] >= 2 && sx.c['credit.none'] >= 1 && sx.c['credit.known'] >= 1 && sx.c['credit.now'] === 3 && sx.c['credit.stopped'] === 1 && sx.t.includes('credit.step') && sx.c['watch.check'] >= 1 && sx.c['watch.post'] >= 1 && sx.c['watch.pic'] >= 1,
-    'Credit search and Watching count what they did and how long it took: ' + JSON.stringify(Object.fromEntries(Object.entries(sx.c).filter(([k]) => /^(credit|watch|sweep)\./.test(k)))));
+    'Credit search and Watching count what they did and how long it took: ' + JSON.stringify(Object.fromEntries(Object.entries(sx.c).filter(([k]) => /^(credit|watch)\./.test(k)))));
   await page.evaluate(() => { location.hash = '#keep'; }); await page.waitForTimeout(2000);
   const kx = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('#keepExtras .kxr')].map(a => a.title).join(' '));
-  ok(/Extra searches/.test(kx) && /Sweeps of stolen sites/.test(kx) && /Credit search/.test(kx) && /Watching/.test(kx) && /Google \d+, Bing \d+/.test(kx) && /Last search/.test(kx), 'Keep searching shows each extra search: what it is doing now and its last 7 days');
+  ok(/Extra searches/.test(kx) && !/Sweeps of stolen sites/.test(kx) && /Credit search/.test(kx) && /Watching/.test(kx) && /Google \d+, Bing \d+/.test(kx) && /Last search/.test(kx), 'Keep searching shows each extra search: what it is doing now and its last 7 days');
   await page.evaluate(() => { location.hash = '#stats'; }); await page.waitForTimeout(2500);
   const tx = await page.evaluate(() => document.body.innerText);
   ok(/Extra searches: are they worth it\?/i.test(tx) && /Time per copy/i.test(tx), 'How PageProof is doing has an "are they worth it?" table');

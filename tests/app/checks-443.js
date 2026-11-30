@@ -1,8 +1,7 @@
 // 4.43 Copies found release (mechanics review, Ben's picks from batch 2): rule suggestions from
 // your answers, each client's own sites and partners, one row per page, syndicated stories, weak
-// Maybes put away after 30 days, and sweeping a Stolen site via its sitemap. Made-up sites only.
+// Maybes put away after 30 days. (The sweep of Stolen sites was removed 2026-11-30.) Made-up sites only.
 const { start } = require('./h.js');
-const http = require('http');
 let fails = 0;
 const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
@@ -40,7 +39,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- 1 + 2 rule suggestions
   const sg = await page.evaluate(async () => (await FC_RULES.suggestions(Date.now())).map(s => s.kind + ':' + s.site));
-  ok(sg.includes('own:harbortimes-example.com') && sg.includes('partner:regionalwire-example.com') && sg.includes('sweep:newsblog-example.com'), 'own site, partner and sweep are suggested (top 3): ' + sg.join(', '));
+  ok(sg.includes('own:harbortimes-example.com') && sg.includes('partner:regionalwire-example.com') && !sg.some(x => /^sweep/.test(x)), 'own site and partner are suggested, never a sweep (removed): ' + sg.join(', '));
   const all = await page.evaluate(async () => { const s = await FC_RULES.suggestions(Date.now()); for (const x of s.filter(y => y.kind !== 'hide')) await FC_RULES.later(x); return (await FC_RULES.suggestions(Date.now())).map(x => x.kind + ':' + x.site); });
   ok(all.includes('hide:stockpics-example.com') && !all.some(x => /^own|^partner|^sweep/.test(x)), '"Not now" puts a suggestion away for a week; 5 Removes on one site suggest hiding it: ' + all.join(', '));
   const pa = await page.evaluate(async () => {
@@ -79,41 +78,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#home')); await page.waitForTimeout(3000);
   ok(/weak Maybe put away by themselves/.test(await page.evaluate(() => (document.getElementById('jobWeak') || {}).textContent || '')), 'Home says the weak Maybe was put away');
 
-  // ---- 8 sweep a Stolen site via its sitemap
-  const pics = await page.evaluate(async () => {
-    const mk = async seed => { const c = new OffscreenCanvas(640, 480), x = c.getContext('2d'); let s = seed; for (let i = 0; i < 640; i += 8) for (let j = 0; j < 480; j += 8) { s = (s * 16807) % 2147483647; x.fillStyle = `rgb(${s % 256},${(s >> 8) % 256},${(s >> 16) % 256})`; x.fillRect(i, j, 8, 8); } x.fillStyle = '#fff'; x.fillRect(0, 0, 320, 480); return c.convertToBlob({ type: 'image/jpeg', quality: 0.95 }); };
-    const ours = await mk(7), other = await mk(99);
-    const look = await FC.lookHash(ours);
-    const p = await FC.DB.get('photos', 'd:Harbor Times/2026/Q4/c.jpg'); p.look = look; await FC.DB.put('photos', p);
-    const q = await FC.DB.get('photos', 'd:Harbor Times/2026/Q4/b.jpg'); q.look = (parseInt(look.slice(0, 8), 16) ^ 0xffffffff >>> 0).toString(16).padStart(8, '0') + look.slice(8); await FC.DB.put('photos', q);
-    return { ours: [...new Uint8Array(await ours.arrayBuffer())], other: [...new Uint8Array(await other.arrayBuffer())] };
-  });
-  let base = '';
-  const srv = http.createServer((q, r) => {
-    const send = (type, body) => { r.writeHead(200, { 'content-type': type }); r.end(body); };
-    if (q.url === '/robots.txt') return send('text/plain', 'User-agent: *\nSitemap: ' + base + '/map-index.xml\n');
-    if (q.url === '/map-index.xml') return send('application/xml', `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${base}/map-1.xml</loc></sitemap><sitemap><loc>${base}/map-2.xml</loc></sitemap></sitemapindex>`);
-    if (q.url === '/map-1.xml') return send('application/xml', `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>${base}/2026/stolen-again</loc><image:image><image:loc>${base}/img/ours.jpg</image:loc></image:image></url><url><loc>${base}/2026/other</loc><image:image><image:loc>${base}/img/other.jpg</image:loc></image:image></url></urlset>`);
-    if (q.url === '/map-2.xml') return send('application/xml', `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${base}/2026/page-only</loc></url></urlset>`);
-    if (q.url === '/img/ours.jpg') return send('image/jpeg', Buffer.from(pics.ours));
-    if (q.url === '/img/other.jpg') return send('image/jpeg', Buffer.from(pics.other));
-    r.writeHead(404); r.end();
-  });
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  base = 'http://127.0.0.1:' + srv.address().port;
-  const sw = await page.evaluate(async base => {
-    globalThis.PP_SWEEP_HOME = () => base;
-    await FC_RULES.queueSweep('newsblog-example.com', 'Harbor Times');
-    for (let i = 0; i < 12; i++) { const s = await FC_RULES.sweepOf('newsblog-example.com'); if (s.state === 'done') break; await FC_RULES.sweepStep(); }
-    const s = await FC_RULES.sweepOf('newsblog-example.com');
-    const found = (await FC.allCopies()).filter(c => c.sweep);
-    return { s: { state: s.state, checked: s.checked, found: s.found, looks: s.looks, seen: s.seen, failed: s.failed, pics: s.pics.length, pages: s.pages.length, mapsRead: s.mapsRead }, found: found.map(c => c.photo.split('/').pop() + ' ' + c.url.replace(base, '')) };
-  }, base);
-  ok(sw.s.state === 'done' && sw.s.checked === 2, 'the sweep reads robots.txt, the sitemap index and the image sitemap, and checks each picture: ' + JSON.stringify(sw.s));
-  ok(sw.found.length === 1 && /^c\.jpg \/2026\/stolen-again/.test(sw.found[0]), 'the client\'s photo is found on another page of that site (and nothing else): ' + sw.found.join(', '));
+  // ---- the sweep of Stolen sites is gone (Ben, 2026-11-30: found nothing in 30 days); the page readers stay for Credit search and Watching
+  const gone = await page.evaluate(() => ['sweeps', 'sweepOf', 'queueSweep', 'sweepStep'].filter(k => k in FC_RULES).concat(typeof FC_RULES.readMap === 'function' && typeof FC_RULES.addFound === 'function' ? [] : ['readers missing']));
+  ok(!gone.length, 'the sweep is removed and readMap, pagePics and addFound stay: ' + gone.join(', '));
   const parse = await page.evaluate(() => ({ m: FC_RULES.pagePics('<meta property="og:image" content="/a/big.jpg"><img src="/b/pic.jpg?x=1&amp;y=2">', 'https://site.com/story').map(x => x.img) }));
   ok(parse.m.includes('https://site.com/a/big.jpg') && parse.m.includes('https://site.com/b/pic.jpg?x=1&y=2'), 'a page without a picture list gives its share picture and story pictures');
-  srv.close();
 
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   await ctx.close();
