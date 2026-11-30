@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.94.2** (30 Nov 2026).
+Last updated: version **4.95.0** (30 Nov 2026).
 
 ---
 
@@ -34,6 +34,7 @@ Last updated: version **4.94.2** (30 Nov 2026).
 - **TikTok slideshows in a capture.** A capture of a TikTok photo post lists every picture's link in post-pictures.txt (the files are in images/). (4.33)
 - **Fit the window or Real size.** The capture page preview fits the window or shows the capture at its real size, with the size in pixels. (4.91)
 - **Post date on the capture banner.** When the page holds its post's date (even one Facebook or LinkedIn hides), the banner gets a line saying when it was posted and where the date was read. (4.94)
+- **Capture them one by one.** Tick the Stolen copies waiting for a capture, add case numbers, press Start: each page is captured and its pack saved by itself. It stops and asks when a page looks wrong (log-in wall, page gone, your photo not on it). Only runs when you press Start. (4.95)
 
 ## 2. Prove it (the evidence pack)
 
@@ -70,6 +71,7 @@ Last updated: version **4.94.2** (30 Nov 2026).
 - **No timestamp, said plainly.** If no timestamp service answers, an amber bar says so and folds what each service said underneath. (4.91)
 - **Register in time.** Home lists photos with copies, no registration number yet, whose 3-month window closes in the next 14 days, by client. (4.92)
 - **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
+- **Case binder (PDF).** In All evidence › Group: Case number, one button makes an exhibit list for the lawyer: every pack as Exhibit A, B, C… with address, capture time, Capture ID, zip fingerprint and timestamps, then one page per exhibit with the first screen and both photos. (4.95)
 
 ## 3. Look closer at pictures
 
@@ -194,6 +196,7 @@ Last updated: version **4.94.2** (30 Nov 2026).
 - **Stolen copies always show.** The country list never hides a Stolen copy; one from a country you don't show gets a grey country tag. (4.92)
 - **Home's numbers match Copies found.** New copies to answer leaves out exactly what Copies found and the menu number leave out. (4.92)
 - **Posted column and their post date in the damages check.** The Social media tab shows when each post went up; the damages box and Date of Infringement use it. (4.94)
+- **3-year time limit.** A Stolen copy not sent to legal gets a red "3-year limit" tag in its last 6 months (counted from the day PageProof found it), and Home warns. (4.95)
 
 ## 6. Social media accounts
 
@@ -249,6 +252,8 @@ Last updated: version **4.94.2** (30 Nov 2026).
 - **Calm pop-up.** Blue Capture this page with the site and the shortcut, New copies / To capture / Searched today as rows, five tool buttons (Inspect, Compare, Mark up, Convert, Open file), Keep searching row with switch and Pause link, bottom bar with Open full PageProof and light/dark, slim warning bars that fold so the pop-up stays under the browser's height limit. (4.75)
 - **The browser tab names the page** ("All copies (145) · PageProof"), so several PageProof tabs can be told apart. (4.92)
 - **Same page title everywhere.** New search, All searches and the tool pages have the usual title and status tiles. (4.92)
+- **Counts that add up.** Client headings name weak Maybes apart, quick filter numbers follow the search and filters, and evidence reports are never cut at 2,000. (4.95)
+- **Keyboard folds.** "More from" rows, client headings, Settings switches and the live page in One at a time all work with Tab, Enter and the arrow keys. (4.95)
 
 ## 9. Safety nets
 
@@ -457,3 +462,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.94 | 30 Nov | Hidden post dates (Facebook Reels, LinkedIn) |
 | 4.94.1 | 30 Nov | Fix: Drive asks less: "Allow on every visit" shown, Allow opens a real tab |
 | 4.94.2 | 30 Nov | Fix: Each PC picks its own speed level |
+| 4.95 | 30 Nov | Capture them one by one, case binder, 3-year limit, 7 fixes |
