@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.93.4** (30 Nov 2026).
+Last updated: version **4.93.5** (30 Nov 2026).
 
 ---
 
@@ -281,6 +281,7 @@ Last updated: version **4.93.4** (30 Nov 2026).
 - **Outside pages can never run code.** Every click or load code in a page PageProof reads is renamed first, including code written without a space. (4.93.1)
 - **Speed level fits the PC.** 4-core laptops count as Normal unless they have 16 GB, and every PC does less at once while little memory is free. (4.93.3)
 - **Small PCs keep searching.** With little memory free, Keep searching goes one photo at a time instead of waiting, and only waits when under 5% of the memory is free. (4.93.4)
+- **Lighter on memory.** Big searches keep only the last few photos open, and built-in graphics are left alone while memory is short. (4.93.5)
 
 ---
 
@@ -443,3 +444,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.93.2 | 30 Nov | Fix: Stats count every searched photo, gentle minutes and graphics kind fixed |
 | 4.93.3 | 30 Nov | Fix: Speed level fits 4-core laptops and low free memory |
 | 4.93.4 | 30 Nov | Fix: Keep searching keeps going on 8 GB laptops |
+| 4.93.5 | 30 Nov | Fix: Searches use less memory on smaller PCs |
