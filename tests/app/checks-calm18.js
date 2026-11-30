@@ -27,7 +27,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   }));
   ok(/^Settings ?› ?General$/.test(g.h1) && /Settings › General/.test(g.crumb), 'General: the title says Settings › General (' + g.h1 + ')');
   ok(g.subs.map(x => x[0]).join('|') === 'General|Searching|Site lists|Backups and team|Health|Help and about' && g.subs.map(x => x[1]).join(' ') === '#settings #ssearch #hidden #backups #health #help' && g.subs[0][2], 'The Settings menu has the six new pages, General lit');
-  ok(g.groups.join('|') === 'You|Look|Capturing|Toolbar and shortcuts|About' && g.cols === 2 && g.two, 'General: five groups in two columns');
+  ok(g.groups.join('|') === 'You|Look|Capturing|Videos on Instagram and Facebook|Toolbar and shortcuts|About' && g.cols === 2 && g.two, 'General: six groups (with Videos on Instagram and Facebook) in two columns');
   ok(g.find && g.old === 0, 'General: Find a setting is there, the old index and sections are gone');
   ok(/PageProof \d+\.\d+/.test(g.ver) && g.news && !/up to date/i.test(g.ver), 'About says the version with a What\'s new button, and makes no "up to date" claim');
   await page.fill('#sName', 'Sam Tester'); await page.dispatchEvent('#sName', 'change'); await page.waitForTimeout(500);

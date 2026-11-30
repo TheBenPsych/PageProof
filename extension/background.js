@@ -363,7 +363,17 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     },
     rcMenu: async () => { showHiddenPictureItems(!!msg.pic); return { ok: true }; },
     showDownload: async () => { try { await api.downloads.show(msg.id); } catch (e) { /* file moved */ } return { ok: true }; },
-    inspect: async () => { await openInspector({ mode: 'one', page: msg.page, title: msg.title, items: msg.items }, sender.tab); return { ok: true }; }
+    inspect: async () => { await openInspector({ mode: 'one', page: msg.page, title: msg.title, items: msg.items }, sender.tab); return { ok: true }; },
+    vidFrame: async () => saveVideoFrame(msg, sender.tab),
+    vidSearch: async () => {
+      // Opens New search with the saved frame already added (app.js hands it over).
+      const rec = await PP_DB.get(String(msg.id || ''));
+      if (!rec) return { ok: false };
+      const opts = { url: api.runtime.getURL('app.html#search?frame=' + encodeURIComponent(rec.id)) };
+      if (sender.tab) { opts.index = sender.tab.index + 1; opts.windowId = sender.tab.windowId; }
+      await api.tabs.create(opts);
+      return { ok: true };
+    }
   };
   const job = jobs[msg.type];
   if (!job) return false;
@@ -383,6 +393,8 @@ const MENU = { openApp: ['🏠 Open full PageProof', 'app.html#home'], found: ['
 const NOT_IMG = ['page', 'selection', 'link', 'video', 'audio', 'frame', 'editable'];
 const PIC_ITEMS = [['inspectImage', '🔬 Inspect this photo'], ['reverse', '🔍 Find copies of it'], ['jpgImage', '💾 Save biggest copy…'], ['openImage', '↗️ Open biggest copy in a tab'], ['linkImage', '🔗 Copy picture link']];
 const REV_ITEMS = [['revGoogle', '🟢 Google Lens'], ['revYandex', '🔴 Yandex'], ['revBing', '🔵 Bing'], ['revAll', '🌐 All three']];
+// Video controls: your sound and speed are remembered only until the browser is closed.
+try { api.runtime.onStartup.addListener(() => { api.storage.local.remove('ppVidMem').catch(() => {}); }); } catch (e) { /* no startup event */ }
 api.runtime.onInstalled.addListener(() => {
   try { api.storage.local.remove('bnPending'); } catch (e) { /* 4.53: Breaking News saver removed */ }
   try {
@@ -650,6 +662,51 @@ try {
     if (m) api.tabs.create({ url: api.runtime.getURL(m[1]) });
   });
 } catch (e) { /* menus not available */ }
+
+// ---------- Video controls: save this frame (vidbar.js) ----------
+// The frame comes drawn from the video, or (when the site won't let the video be read) PageProof
+// takes a picture of the visible tab and cuts the video out of it. Saved without a Save As window
+// in Downloads › PageProof › Video frames, named with the post and the time in the video. The
+// last 5 frames are also kept in PageProof for "Search this frame".
+async function saveVideoFrame(msg, tab) {
+  if (!tab) return { ok: false };
+  let dataUrl = String(msg.dataUrl || '');
+  try {
+    if (!dataUrl.startsWith('data:image/')) {
+      const r = msg.rect || {};
+      if (!(r.w > 10 && r.h > 10)) throw new Error('The video is not on screen.');
+      const shot = await api.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+      const bmp = await createImageBitmap(await (await fetch(shot)).blob());
+      const k = bmp.width / Math.max(1, (tab.width || bmp.width / (r.dpr || 1)));
+      const sx = Math.round(r.x * k), sy = Math.round(r.y * k), sw = Math.round(r.w * k), sh = Math.round(r.h * k);
+      const c = new OffscreenCanvas(sw, sh);
+      c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+      bmp.close && bmp.close();
+      dataUrl = await blobToDataUrl(await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 }));
+    }
+  } catch (e) {
+    note(tab, 0, { kind: 'bad', title: 'Could not save the frame', lines: [String((e && e.message) || e)] });
+    return { ok: false };
+  }
+  const name = String(msg.name || 'video-frame.jpg').replace(/[^\w.\-]+/g, '_').slice(0, 120);
+  let id;
+  try { id = await api.downloads.download({ url: dataUrl, filename: 'PageProof/Video frames/' + name, conflictAction: 'uniquify', saveAs: false }); } catch (e) {
+    note(tab, 0, { kind: 'bad', title: 'Could not save the frame', lines: [String((e && e.message) || e)] });
+    return { ok: false };
+  }
+  const done = await waitForDownload(id);
+  const key = 'vframe-' + Date.now();
+  try {
+    await PP_DB.put({ id: key, time: new Date().toISOString(), dataUrl, name, page: msg.page || tab.url, at: msg.at || '' });
+    const keys = (await PP_DB.keys()).filter(k2 => String(k2).startsWith('vframe-')).sort();
+    for (const k2 of keys.slice(0, -5)) await PP_DB.del(k2);
+  } catch (e) { /* Search this frame left out */ }
+  const savedAs = ((done && done.filename) || name).split(/[\\/]/).pop();
+  note(tab, 0, { kind: 'ok', title: '✓ Saved as JPG', thumb: dataUrl,
+    lines: [savedAs, 'Downloads › PageProof › Video frames', msg.at ? 'At ' + msg.at + ' in the video' : ''].filter(Boolean),
+    links: [{ label: 'Search this frame', msg: { type: 'vidSearch', id: key } }, { label: 'Show in folder', msg: { type: 'showDownload', id } }] });
+  return { ok: true, name: savedAs };
+}
 
 // ---------- Copy picture link ----------
 // The web address of the picture itself (on TikTok slideshows, of the slide you right-clicked).

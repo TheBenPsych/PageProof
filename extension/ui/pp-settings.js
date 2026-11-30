@@ -45,6 +45,7 @@ const SX = (() => {
     pc: '<rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1"/><path d="M5.5 13.8h5M8 11v2.8"/>',
     move: '<rect x="1.4" y="3" width="6" height="5" rx=".8"/><rect x="8.6" y="8" width="6" height="5" rx=".8"/><path d="M5 10.5h2.2M5 10.5l1-1M5 10.5l1 1M11 5.5H8.8M11 5.5l-1-1M11 5.5l-1 1"/>',
     pause: '<circle cx="8" cy="8" r="6.2"/><path d="M6.4 5.6v4.8M9.6 5.6v4.8"/>',
+    play: '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.2"/><path d="M6.6 5.8v4.4L10.2 8z"/>',
     chart: '<path d="M2 13.8h12M3.8 11V8M7 11V4.5M10.2 11V6.5M13.2 11V3"/>',
     drive: '<path d="M5.6 2.4h4.8l4.2 7.3-2.4 4H4l-2.4-4z"/><path d="M5.6 2.4 9.8 9.7h4.8M10.4 2.4 4 13.7"/>',
     clock: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/>',
@@ -94,6 +95,8 @@ const SX = (() => {
   const INDEX = [
     ['Your name', 'collected by', 'settings', 'sxName'], ['Text size', 'bigger zoom large', 'settings', 'textsize'], ['Colours: light or dark', 'theme dark mode', 'settings', 'themeSet'],
     ['Close pop-ups before the first screen', 'cookie notice capture', 'settings', 'popSet'], ['Pin PageProof to the toolbar', 'icon jigsaw', 'settings', 'sxPin'],
+    ['Video controls on Instagram and Facebook', 'video seek pause play frame reels bar', 'settings', 'sxVid'], ['Stop videos at the end', 'loop repeat video', 'settings', 'sxVidEnd'],
+    ['Videos wait for you', 'autoplay video play by itself', 'settings', 'sxVidWait'], ['Keyboard keys for videos', 'space arrows comma video', 'settings', 'sxVidKeys'],
     ['Capture shortcut', 'keyboard keys alt shift p', 'settings', 'sxShort'], ['Right-click menu', 'context', 'settings', 'sxRc'], ['PageProof version and what\'s new', 'about update', 'settings', 'sxAbout'],
     ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I\'m using my PC', 'gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
@@ -191,6 +194,7 @@ V.settings = async () => {
   const { row, fold, group, sw, seg } = SX;
   const name = await getName(), zoomKey = await ppZoomKey();
   const pops = (await api.storage.local.get('ppPopups')).ppPopups !== false;
+  const vid = { on: true, end: true, wait: true, keys: true, ...((await api.storage.local.get('ppVideo')).ppVideo || {}) };
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   return `${sxHead('General')}<div class="sx-page kpn sxp-general"><div class="sx-cols">
     <div class="sx-col">
@@ -199,6 +203,12 @@ V.settings = async () => {
         row('moon', 'Colours', 'The moon button at the top does the same', seg('Colours', 'themeset', [['light', 'Light'], ['dark', 'Dark']], theme), { id: 'themeSet' }))}
       ${group('Capturing', fold('popSet', 'popup', 'Close pop-ups before the first screen', 'Cookie notices, newsletter and “open in the app” boxes',
         '<p>PageProof presses the site\'s own close button, and the capture log says what it closed. Log-in walls are left alone.</p>', true, sw('id="sPopups"', pops, 'Close pop-ups')))}
+      ${group('Videos on Instagram and Facebook',
+        fold('sxVid', 'play', 'Video controls', 'Play, pause, drag to a moment, one frame back or on, speed and sound',
+          '<p>PageProof\'s own bar shows on an Instagram video (and a Facebook Reel) when your mouse is over it. The camera button saves the frame as a JPG in Downloads › PageProof › Video frames, the clock button copies the time with the link. The bar is never in a capture.</p>', false, sw('id="sVid" data-k="on"', vid.on, 'Video controls')) +
+        row('repeat', 'Stop videos at the end', 'Instead of playing them again and again', sw('id="sVidEnd" data-k="end"', vid.end, 'Stop videos at the end'), { id: 'sxVidEnd' }) +
+        row('pause', 'Videos wait for you', 'Nothing plays by itself: press play to start', sw('id="sVidWait" data-k="wait"', vid.wait, 'Videos wait for you'), { id: 'sxVidWait' }) +
+        row('key', 'Keyboard keys for videos', 'Space, ← →, comma and full stop, M, 0 to 9, ? while the mouse is over a video', sw('id="sVidKeys" data-k="keys"', vid.keys, 'Keyboard keys for videos'), { id: 'sxVidKeys' }))}
     </div>
     <div class="sx-col">
       ${group('Toolbar and shortcuts',
@@ -216,6 +226,14 @@ V.settings.after = async () => {
   n.onchange = async () => { await setName(n.value.trim()); toast('Saved. New packs say "Collected by ' + (n.value.trim() || '…') + '".'); };
   const pp = document.getElementById('sPopups');
   pp.onchange = async () => { await api.storage.local.set({ ppPopups: pp.checked }); toast(pp.checked ? 'Pop-ups will be closed before each capture.' : 'Pop-ups are left as they are.'); };
+  for (const id of ['sVid', 'sVidEnd', 'sVidWait', 'sVidKeys']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.onchange = async () => {
+      const v = { on: true, end: true, wait: true, keys: true, ...((await api.storage.local.get('ppVideo')).ppVideo || {}), [el.dataset.k]: el.checked };
+      await api.storage.local.set({ ppVideo: v });
+      if (id === 'sVid') toast(el.checked ? 'Video controls are on. Reload an Instagram tab that was already open.' : 'Video controls are off.');
+    };
+  }
   try {
     const c = (await api.commands.getAll()).find(x => x.name === 'capture-page'), el = document.getElementById('shortcut2');
     if (c && el) el.innerHTML = c.shortcut ? c.shortcut.split('+').map(k => `<span class="sx-kbd">${esc(k.trim())}</span>`).join('<span class="sx-plus">+</span>') : '<span class="sx-val">Not set</span>';

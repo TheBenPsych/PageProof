@@ -86,6 +86,16 @@
         "rsearch.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.instagram.com/*",
+        "*://*.facebook.com/*"
+      ],
+      "js": [
+        "vidbar.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "host_permissions": [
