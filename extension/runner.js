@@ -55,7 +55,7 @@ function acctLine() {
   return '';
 }
 // How PageProof is doing: what stopped Keep searching (counted each time it starts waiting).
-const PAUSES = ['paused', 'fifty', 'offline', 'allow', 'busy', 'resting', 'setup'];
+const PAUSES = ['paused', 'fifty', 'offline', 'allow', 'busy', 'using', 'resting', 'setup'];
 async function status(state, text, extra = {}) {
   if (state !== S.statState) { if (PAUSES.includes(state)) PP_STATS.add('keep.pause.' + state); S.statState = state; }
   S.lastText = text; S.lastExtra = extra;
@@ -66,7 +66,7 @@ async function status(state, text, extra = {}) {
   S.lastSt = st;
   await api.storage.local.set({ fcStatus: st });
   const LABEL = { running: ['Searching', 'ok'], waiting: ['Resting', 'ok'], off: ['Off', 'grey'], paused: ['Paused', 'grey'], hours: ['Outside your hours', 'grey'], fifty: ['Big search running', 'ok'],
-    offline: ['Google Drive offline', 'bad'], allow: ['Needs one click', 'warn'], busy: ['Computer busy', 'warn'], resting: ['Search sites resting', 'warn'], setup: ['Not set up', 'warn'], idle: ['Nothing due', 'ok'] };
+    offline: ['Google Drive offline', 'bad'], allow: ['Needs one click', 'warn'], busy: ['Computer busy', 'warn'], using: ['Waiting while you work', 'grey'], resting: ['Search sites resting', 'warn'], setup: ['Not set up', 'warn'], idle: ['Nothing due', 'ok'] };
   const [l, c] = LABEL[state] || ['Working', 'grey'];
   $('state').textContent = l; $('state').className = 'tag ' + c;
   $('text').textContent = text;
@@ -232,6 +232,11 @@ async function step() {
   const was = (await api.storage.local.get('fcDriveOffline')).fcDriveOffline;
   if (was) await api.storage.local.set({ fcDriveOffline: 0, fcDriveBack: Date.now() });
   if (!S.jobs.length) await chores();
+  // "While I'm using my PC: Pause searching" (a choice in Settings › Searching): no new photo
+  // while you're at the PC. A photo already being searched finishes. Carries on a minute after
+  // you step away.
+  const use = await ppGentle().catch(() => null);
+  if (use && use.pause) return status(S.jobs.length ? 'running' : 'using', S.jobs.length ? runningText(tally) : 'You\'re using your PC, so Keep searching waits. It carries on a minute after you step away. (Settings › Searching › While I\'m using my PC)', { current: firstCurrent() });
   const busy = await computerBusy();
   if (busy) return status(S.jobs.length ? 'running' : 'busy', S.jobs.length ? runningText(tally) : busy + ', so PageProof is waiting. It carries on when the computer calms down.', { current: firstCurrent() });
   const rest = await RS_JOB.resting();
@@ -263,6 +268,13 @@ async function step() {
     why = 'speed step ' + (lad.g.step + 1) + ' of ' + (lad.top + 1) + ', 1 photo every ' + secText(lad.gSec);
   }
   if (big) { gapG *= 2; gapF *= 2; why += ', half speed during the big search'; }
+  // Gentle while you use a smaller PC (Ben, 2026-11-30: keep searching no matter what, but slow
+  // down on lower-end PCs): 1.5 times the gap between photos while you're at the PC.
+  try {
+    const use = await ppGentle();
+    const hw = await ppHardware();
+    if (use.gentle && !ppGentleLimits(hw.cores, hw.limits, hw.level).roomy) { gapG *= 1.5; gapF *= 1.5; why += ', a bit slower while you use this PC'; }
+  } catch (e) { /* normal pace */ }
   const ladExtra = lad ? { ladder: { g: lad.g.step, f: lad.f.step, top: lad.top, gSec: lad.gSec, fSec: lad.fSec, cap: lad.g.cap } } : {};
   const usable = on.filter(e => !rest[e] && !broken[e]);
   const busyE = new Set(S.jobs.flatMap(j => j.engines));
@@ -320,8 +332,9 @@ async function step() {
   j.tab = t.id;
   if ((await api.storage.local.get('fcPause')).fcPause) { await stopJob('paused'); return; }
   await status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
-  // The other lane may be free straight away (Google busy, Yandex and Bing due).
-  if (S.jobs.length < most) RCLOCK.after(3000, tick);
+  // The other lane may be free straight away (Google busy, Yandex and Bing due). It starts 8
+  // seconds later (Ben's pick, 2026-11-30), so two search pages don't load at the same moment.
+  if (S.jobs.length < most) RCLOCK.after(8000, tick);
 }
 
 // ---------------------------------------------------------------- big searches (4.11, Ben)

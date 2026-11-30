@@ -578,6 +578,7 @@ Object.assign(ACTS, {
     await PP_SOCIAL.setMine(site, v); FC.backupSoon(); state.hidQ = '';
     toast(site + (v === 'social' ? ' goes on the Social media tab now.' : ' goes on the Websites tab now.')); render(true);
   },
+  lightpages: async (v, el) => { await api.storage.local.set({ ppLightPages: !!(el && el.checked) }); toast(el && el.checked ? 'Search pages load without videos, fonts and ads.' : 'Search pages load as normal.'); render(true); },
   acctread: async (v, el) => { await api.storage.local.set({ ppAcctRead: !!(el && el.checked) }); toast(el && el.checked ? 'PageProof reads account details by itself.' : 'Account details are only read when you ask.'); },
   socforget: async v => { await PP_SOCIAL.setMine(v, ''); FC.backupSoon(); toast('Forgot your choice for ' + v + '.'); render(true); },
 });

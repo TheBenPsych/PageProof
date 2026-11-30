@@ -30,7 +30,7 @@
     "contextMenus",
     "clipboardWrite",
     "tabGroups",
-    "alarms",
+    "alarms", "idle",
     "notifications",
     "system.cpu",
     "system.memory",

@@ -9,6 +9,8 @@ self.onmessage = async e => {
   const m = e.data;
   if (m.type === 'orig') { originals.set(m.key, m.bmp); return; }
   if (m.type === 'forget') { originals.delete(m.key); return; }   // not closed: a check may still be using it
+  // While you're using a PC with room to spare, the graphics card is left to the screen (revsearch gpuOff).
+  if (m.type === 'gpu') { self.PP_NO_GPU = !!m.off; return; }
   if (m.type !== 'check') return;
   await PP_ALIGN.ready;                       // the fast checker (WebAssembly) loads in a moment
   const A = originals.get(m.key);
@@ -29,5 +31,5 @@ self.onmessage = async e => {
     }
   } catch (x) { err = String(x && x.message || x); }
   try { m.bmp.close && m.bmp.close(); } catch (x) { /* already freed */ }
-  self.postMessage({ id: m.id, out, err, fast: PP_ALIGN.fast(), gpu: PP_ALIGN.gpu(), gpuWhy: PP_ALIGN.gpuWhy() });
+  self.postMessage({ id: m.id, out, err, fast: PP_ALIGN.fast(), gpu: PP_ALIGN.gpu(), gpuWhy: PP_ALIGN.gpuWhy(), gpuKind: PP_ALIGN.gpuKind() });
 };
