@@ -10,7 +10,11 @@ let PP_CLAIMS = {};
 const claimsReady = FC.meta.get('claims').then(x => { PP_CLAIMS = x || {}; }).catch(() => {});
 const clOf = c => PP_CLAIMS[c && c.id] || {};
 const clSkipped = (c, k) => String(clOf(c).skip || '').split(',').includes(k);
-async function clSet(id, patch) {
+// Claim writes go one after another, so a quiet step note never overwrites an answer.
+let CL_Q = Promise.resolve();
+const clQueue = f => { const r = CL_Q.then(f); CL_Q = r.catch(() => {}); return r; };
+function clSet(id, patch) { return clQueue(() => clSet1(id, patch)); }
+async function clSet1(id, patch) {
   const all = (await FC.meta.get('claims')) || {};
   const before = all[id] ? { ...all[id] } : null;
   const e = { ...(all[id] || {}), ...patch };
@@ -21,6 +25,15 @@ async function clSet(id, patch) {
   if (typeof FC.backupSoon === 'function') FC.backupSoon();
   // Undo puts back exactly what was there.
   return async () => { const a = (await FC.meta.get('claims')) || {}; if (before) a[id] = before; else delete a[id]; PP_CLAIMS = a; await FC.meta.set('claims', a); FC.touch('claims'); };
+}
+// Remembers the next step quietly (no Undo entry, no redraw).
+function clKeepAt(id, at) { return clQueue(() => clKeepAt1(id, at)); }
+async function clKeepAt1(id, at) {
+  const all = (await FC.meta.get('claims')) || {};
+  const e = all[id] || {};
+  if (e.sent || e.closed || e.at === at) return;
+  all[id] = { ...e, at }; PP_CLAIMS = all;
+  await FC.meta.set('claims', all).catch(() => {});
 }
 // Sent, closed, or still to finish.
 const clDone = c => !!(clOf(c).sent || clOf(c).closed);
@@ -93,6 +106,9 @@ async function clCard(c, ctx) {
   }
   const r = clSteps(c, ctx), soc = isSoc(c);
   const base = FC.baseOf(c.site);
+  // 2026-11-30: the Not finished chip always names the real next step, even when steps were
+  // done without pressing Finish later (or a finished step was open to look at).
+  if (cl.at !== r.cur.title) clKeepAt(c.id, r.cur.title);
   // one check inside a step: ok true = done, false = a problem, null = still to do
   const chk = (ok, t, sub, btns) => `<div class="csck${ok === true ? ' y' : ok === false ? ' n' : ''}"><span class="csm" aria-hidden="true">${ok === true ? clSvg('check', 14) : ok === false ? clSvg('warn', 13) : ''}</span><span class="cstt"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</span>${btns ? `<span class="csbtns">${btns}</span>` : ''}</div>`;
   const body = async x => {
@@ -212,7 +228,7 @@ Object.assign(ACTS, {
   },
   cllater: async () => {
     const c = clCur(); if (!c) return;
-    const el = document.querySelector('#claimsteps .clstep.on b');
+    const el = document.querySelector('#claimsteps .clstep.cur b') || document.querySelector('#claimsteps .clstep.on b');
     await clSet(c.id, { at: el ? el.textContent : '' });
     toast('Saved in Not finished. It opens at this step next time.');
     clLeave();

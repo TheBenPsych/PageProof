@@ -341,7 +341,7 @@ async function homeSum() {
       }
     } catch (e) { console.warn('PageProof register in time:', e); }
   }
-  const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || [])].some(u => saved.has(FC.pageKey(u))))
+  const up = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   const sum = { key, at: Date.now(), regWin, nNew, newToday, answered, strong, strongBy, top: Object.entries(by).sort((a, b) => b[1] - a[1]),
     most: [...per.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 5),
@@ -550,7 +550,7 @@ async function needsCapture() {
   const [copies, log] = await Promise.all([FC.allCopies(), getLog()]);
   const saved = new Set();
   for (const e of log) if (e.saves && e.saves.some(s => s.at)) saved.add(FC.pageKey(e.url));
-  const list = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || [])].some(u => saved.has(FC.pageKey(u))))
+  const list = copies.filter(c => c.status === 'stolen' && !c.packAt && !FC.hiddenCopy(c, RS_LISTS.hidden) && ![c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).some(u => saved.has(FC.pageKey(u))))
     .sort((a, b) => String(a.answered || a.firstSeen).localeCompare(String(b.answered || b.firstSeen)));
   return { up: list };   // 4.15: no "still online" check any more, so no Gone group
 }
@@ -646,6 +646,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Not finished always shows the real next step', 'A claim in Copies found › Not finished now always names the step it is really on, even when you did steps without pressing Finish later or had a finished step open. A saved capture of the post itself (when the link was the account page) now ticks Capture and takes the copy off the waiting-for-a-capture list.'],
   ['The sweep of Stolen sites is gone', 'The background sweep that read a Stolen site\'s own list of pictures is removed. In 30 days it checked 2,786 pictures and found no copies, so it was only extra work for your computer. Credit search, Watching and the Stolen before tags stay as they were.'],
   ['Answers show at once', 'Stolen, Licensed, Remove, Check later and Stop searching this photo now change the match the moment you click. Saving happens behind, Undo is ready straight away, and if a save ever fails the match goes back and a note says so. In One at a time, Stop searching this photo moves on to the next match.'],
   ['New home for downloads', 'PageProof downloads now come from the PageProof downloads page. Get the new Update-PageProof.cmd once from there; the old one stops working when the code page goes private.'],
