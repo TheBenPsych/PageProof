@@ -420,7 +420,7 @@
 .kfifty,.kextra{padding:18px 24px;display:flex;flex-direction:column;gap:10px}
 .kfifty .kh2,.kextra .kh2{margin-bottom:0}
 .kf1{display:flex;align-items:center;gap:14px}
-.kf1>span:not(.ksq){display:flex;flex-direction:column}
+.kf1>span:not(.ksq):not(.kring2){display:flex;flex-direction:column}
 .kf1 b{font-size:16.5px;font-weight:600}
 .kf1>span>span{color:var(--muted);font-size:14px}
 .kf2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -433,10 +433,11 @@
 /* progress */
 .kfirst{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,520px);gap:40px;padding:28px 32px;align-items:center}
 .kfl{display:flex;flex-direction:column;gap:8px;align-items:center}
-.kring2{position:relative;display:inline-grid;place-items:center;flex:none}
+.kring2{position:relative;display:inline-grid;place-items:center;flex:none;container-type:inline-size}
 .kring2 svg{position:absolute;inset:0}
-.kring2 b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-.kfl .kring2 b{font-size:40px}
+/* The number never grows wider than the hole in the ring: "100%" fits when the letters are 32% of the hole's width. */
+.kring2 b{--rf:22px;font-size:min(var(--rf),calc(100cqw * var(--hole,.75) * .32));font-weight:600;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+.kfl .kring2 b{--rf:40px}
 .kfm{display:flex;flex-direction:column;gap:14px;min-width:0}
 .kbigline{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .kbigline b{font-size:40px;font-weight:600;line-height:1}
@@ -619,7 +620,7 @@ a.kcr:hover{background:var(--hover,var(--sunk))}
 /* live card */
 .crun{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:1fr auto;gap:8px 32px;padding:24px 28px;height:100%;box-sizing:border-box;align-items:center}
 .crl{grid-row:1/3}
-.crun .kring2 b{font-size:30px}
+.crun .kring2 b{--rf:30px}
 .crm{display:flex;flex-direction:column;gap:12px;min-width:0}
 .crh{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:600;margin:0}
 .klive.ok{color:var(--ok)}
@@ -725,7 +726,7 @@ a.kcr:hover{background:var(--hover,var(--sunk))}
 .ksr .ksq{grid-row:1/3}
 .cst.plain::before{display:none}
 .ccmd .wseg button{white-space:nowrap}
-.crun.done .kring2 b{font-size:56px;color:var(--ok)}
+.crun.done .kring2 b{--rf:56px;font-size:min(var(--rf),48cqw);color:var(--ok)}
 
 
 .crn .kctl a.kbtn{text-decoration:none;color:var(--ink)}

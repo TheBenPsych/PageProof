@@ -150,7 +150,7 @@ const DRAW = `(seed, w, h) => { let s = seed; const r = () => (s = (s * 16807) %
     state.csTree.set('Big group', Array.from({ length: 10 }, (_, i) => ({ name: 'C' + i, rel: 'Big group/C' + i })));
     return { q: csWarnFor('Client A/Registered images/2024'), big: csWarnFor('Big group'), fine: csWarnFor('Client A') };
   });
-  ok(/year, quarter or day/.test(cw.q) && /10 folders/.test(cw.big) && !cw.fine, 'Setup explains a year folder and a big group folder, and says nothing for a client folder');
+  ok(/year folder, so it is searched as part of the client “Client A”/.test(cw.q) && /10 folders/.test(cw.big) && !cw.fine, 'Setup explains a year folder and a big group folder, and says nothing for a client folder');
 
   // ---- 18: greyed-out buttons explain themselves
   const why = await page.evaluate(async () => {
