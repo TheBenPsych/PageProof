@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.94.0** (30 Nov 2026).
+Last updated: version **4.94.1** (30 Nov 2026).
 
 ---
 
@@ -289,6 +289,7 @@ Last updated: version **4.94.0** (30 Nov 2026).
 - **Lighter on memory.** Big searches keep only the last few photos open, and built-in graphics are left alone while memory is short. (4.93.5)
 - **Calm reads.** Every website is read at a calm pace (one page every 3 seconds, 2 pictures at once), never with your cookies, and a website that shows a robot check (to PageProof or in your own tab) is left alone for 6 hours or more. (4.93.6)
 - **Never a guessed date.** When two dates for one post are more than a day apart, none is used until you pick one. (4.94)
+- **Drive stops asking.** Allow opens the Reconnect page, which shows the browser's "Allow on every visit" choice, why it asked and how often; a slow Drive gets Try again before Pick the folder again. (4.94.1)
 
 ---
 
@@ -454,3 +455,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.93.5 | 30 Nov | Fix: Searches use less memory on smaller PCs |
 | 4.93.6 | 30 Nov | Fix: Calm reads: no more news sites blocking your browser |
 | 4.94 | 30 Nov | Hidden post dates (Facebook Reels, LinkedIn) |
+| 4.94.1 | 30 Nov | Fix: Drive asks less: "Allow on every visit" shown, Allow opens a real tab |
