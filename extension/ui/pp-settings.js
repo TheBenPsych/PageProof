@@ -245,7 +245,7 @@ V.ssearch = async () => {
     </div>
     <div class="sx-col">
       ${group('This computer',
-        row('pc', `${esc(hw.system)} · ${hw.cores} cores · ${hw.memGB} GB memory`, `${hw.freeGB !== null ? hw.freeGB + ' GB free now · ' : ''}checked just now, again every week`, tag(hw.level + ' computer', hw.level === 'Light' ? 'warn' : 'ok'), { id: 'sxPc' }) +
+        row('pc', `${esc(hw.system)} · ${hw.cores} cores · ${hw.memGB} GB memory`, `${hw.freeGB !== null ? hw.freeGB + ' GB free now · ' : ''}${L.trim ? 'fewer tabs and checks at once while so little memory is free · ' : ''}checked at every search`, tag(hw.level + ' computer', hw.level === 'Light' ? 'warn' : 'ok'), { id: 'sxPc' }) +
         `<div class="sx-row sx-tilesrow"><div class="sx-tiles" id="sxLimits">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><span>${l}</span></div>`).join('')}</div></div>` +
         row('speed', 'Speed level', `Today’s 50 takes ${L.fifty} at this level`, `<select id="hwsel" aria-label="Speed level">${[['auto', `Let PageProof decide (${hw.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Normal'], ['Strong', 'Strong: fast computer']].map(([v, l]) => `<option value="${v}" ${hw.choice === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxSpeed' }) +
         fold('sxBack', 'pause', 'It also backs off by itself', 'When memory is nearly full or a laptop battery is low',
