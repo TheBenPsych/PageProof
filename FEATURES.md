@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.92.2** (30 Nov 2026).
+Last updated: version **4.93.0** (30 Nov 2026).
 
 ---
 
@@ -134,6 +134,8 @@ Last updated: version **4.92.2** (30 Nov 2026).
 - **Calm Clients and photos, Registrations inside.** Tiles, command bar, one line per client (Done by and Registration columns, switched-off clients at the bottom), floating bar for ticked clients and photos, Registrations panel (Not registered / Applied / Registered lately, one number box per folder, Copy for the registrar, opens from a copy's Claim tab on that folder), client page with folder number lights, filters, sort, picture size, photos grouped by folder and a photo panel. (4.76)
 - **Calm Skipped photos.** Four reason cards that filter, find box, group by client or flat, sort, Download list (CSV), Try all again, tick boxes with a floating bar, a photo panel (what to do, Copy folder path, Take off this list with Undo) and an "N skipped" chip on each client. (4.77)
 - **TIFF and HEIC photos are searched.** PageProof reads them in memory with its own readers (read only, nothing is saved or changed in Drive). Files over the size limit are left out. (4.77)
+- **Smooth PC while searching.** While you use the mouse or keyboard, searches ease off by an amount set for that computer (a strong PC keeps 2 photo checks, a smaller one 1 with short rests, built-in graphics only when you're away), then go back to full speed a minute after you step away. Settings › Searching › While I'm using my PC: Gentle, Full speed or Pause Keep searching. (4.93)
+- **Lighter search pages.** PageProof's own search tabs skip videos, web fonts and ads, and search sites open a few seconds apart. A site that stops answering gets normal pages for a day. (4.93)
 
 ## 5. Review the copies found
 
@@ -275,6 +277,7 @@ Last updated: version **4.92.2** (30 Nov 2026).
 - **Social sites paced.** Each social site has a safe pace for all of PageProof (Instagram one page every 30 seconds); a "too many requests" answer makes that site rest 1 hour (up to 12). Searches never wait for it. (4.63.1)
 - **Carries on after an update.** Searches, checks, sweeps and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
 - **Pages open straight away.** Keep searching and All copies show the last numbers and copies at once while fresh ones load, and a slow page shows "Opening …" with a spinner instead of looking frozen. (4.92.2)
+- **Stutter meter.** How PageProof is doing counts any stutter while searching and what was running when it happened (photo checks, graphics card, search tabs, gentle mode). (4.93)
 
 ---
 
@@ -432,3 +435,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.92 | 29 Nov | Check-up: Stolen always shows, matching numbers, register-in-time card, tidier pages |
 | 4.92.1 | 30 Nov | Fix: Red "new copies" dot taken off the toolbar icon |
 | 4.92.2 | 30 Nov | Fix: Keep searching and All copies open straight away, with an "Opening …" spinner when needed |
+| 4.93 | 30 Nov | Searches go gentle while you use your PC, sized to each computer, with a stutter meter |
