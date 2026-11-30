@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.92.1** (30 Nov 2026).
+Last updated: version **4.92.2** (30 Nov 2026).
 
 ---
 
@@ -274,6 +274,7 @@ Last updated: version **4.92.1** (30 Nov 2026).
 - **Copies found stays put.** New copies wait behind a "N new copies came in" button, rows never move under you, and One at a time keeps the copy on screen. (4.60.2)
 - **Social sites paced.** Each social site has a safe pace for all of PageProof (Instagram one page every 30 seconds); a "too many requests" answer makes that site rest 1 hour (up to 12). Searches never wait for it. (4.63.1)
 - **Carries on after an update.** Searches, checks, sweeps and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
+- **Pages open straight away.** Keep searching and All copies show the last numbers and copies at once while fresh ones load, and a slow page shows "Opening …" with a spinner instead of looking frozen. (4.92.2)
 
 ---
 
@@ -430,3 +431,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.91.1 | 26 Nov | Fix: "Worth a look" much rarer, and says why |
 | 4.92 | 29 Nov | Check-up: Stolen always shows, matching numbers, register-in-time card, tidier pages |
 | 4.92.1 | 30 Nov | Fix: Red "new copies" dot taken off the toolbar icon |
+| 4.92.2 | 30 Nov | Fix: Keep searching and All copies open straight away, with an "Opening …" spinner when needed |
