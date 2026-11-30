@@ -265,7 +265,7 @@ const PP_REPORT = (() => {
     if (c(D, 'strain.hic') || c(D, 'strain.gentle')) {
       const h = c(D, 'strain.hic');
       L.push('  PC hiccups noticed (moments the computer was too busy to keep time): ' + num(h) + (h ? ' · longest ' + num((D.x || {})['strain.hicMax'] || 0) + ' ms · while photo checks ran ' + num(c(D, 'strain.hic.checks')) + ', on the graphics card ' + num(c(D, 'strain.hic.gpu')) + ', while a search page opened ' + num(c(D, 'strain.hic.tabs')) + ', while working gently ' + num(c(D, 'strain.hic.gentle')) : ''));
-      L.push('  Worked gently while you used the PC: ' + num(c(D, 'strain.gentle')) + ' times, ' + num(c(D, 'strain.gentleMin')) + ' min · lighter search pages turned off for a site ' + num(c(D, 'strain.lightOff')));
+      L.push('  Worked gently while you used the PC: ' + num(c(D, 'strain.gentle')) + ' times, ' + num(Math.round(c(D, 'strain.gentleSec') / 60 + c(D, 'strain.gentleMin'))) + ' min · lighter search pages turned off for a site ' + num(c(D, 'strain.lightOff')));
     }
     return L;
   }
