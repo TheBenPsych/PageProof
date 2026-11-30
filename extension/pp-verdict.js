@@ -27,7 +27,7 @@ const PP_VERDICT = {
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
   fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo } : null; },
-  // 4.47 (Ben's pick): a Same photo with a thin margin (few matching details, under 85%, or the
+  // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.
   close(l) {
@@ -67,7 +67,7 @@ const PP_VERDICT = {
     // Most of the shared area must line up. Copies with a big headline over them (about 55%)
     // land in Maybe, as do different shots in front of the same logo wall (about 50%).
     if (midOk && l.str >= 0.8 && ((l.pct >= 75 && l.inl >= 15 && l.tiles >= 20) || (l.pct >= 85 && l.inl >= 10))) {
-      // 4.52 (Ben's pick): a Same with under 40 matching details is a Maybe. In Ben's answers every
+      // 4.52 (pick): a Same with under 40 matching details is a Maybe. In the team lead's answers every
       // such Same (mostly small news pictures, 75-98%) was removed; every kept copy had 200 or more.
       // These still get the full-size second look, which makes them Same when it finds enough.
       return l.inl >= FEW_SAME ? 'same' : 'maybe';

@@ -1,6 +1,6 @@
-// Reposts and shares on social media (4.32, Ben).
+// Reposts and shares on social media (4.32).
 // A search engine often links to an ACCOUNT page (facebook.com/SomePage/) when the match is really
-// one post on it, and that post is often only a share or repost of someone else's post. Ben had to
+// one post on it, and that post is often only a share or repost of someone else's post. the team lead had to
 // scroll the page to find it. PageProof now does that scrolling for him:
 //  1. "Link goes to the account page, not the post": the account page is opened in a quiet pinned
 //     tab of your own browser, scrolled, and every post's pictures are lined up with your client's

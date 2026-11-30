@@ -4,7 +4,7 @@ Object.assign(state, { cs: 0, csClients: null, csBusy: '', csTree: new Map(), cs
 
 // ---------------------------------------------------------------- Connect your photos
 const CS_STEPS = ['Install Drive for desktop', 'Stream your files', 'Pick your clients', 'Check and start'];
-// 4.56 (Ben's pick): the folder layout, drawn once and shown in first-time setup and on the
+// 4.56 (pick): the folder layout, drawn once and shown in first-time setup and on the
 // folder step. Made-up names only.
 function ppFolderGuide() {
   const L = (lvl, icon, name, note, cls = '') => `<div class="fl" style="padding-left:${lvl * 22}px"><span class="fi" aria-hidden="true">${icon}</span><span class="fn ${cls}">${name}</span>${note ? `<span class="fnote">${note}</span>` : ''}</div>`;
@@ -204,7 +204,7 @@ async function csInfoOne(rel) {
   if (par) { (par.info = par.info || {})[rel.slice(i + 1)] = info; csCacheSave(); }
   csDraw(true);
 }
-// 4.15 (Ben's idea 14): after you tick a folder, say in plain words how it will be used, and
+// 4.15 (idea 14): after you tick a folder, say in plain words how it will be used, and
 // warn about the usual slips (a year or quarter folder instead of the client, or a big group
 // folder that would become one client). Only folder names are read, never the photos.
 const CS_PART = /^(registered images?|\d{4}|q[1-4]|\d{4}[ _.-]*q[1-4]|q[1-4][ _.-]*\d{4}|quarter ?[1-4]|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*( \d{4})?|\d{1,2}[-_.]\d{1,2}([-_.]\d{2,4})?|\d{4}[-_.]\d{1,2}([-_.]\d{1,2})?)$/i;
@@ -615,7 +615,7 @@ const STATE_TAG = { running: ['Searching', 'ok'], waiting: ['Resting between pho
 // UI overhaul (batch 3): small helpers for Keep searching.
 const kInfo = t => `<span class="kinfo" tabindex="0" role="note" title="${esc(t)}" aria-label="${esc(t)}">ⓘ</span>`;
 const kClock = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-// 4.57 (Ben): search tabs in one separate minimized window (default) or pinned in your own window.
+// 4.57 : search tabs in one separate minimized window (default) or pinned in your own window.
 async function searchPlaceRow() {
   const place = (await api.storage.local.get('ppSearchPlace').catch(() => ({}))).ppSearchPlace === 'pinned' ? 'pinned' : 'window';
   return `<div class="kline"><span class="kl">Where searches run ${kInfo('Separate minimized window: every search tab opens in one small PageProof searching window, kept minimized, so your own window stays clear. It closes with your last browser window. If a search site asks "are you a robot?", that window opens for you. Pinned tabs: search tabs open as small pinned tabs at the left of your own window, like before.')}</span>

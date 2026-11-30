@@ -1,4 +1,4 @@
-// Video controls on Instagram and Facebook Reels (Ben's picks, 2026-11-30). Instagram hides the
+// Video controls on Instagram and Facebook Reels (picks, 2026-11-30). Instagram hides the
 // normal video buttons, so you can't drag to a moment, step back, or stop on the exact frame
 // where a client's photo shows. This puts PageProof's own bar over the video your mouse is on:
 // play / pause, a seek bar, one frame back / on, the time, speed, sound, stop at the end, save

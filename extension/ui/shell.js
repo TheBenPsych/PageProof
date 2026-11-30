@@ -53,7 +53,7 @@ function ppRenderSide(route) {
   // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is three small
   // tiles at the top right of every page (ppPlaceStatus below).
   document.getElementById('side').innerHTML = h;
-  // Check-up fix 13 (Ben, 2026-11-29): the browser tab names the page, so several PageProof tabs
+  // Check-up fix 13 (2026-11-29): the browser tab names the page, so several PageProof tabs
   // can be told apart. Copies found pages also show the new-copies number.
   try {
     const subOf = [].concat(...PP_MENU.map(m => m.subs || [])).find(x => x[1] === route);
@@ -184,7 +184,7 @@ const site = url => { try { return new URL(url).hostname.replace(/^www\./, ''); 
 const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? esc(u) : '#');
 const safeImg = u => (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif|avif);|blob:)/i.test(String(u || '')) ? esc(u) : 'icons/icon48.png');
 
-// ---------- second check-up (Ben's pick 8): keyboard for folds ----------
+// ---------- second check-up (pick 8): keyboard for folds ----------
 // Rows that open or fold something ("1 more from …", client headings) are reached with Tab.
 // Enter or Space works like a click, and the focus comes back to the same row after the page redraws.
 document.addEventListener('keydown', e => {

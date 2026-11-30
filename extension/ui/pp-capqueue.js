@@ -1,4 +1,4 @@
-// Second check-up (Ben's pick 12): "Capture them one by one".
+// Second check-up (pick 12): "Capture them one by one".
 // All evidence (and Copies found › Not finished) shows how many Stolen copies still wait for a
 // capture. This box lists them: tick the pages, type a case number where you have one, press Start.
 // PageProof then opens each page, captures it, saves its evidence pack in Downloads/PageProof/<case>/

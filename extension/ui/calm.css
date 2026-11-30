@@ -2253,14 +2253,14 @@ a.sx-link:hover{text-decoration:underline}
 .sweepfold .sfsites{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sweepfold.open{margin-bottom:8px}
 
-/* Second check-up (Ben's pick 6, 2026-11-29): Clients and photos fits a 1366 px laptop screen.
+/* Second check-up (pick 6, 2026-11-29): Clients and photos fits a 1366 px laptop screen.
    The find box and sort wrap onto a second line, and the columns tighten so names show in full. */
 @media (max-width:1500px){
   .clcmd{flex-wrap:wrap;row-gap:10px}
   .clcmd .wseg button{white-space:nowrap}
   .clh2,.clr2{grid-template-columns:20px minmax(170px,1fr) 56px 150px 76px 52px 70px minmax(120px,.6fr) 92px 14px;gap:12px}
 }
-/* Second check-up (Ben's pick 8): a fold's switch sits over its heading, not inside it. */
+/* Second check-up (pick 8): a fold's switch sits over its heading, not inside it. */
 .sx-hold{position:relative}
 .sx-ghost{display:block;flex-shrink:0;width:120px;height:32px}
 .sx-hold>.sx-ctlout{position:absolute;top:0;right:49px;height:70px;display:flex;align-items:center;gap:12px;z-index:1}

@@ -1,4 +1,4 @@
-// 4.43 Copies found (Ben's picks): rule suggestions above the list, the weak Maybes note and sweeps
+// 4.43 Copies found (picks): rule suggestions above the list, the weak Maybes note and sweeps
 // on Home. The work itself is in fc-rules.js. Loaded after ui/fc-found.js and ui/pp-checkup.js.
 (() => {
   let SUG = [];

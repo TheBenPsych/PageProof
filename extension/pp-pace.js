@@ -1,4 +1,4 @@
-// Site pace and "too many requests" rests (Ben, 2026-11-25: Instagram showed him "HTTP ERROR 429"
+// Site pace and "too many requests" rests (2026-11-25: Instagram showed him "HTTP ERROR 429"
 // on /p/ post links in his own browser, because PageProof had read many Instagram posts in a row).
 //
 // 1. Social sites are read at a safe pace by ALL of PageProof together (search page checks, post
@@ -9,7 +9,7 @@
 //    1 hour the first time, then 2, 4, 8, at most 12 hours if it happens again within a day.
 //    The background page also sees a 429 in your own tabs (Instagram, Facebook, Threads), so when
 //    Instagram is unhappy with you, PageProof backs off too. It clears by itself.
-// 3. 4.94 (Ben, 2026-11-30: detroitnews.com showed "Access Restricted" in his own Edge, while
+// 3. 4.94 (2026-11-30: detroitnews.com showed "Access Restricted" in his own Edge, while
 //    Firefox and an Edge InPrivate window still worked). News sites sit behind robot guards
 //    (Akamai, Cloudflare, DataDome...). Those guards watch how fast one browser on one computer
 //    reads a site. PageProof read news pages and their pictures quickly (several at once, the same
@@ -29,7 +29,7 @@
 (() => {
   const api = globalThis.browser || globalThis.chrome;
   const KEY = 'ppSiteRest';
-  // 4.64 (Ben: "the same rules for other socials"): seconds between two pages of the site, and the
+  // 4.64 ("the same rules for other socials"): seconds between two pages of the site, and the
   // most pages a day, for all of PageProof together. Stricter sites wait longer.
   const S = 1000;
   const GAP = { 'instagram.com': 30 * S, 'threads.net': 30 * S, 'linkedin.com': 30 * S, 'facebook.com': 20 * S, 'x.com': 15 * S, 'tiktok.com': 15 * S, 'pinterest.com': 10 * S, 'tumblr.com': 10 * S, 'youtube.com': 5 * S };

@@ -1,4 +1,4 @@
-// Keep searching in the calm look (batch 5, Ben's picks 1 to 17): four tabs instead of one long
+// Keep searching in the calm look (batch 5, the chosen picks 1 to 17): four tabs instead of one long
 // page. Now (what is being searched, what is next, the search sites, the last searches),
 // Progress (every photo searched once, kept up to date, the last days), Clients (every client)
 // and Settings (Windows-Settings style rows). The workings are the same as before: every switch

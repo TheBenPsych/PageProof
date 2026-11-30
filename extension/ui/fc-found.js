@@ -46,7 +46,7 @@ function loadFC() {
   if (FCD && !FCD_STALE && !FCD_P) return Promise.resolve(FCD);
   return loadFCNow();
 }
-// Ben, 2026-11-30 (All copies was slow to open): Keep searching changes something every minute or so,
+// 2026-11-30 (All copies was slow to open): Keep searching changes something every minute or so,
 // and each change made the next look at All copies read every copy again first. When nothing was
 // answered or hidden on this page since the last read (only background changes), the page now
 // shows that last read at once and draws again when the fresh one is in. An answer or a hide
@@ -252,10 +252,10 @@ function sistersOf(c) {
   if (!xs.length) return null;
   return { owner: o.name, ids: xs.map(x => x.id), sites: [...new Set(xs.map(x => x.site))], same: xs.every(x => x.photo === c.photo) };
 }
-// 4.24 (Ben): website copies show only from the countries you chose (United States and Puerto
+// 4.24 : website copies show only from the countries you chose (United States and Puerto
 // Rico to start). Copies whose country isn't known (most .com sites) always show; social copies
 // are about the account, so the country of the site doesn't hide them.
-// Check-up fix 1 (Ben, 2026-11-29): Stolen copies are never hidden by the country list either.
+// Check-up fix 1 (2026-11-29): Stolen copies are never hidden by the country list either.
 const countryOut = c => !!c.country && c.status !== 'stolen' && !isSoc(c) && !FCD.countries.includes(c.country);
 // A Stolen copy from a country you don't show gets a grey country tag, so you can see why it is there.
 const ctryTag = c => c.status === 'stolen' && c.country && !isSoc(c) && !FCD.countries.includes(c.country) ? `<span class="tag grey ctrytag" title="This country is not on your Showing list. Stolen copies always show.">${esc(c.country)}</span>` : '';
@@ -313,7 +313,7 @@ async function readTheirPage(c, again) {
 }
 // 4.30: is the photo really in the post? Google Lens can show your client's photo next to a
 // Facebook or Instagram link even when the post shows something else (a video, another picture):
-// it matched a picture elsewhere on that page. Only the post's own pictures count (Ben).
+// it matched a picture elsewhere on that page. Only the post's own pictures count .
 // 4.35: first the post's main picture (or video cover) from its public page; if that isn't the
 // photo, the post is opened in your signed-in browser (a quiet pinned tab) and EVERY picture of it
 // is checked, so a photo that is the 3rd picture of an album is not missed. Comments, link
@@ -453,7 +453,7 @@ async function postInBrowser(c, ours) {
     if (PP_SOCIAL.halt.on) return { held: true };
     await new Promise(r => setTimeout(r, 3000));      // the sites draw the post after loading
     const [res] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readPostPicsInTab });
-    // 4.94 (Ben): the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
+    // 4.94 : the post is open anyway, so its hidden date is read too (Facebook sends it with the post).
     await datesFromTab(c, tab.id).catch(() => {});
     const urls = (res && res.result) || [];
     if (!urls.length) return null;                     // signed out, or the post is gone
@@ -477,7 +477,7 @@ async function postCheck(c, opts = {}) {
 }
 async function postCheckNow(c, opts = {}) {
   if (POST_BUSY.has(c.id) || typeof PP_ALIGN === 'undefined') return null;
-  // 4.64 (Ben): the site is resting after "too many requests": checked again after the rest.
+  // 4.64 : the site is resting after "too many requests": checked again after the rest.
   if (globalThis.PP_PACE && PP_PACE.resting(c.url)) { c._paced = true; return null; }
   POST_BUSY.add(c.id);
   let ours = null;
@@ -491,7 +491,7 @@ async function postCheckNow(c, opts = {}) {
       res.pic = pf.pic;
       const m = await lineUpWith(ours, pf.pic);
       if (m) { res.pct = m.pct; res.state = m.state; }
-      // 4.35 (Ben): the main picture is a link preview of another site's article: not a copy.
+      // 4.35 : the main picture is a link preview of another site's article: not a copy.
       if (res.state === 'seen' && (PP_SOCIAL.cardPic(pf.pic) || (pf.card && pf.card.pic === pf.pic))) { res.state = 'card'; res.cardSite = (pf.card && pf.card.site) || ''; }
     }
     // Not the main picture (or no picture readable): look at every picture of the post.
@@ -512,11 +512,11 @@ async function postCheckNow(c, opts = {}) {
     const cc = await FC.DB.get('copies', c.id);
     if (cc) { cc.postChk = res; await FC.DB.put('copies', cc); }
     c.postChk = res; FCD_STALE = true;
-    // Ben (4.30): only the post's own pictures count, never a picture in its comments or links.
+    // (4.30): only the post's own pictures count, never a picture in its comments or links.
     // Removed by itself only when every picture of the post was looked at and none is the photo.
     if (res.state === 'card' && c.status === 'new' && !c.cardV && !/by hand/.test(c.by || '')) await cardRemove(c);
     else if (c.status === 'new' && !/by hand/.test(c.by || '') && ((res.state === 'notSeen' && res.browser === 'notSeen' && notInPost(c))
-      // 4.52 (Ben): a post whose cover is another picture stays only if the post check finds the photo.
+      // 4.52 : a post whose cover is another picture stays only if the post check finds the photo.
       || (c.cover && res.state !== 'seen' && !/^https?:/i.test(c.img || '')))) {
       await FC.answer([c.id], 'removed', { removedBy: 'postcheck' });
       c.status = 'removed'; c.removedBy = 'postcheck';
@@ -527,7 +527,7 @@ async function postCheckNow(c, opts = {}) {
     POST_BUSY.delete(c.id);
   }
 }
-// 4.35 (Ben): only a link preview card of another site's article (LinkedIn, X, Facebook shares).
+// 4.35 : only a link preview card of another site's article (LinkedIn, X, Facebook shares).
 const cardSiteOf = c => (c.postChk && c.postChk.cardSite) || (c.pf && c.pf.card && c.pf.card.site) || '';
 const linkCardOf = c => isSoc(c) && (PP_SOCIAL.cardPic(c.img) || (c.postChk && c.postChk.state === 'card') || (c.pf && c.pf.card && c.pf.card.only && c.pf.card.pic && c.pf.card.pic === c.img) ? (PP_SOCIAL.cardPic(c.img) || PP_SOCIAL.cardPic(c.postChk && c.postChk.pic) || 'link preview') : '');
 const LINK_CARD = c => `The photo is only in a link preview: the post shares ${cardSiteOf(c) ? 'an article from ' + cardSiteOf(c) : 'another site\'s article'}, and ${platOf(c).name} shows that article's picture in a card. The account didn't post the photo itself.${c.removedBy === 'linkcard' ? ' So PageProof moved it to Removed. Put it back if the photo is also posted in the post.' : ''}`;
@@ -586,7 +586,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
         ${pf.yt || pf.embedPost ? `<dt>Embeds</dt><dd>${[pf.yt ? 'YouTube video' : '', pf.embedPost ? 'Social media post' : ''].filter(Boolean).join(', ')} on the page${pf.imgFound ? ' (the photo itself is on the page too)' : ''}</dd>` : ''}
       </dl><span class="faint" style="font-size:12px">Read ${shortDate(pf.at).toLowerCase()} · <a href="#" data-act="readpage">Read again</a></span>`}
   </section>`,
-    // No publish date (an odd file name): no damages section at all (Ben, 2026-11-23).
+    // No publish date (an odd file name): no damages section at all (2026-11-23).
     damages: dmg ? `<section class="dsec"><div class="dsh">Dates and damages</div>
     <dl class="facts" style="margin:0">
       <dt>Published</dt><dd><b>${PP_CHECKS.fmt(pub.date)}</b><br><span class="muted" style="font-size:12.5px">From ${esc(pub.from)}</span></dd>
@@ -856,7 +856,7 @@ const flagWords = c => {
 };
 // The row's lined-up columns (4.7). You pick which show (Columns menu); narrow windows drop the
 // least needed ones by themselves.
-// Check-up fix 9 (Ben, 2026-11-29): short words that fit the How it's used column (the full words show on hover).
+// Check-up fix 9 (2026-11-29): short words that fit the How it's used column (the full words show on hover).
 const USE_SHORT = { copied: 'On their site', embedded: 'Embed', social: 'Social post', shop: 'Shop or ad', unknown: 'Not known' };
 const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['posted', 'Posted (social media)'], ['found', 'Found']];
 // UI overhaul: one coloured pill instead of the old number + thin bar. Green = almost surely the same photo.
@@ -922,7 +922,7 @@ function fillCountriesSoon() {
     }
   })().catch(e => console.warn('PageProof country:', e)).finally(() => { CC_BUSY = false; });
 }
-// 4.60 (Ben): the list stays put while you look at it. What is on screen is remembered (which
+// 4.60 : the list stays put while you look at it. What is on screen is remembered (which
 // copies, in which order). A redraw then never adds new copies (they wait behind the "N new
 // copies" button), never re-sorts, and a redraw nobody clicked for (Keep searching, a background
 // check) leaves a row in place even when its details changed. Your own answers and hides still
@@ -1004,7 +1004,7 @@ V.found = async () => {
   if (!social && (state.fView === 'account' || state.sView === 'accounts')) { state.fView = 'client'; state.sView = 'copies'; }
   if (social && state.fView === 'owner') state.fView = 'account';
   const sorters = { act: (a, b) => actScore(b) - actScore(a), pct: (a, b) => (b.pct || 0) - (a.pct || 0), risk: (a, b) => ({ sus: 2, watch: 1, ok: 0 }[b.risk.level] - { sus: 2, watch: 1, ok: 0 }[a.risk.level]), newest: (a, b) => (b.firstSeen || '').localeCompare(a.firstSeen || ''), pop: (a, b) => (b.popL - a.popL) || ((a.pop || 9e9) - (b.pop || 9e9)) || actScore(b) - actScore(a), fol: (a, b) => (folOf(b) ?? -1) - (folOf(a) ?? -1) || actScore(b) - actScore(a) };
-  // 5d (Ben): copies on a site whose company is "Not a viable entity" go to the bottom.
+  // 5d : copies on a site whose company is "Not a viable entity" go to the bottom.
   const low = c => (typeof ppEntLow === 'function' && ppEntLow(c) ? 1 : 0), srt = sorters[state.fSort] || sorters.act;
   let rows = all.filter(c => passMain(c) && passStatus(c)).sort((a, b) => low(a) - low(b) || srt(a, b));
   rows = holdRows(rows, draw);
@@ -1016,7 +1016,7 @@ V.found = async () => {
     const m = by(c => c.clientName || 'Client unknown');
     for (const [k, xs] of [...m.entries()].sort((a, b) => (a[0] === 'Client unknown') - (b[0] === 'Client unknown') || a[0].localeCompare(b[0]))) {
       const cl = FCD.clients.get(k);
-      // Second check-up (Ben's pick 1): the heading is drawn after weak Maybes have moved to their own
+      // Second check-up (pick 1): the heading is drawn after weak Maybes have moved to their own
       // fold at the bottom, so it counts only the copies under it and says where the rest went.
       groups.push(['cc:' + k, (ys, weakN) => `${k === 'Client unknown' ? '<span class="cav grey" aria-hidden="true">?</span>' : avatar(k)}<b class="gname"${k === 'Client unknown' ? ' style="color:var(--warn)"' : ''}>${cl && cl.priority ? '<span style="color:var(--warn)">★</span> ' : ''}${esc(k)}</b><span class="gchip">${plural(new Set(ys.map(x => x.photo)).size, 'photo')}</span><span class="gchip">${plural(ys.length, 'copy', 'copies')}</span>${weakN ? `<span class="gchip gweak">+${plural(weakN, 'weak Maybe')} at the bottom</span>` : ''}`, xs, 'client']);
     }
@@ -1046,7 +1046,7 @@ V.found = async () => {
         : `<span class="oav grey">?</span><div style="min-width:0"><b class="gname">Other sites</b><div class="faint">${plural(sites.size, 'site')} with no shared owner found</div></div>`, xs, true]);
     }
   } else groups.push(['', '', rows, false]);
-  // 4.52 (Ben's pick): website Maybes under 60% were all removed by hand (none of about 85 kept),
+  // 4.52 (pick): website Maybes under 60% were all removed by hand (none of about 85 kept),
   // so they fold into one "Weak Maybes" heading at the bottom, closed until clicked.
   if (!social) {
     const weak = [];
@@ -1057,7 +1057,7 @@ V.found = async () => {
       groups.push(['weak', `<b class="gname">Weak Maybes</b><span class="faint">Under ${WEAK_MAYBE}% lines up. You have removed nearly all of these before.</span>`, weak, true]);
     }
   }
-  // Check-up fix 10 (Ben, 2026-11-29): the Damages column hides itself when no copy in the list has a value.
+  // Check-up fix 10 (2026-11-29): the Damages column hides itself when no copy in the list has a value.
   DMG_EMPTY = !groups.some(g => (g[2] || []).some(c => dmgCell(c)));
   const list = [];
   let shown = 0, body = '';
@@ -1154,7 +1154,7 @@ V.found = async () => {
   // 4.11: the old big number cards are now small Quick filter buttons. Solid blue with a tick = on.
   const qf = (label, n, on, act, v, col) => `<button class="qf${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${on ? '<span class="tick" aria-hidden="true">✓</span>' : col ? `<i style="background:var(--${col})"></i>` : ''}${label} <span class="num">${n}</span></button>`;
   const fresh = c => c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime();
-  // Second check-up (Ben's pick 2): each quick filter number is how many copies it would show right
+  // Second check-up (pick 2): each quick filter number is how many copies it would show right
   // now, with the search box, the client, the other filters and the tab you are on, not every new copy.
   const qn = patch => { const old = {}; for (const k of Object.keys(patch)) { old[k] = state[k]; state[k] = patch[k]; } try { return all.filter(c => passMain(c) && passStatus(c)).length; } finally { Object.assign(state, old); } };
   return `${foundHead(bigTabs, nNew ? `<a class="btn primary" href="#review?kind=${state.fTab}">One at a time (${nNew})</a>` : '')}
@@ -1251,7 +1251,7 @@ function siteStrip(base, xs) {
   return `<div class="strip"><div class="sname"><b class="gname">${esc(base)}</b>${c.country ? `<span class="tag grey">${esc(c.country)}</span>` : ''}${worst !== 'ok' ? `<span class="tag ${worst === 'sus' ? 'bad' : 'warn'}">${RISK[worst][0]}</span>` : ''}${o && o.real ? `<span class="tag blue" title="Site owner">${esc(o.name)}</span>` : ''}<span class="faint">${esc(uses)} · ${plural(new Set(xs.map(x => x.photo)).size, 'of your photos', 'of your photos')}</span></div>
     <div class="sbtns"><a class="btn sm" href="${safeUrl('https://' + base)}" target="_blank" rel="noreferrer" data-act="openlink">Home page</a><button class="btn sm" data-act="stripok" data-v="${esc(c.id)}">Approve site</button>${RS_LISTS.wholeSocial(base) ? '' : `<button class="btn sm" data-act="hidesite" data-v="${esc(base)}">Hide site</button>`}<button class="btn sm" data-act="gowho" data-v="${esc(c.id)}">Who's behind it</button></div></div>`;
 }
-// 4.43 (Ben's picks): which copies share a row. Same page (2+ of your photos on it), else the same
+// 4.43 (picks): which copies share a row. Same page (2+ of your photos on it), else the same
 // story (same headline on 3+ sites, found within 3 days). Returns copy id -> row key.
 const storyKey = t => { const s = String(t || '').split(/\s[|–—-]\s|\s·\s/)[0].toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); return s.split(' ').length >= 4 && s.length >= 20 ? s : ''; };
 function pageStoryKeys(xs) {
@@ -1386,7 +1386,7 @@ async function answerCopies(ids, status, label) {
   if (status !== 'new') fastCheck(ids, status);
   return h;
 }
-// 4.15 (Ben's idea 10): racing through answers can hit the wrong copy. After 12 answers in 20
+// 4.15 (idea 10): racing through answers can hit the wrong copy. After 12 answers in 20
 // seconds, offer one quick look at them (at most once every 3 minutes). Nothing is changed by itself.
 const FAST = { list: [], shownAt: 0 };
 function fastCheck(ids, status) {
@@ -1440,7 +1440,7 @@ async function undoLast() {
 }
 function toastUndo(msg) { toast(msg, undoLast); }
 
-// "Stop searching this photo" (Ben 4.52): a client photo nobody wants searched any more. Keep
+// "Stop searching this photo" (4.52): a client photo nobody wants searched any more. Keep
 // searching and Today's 50 skip it from now on; the copies already found stay. Undo (U) or
 // Clients and photos › the client's photos turn it back on.
 const isStopped = c => { const p = FCD && FCD.photos.get(c.photo); return !!(p && p.stopped); };
@@ -1464,7 +1464,7 @@ function stopBtn(c) {
     : `<button class="btn" data-act="stopphoto" data-v="${esc(c.id)}" title="${esc(STOP_TIP)}">${ic('pause', 16)} Stop searching this photo</button>`;
 }
 // Before a photo stops being searched: a box that says what will happen, and a tick to say
-// you understand (Ben). Resolves true only when ticked and confirmed.
+// you understand . Resolves true only when ticked and confirmed.
 function askStop(names, pic, cnt = {}) {
   return new Promise(res => {
     const n = names.length, one = n === 1;
@@ -1543,7 +1543,7 @@ async function drawerVerdict2(status, id, c) {
   await inTurn(async () => {
     await answerCopies([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
-    // 4.63 (Ben): Stolen keeps this copy open and its claim steps start right here. The next copy
+    // 4.63 : Stolen keeps this copy open and its claim steps start right here. The next copy
     // opens after Sent to legal or Finish later.
     if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
     else if (state.open === id) state.open = nextId;
@@ -2000,7 +2000,7 @@ async function ownerSummary(site) {
 }
 
 // ---------------------------------------------------------------- Review new copies
-// 4.56 (Ben): One at a time can show Websites only, Social media only, or All. The choice is remembered.
+// 4.56 : One at a time can show Websites only, Social media only, or All. The choice is remembered.
 const RV_KINDS = [['all', 'All'], ['web', 'Websites'], ['social', 'Social media']];
 const rvKindOk = (c, k = state.rvKind) => k === 'web' ? !isSoc(c) : k === 'social' ? isSoc(c) : true;
 function setRvKind(k) {
@@ -2148,7 +2148,7 @@ Object.assign(ACTS, {
       if (v === 'stolen') { v = await ruleGate(c); if (!v) return; }
       await answerCopies([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
-      // 4.63 (Ben, 2a): Stolen opens the same claim steps; Sent to legal or Finish later comes back here.
+      // 4.63 (2a): Stolen opens the same claim steps; Sent to legal or Finish later comes back here.
       if (v === 'stolen') { state.open = c.id; state.clBack = 'review'; state.clNext = ''; state.clOpenStep = ''; state.dTab = 'sum'; toastUndo(c.site + ' marked stolen. Finish the claim steps here.'); location.hash = 'found'; return; }
       toastUndo(c.site + ' ' + VERB[v] + '.');
       await render(true);

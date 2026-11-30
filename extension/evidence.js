@@ -161,7 +161,7 @@ const PP_EVIDENCE = (() => {
       copy.pic && copy.pic.url ? ['Their picture', { t: (copy.pic.slide && copy.pic.slide.n ? 'Slide ' + copy.pic.slide.n + (copy.pic.slide.of ? ' of ' + copy.pic.slide.of : '') + ':  ' : '') + copy.pic.url, mono: true, max: 3 }] : null,
       copy.pic && copy.pic.exp ? ['', { t: 'The site signs this picture link, so it stops working on ' + dayText(copy.pic.exp) + '. The picture as downloaded today is fingerprinted below.', color: MUTED }] : null,
       copy.acct && copy.acct.handle ? ['Posted by', { t: (copy.acctInfo && copy.acctInfo.ok && copy.acctInfo.name && copy.acctInfo.name !== copy.acct.handle ? copy.acctInfo.name + ' (' + copy.acct.handle + ')' : copy.acct.handle) + (copy.acct.url ? '  ' + copy.acct.url : ''), mono: true, max: 2 }] : null,
-      // 4.94 (Ben): when the post went up, and how PageProof knows (Facebook and LinkedIn hide it).
+      // 4.94 : when the post went up, and how PageProof knows (Facebook and LinkedIn hide it).
       ...postedRows(copy),
       copy.acctInfo && copy.acctInfo.ok ? ['The account', { t: [
         copy.acctInfo.followers != null ? copy.acctInfo.followers.toLocaleString('en-US') + ' ' + copy.acctInfo.fw + ' on ' + dayText(copy.acctInfo.at) : '',
@@ -210,7 +210,7 @@ const PP_EVIDENCE = (() => {
       ['Their copy (today)', copyNow ? { t: copyNow.sha + (copyNow.which === 'preview' ? '  (the search site\'s preview: the full picture would not download)' : ''), mono: true } : { t: 'Could not be downloaded when this report was made', color: MUTED }],
       copyNow ? ['Downloaded from', { t: copyNow.src.startsWith('data:') ? '(shown inside the search page)' : copyNow.src, mono: true, max: 2 }] : null,
     ]);
-    // 4.47 (Ben's pick): page 2, the match itself.
+    // 4.47 (pick): page 2, the match itself.
     let ov = null;
     if (copyNow && opts.overlay !== false) { try { ov = await matchPage(ours, copyNow.bmp, copy, id, opts); } catch (e) { console.warn('PageProof: no match picture', e); } }
     // Footer.
@@ -222,7 +222,7 @@ const PP_EVIDENCE = (() => {
     return { canvas: c, id, credit: cr, copySha: copyNow && copyNow.sha, match: ov };
   }
 
-  // 4.47 (Ben's pick): the match picture. Your client's photo with their copy laid over it in the
+  // 4.47 (pick): the match picture. Your client's photo with their copy laid over it in the
   // same place (the Compare line-up, worked out again here at full size), the matching details
   // marked and the shared area outlined, and one plain sentence under it. Returns
   // { canvas, details, pct } or null when the two can't be lined up.

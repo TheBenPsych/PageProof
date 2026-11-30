@@ -1,4 +1,4 @@
-// 4.43 Copies found helpers (mechanics review, Ben's picks from batch 2). Loaded after fc-store.js.
+// 4.43 Copies found helpers (mechanics review, the chosen picks from batch 2). Loaded after fc-store.js.
 //  1. Rule suggestions from your answers: 5+ copies removed on one site this month (none Stolen)
 //     -> "Hide this site?"; 3+ copies of one client marked Licensed on one site -> "Approve it for
 //     this client?". Each can be undone, put off for a week, or never asked again.

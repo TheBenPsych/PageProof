@@ -1,4 +1,4 @@
-// Hidden post dates (4.94, Ben's picks 1-10, 2026-11-30).
+// Hidden post dates (4.94, the chosen picks 1-10, 2026-11-30).
 // Facebook Reels and LinkedIn hide when a post went up ("1y", or nothing at all). The date still
 // exists, and PageProof reads it from places anyone can check again:
 //  - LinkedIn, X and TikTok: the post number in the link. These sites build every post number

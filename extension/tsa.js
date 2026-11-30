@@ -8,7 +8,7 @@ const PP_TSA = (() => {
     { name: 'Sectigo', file: 'sectigo', url: 'http://timestamp.sectigo.com' },
     { name: 'FreeTSA', file: 'freetsa', url: 'https://freetsa.org/tsr' }
   ];
-  // Spares (4.39, Ben's pick): asked only when one of the three above still has no answer after
+  // Spares (4.39, the chosen pick): asked only when one of the three above still has no answer after
   // two more tries, so a pack is not left with fewer stamps because one service was slow.
   const SPARES = [
     { name: 'GlobalSign', file: 'globalsign', url: 'http://timestamp.globalsign.com/tsa/r6advanced1' },

@@ -1,4 +1,4 @@
-// The stutter meter (Ben's pick, 2026-11-30). Ticks every 100 ms and tells the search page when a
+// The stutter meter (pick, 2026-11-30). Ticks every 100 ms and tells the search page when a
 // tick came late, which happens when the computer is too busy to keep time: the moments people
 // feel as a hiccup. A worker is used because the browser slows down a hidden page's own timers
 // on purpose (that would look like a hiccup every second). Nothing else is measured or sent.

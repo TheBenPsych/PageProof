@@ -1,5 +1,5 @@
 // Their picture's own web address (the "picture link") for a copy, and TikTok photo posts.
-// Ben: every match should carry the address of the picture itself, not only the page, and for a
+// every match should carry the address of the picture itself, not only the page, and for a
 // TikTok slideshow the address of the one slide that is the client's photo ("Slide 3 of 4").
 // Uses bitmapOf, ourBlob and FCD from fc-found.js.
 

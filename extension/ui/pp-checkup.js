@@ -1,4 +1,4 @@
-// 4.39 safety nets on Home (Ben's picks):
+// 4.39 safety nets on Home (picks):
 //  - Check-up after every update: about a minute after a new version first opens, PageProof
 //    quietly checks the photo checker (built-in test), opening one Drive photo, saving to the
 //    browser, the timestamp services and the three search sites' pages (opened, never searched).

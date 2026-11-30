@@ -1,4 +1,4 @@
-// Second check-up (Ben's pick 13): the Case binder.
+// Second check-up (pick 13): the Case binder.
 // All evidence › Group: Case number has a "Case binder (PDF)" button on each case heading. It makes
 // one PDF index for the lawyer: page 1 lists every evidence pack of the case as Exhibit A, B, C…
 // (site and address, capture time, Capture ID, the zip's fingerprint and its trusted timestamps),
