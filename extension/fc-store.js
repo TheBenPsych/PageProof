@@ -726,9 +726,16 @@ const FC = (() => {
         } catch (e) {
           if (tries >= 1) {
             cf.errors = (cf.errors || 0) + 1;
-            // 4.51.1: say what Drive actually answered ("[object DOMException]" told nothing). A very
-            // long folder path (Windows stops at about 260 letters) is the usual cause.
-            console.warn('PageProof could not read a folder: ' + ((e && e.name) || 'Error') + (e && e.message ? ' (' + e.message + ')' : '') + '. Left out: ' + rel);
+            // 4.51.1: say what Drive actually answered ("[object DOMException]" told nothing).
+            // Full check (2026-11-30): also say WHY, and keep the folder for Home's "Google Drive
+            // can't open N folders" line. The usual causes are Windows limits, not PageProof: a
+            // folder whose name ends in a dot or a space (Drive allows it, Windows can't open it)
+            // or a folder address longer than Windows' 260 letters. The folder's name is no longer
+            // written in the warning (Save stats for Claude keeps no folder names).
+            const name = String(dir.name || rel.split('/').pop() || ''), len = (cf.driveLabel || '').length + 1 + rel.length;
+            const why = /[. ]$/.test(name) ? 'dot' : len > 245 ? 'long' : (e && e.name === 'NotFoundError') ? 'gone' : 'other';
+            (cf.badDirs || (cf.badDirs = [])).push({ rel, why, len });
+            console.warn('PageProof could not read a folder: ' + ((e && e.name) || 'Error') + ' · ' + ({ dot: 'name ends in a dot or space', long: 'address about ' + len + ' letters long', gone: 'moved or deleted while reading', other: 'Drive did not answer' })[why] + ' · ' + (depth + 1) + ' folders deep');
             return;
           }
           await new Promise(r => setTimeout(r, 1500));
@@ -815,6 +822,7 @@ const FC = (() => {
       if (st !== 'granted') return { state: st };
       const folders = await clientFolders();
       await joinYearClients(folders).catch(e => console.warn('PageProof joining year clients:', e));
+      const driveLabel = String((await drive()).label || '');
       const alias = (await meta.get('photoAlias')) || {};
       const pres = [];
       const known = new Map((await DB.all('clients')).map(c => [c.name, c]));
@@ -826,7 +834,10 @@ const FC = (() => {
         cf.check = check;
         const old = known.get(cf.name);
         const client = { name: cf.name, folder: cf.folder, rel: cf.rel, baseName: cf.baseName, extra: !!cf.extra, searching: old ? old.searching : null, priority: old ? !!old.priority : false,
-          photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched };
+          photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
+          // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
+          // couldn't open were dropped by every read of the folders, so an approved account came back.
+          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [] };
         if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
@@ -839,7 +850,7 @@ const FC = (() => {
         // hourly look at this and last quarter. Before, such a client only ever showed its two
         // newest quarters until the weekly check, which itself waits a week after setup.
         const fullC = full || !(old && old.scanned);
-        cf.errors = 0;
+        cf.errors = 0; cf.badDirs = []; cf.driveLabel = driveLabel;
         const pre = 'd:' + (cf.extra ? '+' : '') + cf.rel + '/';
         pres.push(pre);
         const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [];
@@ -892,6 +903,8 @@ const FC = (() => {
         } else client.photos = (old ? old.photos : 0) + mineNew;
         if (fullC) client.scanned = new Date().toISOString();
         client.readErrors = cf.errors || 0;
+        // The hourly look only opens the newest folders, so it keeps what the last full read found.
+        client.badDirs = (fullC ? cf.badDirs : [...cf.badDirs, ...client.badDirs]).filter((d, i, a) => a.findIndex(x => x.rel === d.rel) === i).slice(0, 20);
         total += client.photos;
         await DB.put('clients', client);
         // 4.47.4: each client's photos show on the open pages as soon as that client is read
@@ -949,6 +962,8 @@ const FC = (() => {
     return put.length;
   }
   async function missingPicks() { return (await meta.get('missingPicks')) || []; }
+  // Full check (2026-11-30): folders Google Drive could not open on the last read, for Home.
+  async function unreadFolders() { const out = []; for (const c of await DB.all('clients')) for (const d of c.badDirs || []) out.push({ client: c.name, ...d }); return out; }
   // 4.42 (pick): new client folders. Once a week the first two levels of the top folder are
   // listed (names only, nothing inside is read) and compared with last week. A new folder that
   // isn't ticked (or inside a ticked one) and has no client_info_ignore.txt shows on Home.
@@ -2898,7 +2913,7 @@ const FC = (() => {
   }
 
   return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
-    regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
