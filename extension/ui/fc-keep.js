@@ -218,7 +218,7 @@ V.keep = async () => {
     }
     const fiftyCard = `<section class="card kfifty" id="keepFifty"><div class="kh2">Today's ${k.perDay}${fifty ? ' <span class="ktag ok">Running now</span>' : ''}</div>
       ${fifty && fiftyJob ? `<div class="kf1">${kRing2(fiftyJob.total ? fiftyJob.done / fiftyJob.total : 0, 56, 6, Math.round(fiftyJob.total ? fiftyJob.done / fiftyJob.total * 100 : 0) + '%', fiftyJob.done + ' of ' + fiftyJob.total + ' done')}<span><b>${fiftyJob.done} of ${fiftyJob.total} photos searched</b><span>${fiftyJob.left ? 'About ' + fiftyJob.left + ' left' : 'Finishing up'} · <a href="#searches">See it in All searches</a></span></span></div>`
-      : `<div class="kf1">${kSq(KC.blue, KI.cal, 44)}<span><b>${esc(nextStart)}</b><span>${k.fiftyAuto ? 'Starts by itself on weekdays · ' : ''}${k.perDay} photos · ${k.fiftyWhich === 'first' ? 'Never searched first' : 'Next in line'}</span></span></div>`}
+      : `<div class="kf1">${kSq(KC.blue, KI.cal, 44)}<span><b>${esc(nextStart)}</b><span>${k.fiftyAuto ? 'Starts by itself on weekdays · ' : ''}${k.perDay} photos · ${k.fiftyWhich === 'first' ? 'Never searched first' : 'Usual order'}</span></span></div>`}
       <p class="kmuted">A bigger batch in the background. Takes ${esc(hw.limits.fifty)} on this computer. Keep searching goes at half speed while it runs.</p>
       <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="Today\'s check is already running. It carries on by itself."' : ''}>${KI.play}Check ${k.perDay} now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
     let extras = '';
@@ -340,7 +340,7 @@ V.keep = async () => {
         <div class="kgh">Today's ${k.perDay}</div>
         <section class="card kgroup">
           ${row(KC.blue, KI.num, 'How many', 'A bigger batch, in the background', `<select data-act="keepnum" data-v="perDay" aria-label="How many photos">${[10, 25, 50, 75, 100].map(n => `<option value="${n}" ${k.perDay === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
-          ${row(KC.blue, KI.list, 'Which photos', 'Next in line, or never-searched photos first', kSeg('Which photos', 'fiftywhich', [['next', 'Next in line'], ['first', 'Never searched first']], k.fiftyWhich === 'first' ? 'first' : 'next'))}
+          ${row(KC.blue, KI.list, 'Which photos', `<strong>Usual order:</strong> the photos Keep searching would do next, with 1 in ${share} never searched before.<br><strong>Never searched first:</strong> only photos never searched yet, until none are left.<br>⚑ High priority photos always go first.`, kSeg('Which photos', 'fiftywhich', [['next', 'Usual order'], ['first', 'Never searched first']], k.fiftyWhich === 'first' ? 'first' : 'next'))}
           ${row(KC.blue, KI.cal, 'Start by itself every weekday', 'Keep searching goes at half speed while it runs', `<input type="time" class="kdate" value="${esc(k.fiftyTime)}" data-act="keeptime" aria-label="Start time">${kSwitch('data-act="keepauto"', k.fiftyAuto, 'Start by itself every weekday')}`)}
         </section>
       </div></div>`;
