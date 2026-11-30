@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.93.1** (30 Nov 2026).
+Last updated: version **4.93.2** (30 Nov 2026).
 
 ---
 
@@ -438,3 +438,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.92.2 | 30 Nov | Fix: Keep searching and All copies open straight away, with an "Opening …" spinner when needed |
 | 4.93 | 30 Nov | Searches go gentle while you use your PC, sized to each computer, with a stutter meter |
 | 4.93.1 | 30 Nov | Fix: No more "inline event handler" errors on the extensions page |
+| 4.93.2 | 30 Nov | Fix: Stats count every searched photo, gentle minutes and graphics kind fixed |
