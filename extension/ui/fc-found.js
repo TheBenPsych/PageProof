@@ -40,6 +40,10 @@ function regSync(p, regs) {
 // click in between still finds its copy.
 let FCD_GEN = 0, FCD_P = null, FCD_AT = -1;   // FCD_AT = FCD_GEN when FCD was read
 function dropFC() { FCD_GEN++; FCD_STALE = true; }
+// 4.97 (2026-11-30: Stolen, Licensed and Stop searching felt slow): after one of your own
+// answers is saved, the list in memory already has it (markNow changed it there), so the page may
+// keep showing that list at once while a fresh one is read behind it.
+function dropFCKept() { const ok = FCD_AT === FCD_GEN; dropFC(); if (ok) FCD_AT = FCD_GEN; }
 function loadFC() {
   // While a read is under way, wait for it: FCD is still the old list until that read lands
   // (answering fast on a big library could otherwise draw the copy you just answered again).
@@ -66,7 +70,12 @@ function loadFCNow() {
       for (;;) {
         const gen = FCD_GEN; FCD_STALE = false;
         const d = await readFC();
-        if (gen === FCD_GEN) { FCD = d; FCD_AT = gen; return d; }
+        if (gen === FCD_GEN) {
+          // A read that started before a click lands after it: the answers still being saved win.
+          if (PEND.size) for (const c of d.copies) if (PEND.has(c.id)) c.status = PEND.get(c.id);
+          for (const [id, on] of PEND_STOP) { const ph = d.photos.get(id); if (ph) { if (on) ph.stopped = ph.stopped || new Date().toISOString(); else delete ph.stopped; } }
+          FCD = d; FCD_AT = gen; return d;
+        }
       }
     } finally { FCD_P = null; }
   })();
@@ -1333,6 +1342,7 @@ const VERB = { stolen: 'marked stolen', licensed: 'marked licensed', removed: 'r
 // in between already leaves the row out.
 const PEND = new Map();          // copy id -> its new answer
 const PEND_HIDE = new Set();     // hidden-site entries
+const PEND_STOP = new Map();     // photo id -> stopped (true) or searched again (false), still being saved
 let PEND_ARR = [];               // the same, as a list for RS_SITE.entryFor (a new list each change)
 const pendHide = (entries, on) => { for (const e of entries) on ? PEND_HIDE.add(e) : PEND_HIDE.delete(e); PEND_ARR = [...PEND_HIDE]; };
 // Answers and hides are saved one after the other, in the order they were clicked. None is
@@ -1358,11 +1368,11 @@ function markNow(ids, status) {
   if (FCD) for (const c of FCD.copies) if (set.has(c.id)) c.status = status;
   dropRows(set);
 }
-async function answerCopies(ids, status, label) {
-  markNow(ids, status);
+async function answerCopies(ids, status, label, h0) {
+  if (!h0) markNow(ids, status);       // answerQuick already did it at the click
   let undo;
   try { undo = await FC.answer(ids, status === 'new' ? 'new' : status); }
-  finally { for (const id of ids) if (PEND.get(id) === status) PEND.delete(id); dropFC(); }
+  finally { for (const id of ids) if (PEND.get(id) === status) PEND.delete(id); dropFCKept(); }
   // Licensed: this site may use this client's photos, so later copies there are licensed too.
   let undoLic = null;
   if (status === 'licensed') {
@@ -1381,10 +1391,41 @@ async function answerCopies(ids, status, label) {
   }
   // 4.42 hot shoots: the rest of that shoot is searched next (Undo puts them back in line too).
   if (undo && undo.hot) label += ' · ' + undo.hot + (undo.hot === 1 ? ' photo' : ' photos') + ' from the same shoot go next';
-  const h = { label, undo: async () => { await undo(); if (undoLic) await undoLic(); }, open: ids.length === 1 ? ids[0] : '' };
+  const real = async () => { await undo(); if (undoLic) await undoLic(); };
+  // answerQuick put its Undo entry in the list at the click; it now knows how to undo.
+  if (h0) { h0.label = label; h0.real = real; if (status !== 'new') fastCheck(ids, status); return h0; }
+  const h = { label, undo: real, open: ids.length === 1 ? ids[0] : '' };
   HIST.push(h);
   if (status !== 'new') fastCheck(ids, status);
   return h;
+}
+// 4.97 (2026-11-30): an answer shows at once. The row leaves (or the next copy opens) the
+// moment you click, Undo is ready straight away, and the saving happens behind, in click order.
+// If the save fails, the copy goes back the way it was and a note says so.
+function answerQuick(ids, status, label, then) {
+  ids = [...new Set(ids)];
+  const prev = new Map();
+  if (FCD) for (const c of FCD.copies) if (ids.includes(c.id)) prev.set(c.id, { status: c.status, skipped: c.skipped });
+  if (status === 'skip' && FCD) { const now = new Date().toISOString(); for (const c of FCD.copies) if (prev.has(c.id)) c.skipped = now; }
+  markNow(ids, status);
+  // Undo pressed before the save is done waits for it (both go through inTurn, in order).
+  const h = { label, open: ids.length === 1 ? ids[0] : '', undo: async () => { if (h.real) await h.real(); } };
+  HIST.push(h);
+  return inTurn(async () => {
+    let r;
+    try { r = await answerCopies(ids, status, label, h); }
+    catch (e) { answerFailed(ids, status, prev, h, e); return; }
+    if (then) await then(r);
+  });
+}
+function answerFailed(ids, status, prev, h, e) {
+  const i = HIST.indexOf(h); if (i >= 0) HIST.splice(i, 1);
+  for (const id of ids) { if (PEND.get(id) === status) PEND.delete(id); USER_DONE.delete(id); }
+  if (FCD) for (const c of FCD.copies) if (prev.has(c.id)) Object.assign(c, prev.get(c.id));
+  dropFC();
+  console.error(e);
+  toast('That answer could not be saved (' + ((e && e.message) || e) + '). ' + (ids.length === 1 ? 'The copy is' : 'The copies are') + ' back the way ' + (ids.length === 1 ? 'it was' : 'they were') + '. Try again.');
+  if (state.shown === 'found' || state.shown === 'review') render(true);
 }
 // 4.15 (idea 10): racing through answers can hit the wrong copy. After 12 answers in 20
 // seconds, offer one quick look at them (at most once every 3 minutes). Nothing is changed by itself.
@@ -1514,11 +1555,37 @@ async function stopPhoto(copyId) {
     const i = LIST.indexOf(state.open), other = x => { const o = FCD.copies.find(y => y.id === x); return o && !mine(o); };
     nextId = LIST.slice(i + 1).find(other) || LIST.slice(0, Math.max(0, i)).reverse().find(other) || '';
   }
-  const undo = await FC.setStopped(ids, on);
-  const name = c.photoName || p.name, moved = undo.moved || 0;
-  HIST.push({ label: (on ? 'stopped searching ' : 'searching again ') + name, undo, open: wasOpen || '' });
-  dropFC();
+  // 4.97 (2026-11-30): the matches move and the next copy shows at once; the save follows
+  // behind, in turn with your answers. In One at a time the next match shows straight away.
+  const moving = FCD.copies.filter(x => mine(x) && (on ? ['new', 'later'].includes(x.status) : x.status === 'removed' && x.removedBy === 'stopped'));
+  const prev = new Map(moving.map(x => [x.id, { status: x.status, removedBy: x.removedBy, stopWas: x.stopWas }]));
+  const photosWas = ids.map(id => [id, FCD.photos.get(id)]).filter(x => x[1]).map(([id, ph]) => [ph, ph.stopped]);
+  for (const id of ids) PEND_STOP.set(id, on);
+  for (const [ph] of photosWas) { if (on) ph.stopped = ph.stopped || new Date().toISOString(); else delete ph.stopped; }
+  for (const x of moving) {
+    const to = on ? 'removed' : (x.stopWas === 'later' ? 'later' : 'new');
+    if (on) { x.stopWas = x.status; x.removedBy = 'stopped'; } else { delete x.removedBy; delete x.stopWas; }
+    PEND.set(x.id, to); USER_DONE.add(x.id); x.status = to;
+  }
+  dropRows(new Set(moving.map(x => x.id)));
+  const name = c.photoName || p.name, moved = moving.length;
+  const h = { label: (on ? 'stopped searching ' : 'searching again ') + name, open: wasOpen || '', undo: async () => { if (h.real) await h.real(); } };
+  HIST.push(h);
+  inTurn(async () => {
+    const clear = () => { for (const x of moving) if (PEND.get(x.id) === x.status) PEND.delete(x.id); for (const id of ids) if (PEND_STOP.get(id) === on) PEND_STOP.delete(id); };
+    try { h.real = await FC.setStopped(ids, on); clear(); dropFCKept(); }
+    catch (e) {
+      clear(); dropFC();
+      const i = HIST.indexOf(h); if (i >= 0) HIST.splice(i, 1);
+      for (const [ph, st] of photosWas) { if (st) ph.stopped = st; else delete ph.stopped; }
+      for (const x of moving) { Object.assign(x, prev.get(x.id)); if (!x.removedBy) delete x.removedBy; if (!x.stopWas) delete x.stopWas; USER_DONE.delete(x.id); }
+      console.error(e);
+      toast((on ? 'Stop searching' : 'Search again') + ' could not be saved (' + ((e && e.message) || e) + '). Nothing was changed. Try again.');
+      if (state.shown === 'found' || state.shown === 'review') render(true);
+    }
+  });
   state.open = nextId;
+  if (on && state.rvHold && moving.some(x => x.id === state.rvHold)) state.rvHold = '';
   toastUndo(on ? `${name} won't be searched any more.${moved ? ' ' + plural(moved, 'match', 'matches') + ' moved to Removed.' : ''}${kept ? ' Stolen and Licensed stay.' : ''}` : `${name} will be searched again.${moved ? ' ' + plural(moved, 'match', 'matches') + ' back in New.' : ''}`);
   render(true);
 }
@@ -1539,17 +1606,16 @@ async function drawerVerdict2(status, id, c) {
   const nextId = LIST.slice(i + 1).find(free) || LIST.slice(0, Math.max(0, i)).reverse().find(free) || '';
   const sis = status === 'stolen' ? sistersOf(c) : null;
   const who = isSoc(c) && c.acct ? c.acct.handle : c.site;
-  markNow([id], status);
-  await inTurn(async () => {
-    await answerCopies([id], status, who + ' ' + VERB[status]);
-    state.sis = sis;
-    // 4.63 : Stolen keeps this copy open and its claim steps start right here. The next copy
-    // opens after Sent to legal or Finish later.
-    if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
-    else if (state.open === id) state.open = nextId;
-    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' ? (isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '') + ' Finish the claim steps here.' : '.') + (nextId && status !== 'stolen' ? ' Next copy opened.' : ''));
-  });
+  // 4.97: everything on screen changes now; the save follows behind.
+  const saved = answerQuick([id], status, who + ' ' + VERB[status]);
+  state.sis = sis;
+  // 4.63 : Stolen keeps this copy open and its claim steps start right here. The next copy
+  // opens after Sent to legal or Finish later.
+  if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
+  else if (state.open === id) state.open = nextId;
+  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' ? (isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '') + ' Finish the claim steps here.' : '.') + (nextId && status !== 'stolen' ? ' Next copy opened.' : ''));
   await render(true);
+  await saved;     // the page is already drawn; this only lets a caller know when it is saved
 }
 
 async function hideSite(entry, label) {
@@ -1620,12 +1686,9 @@ Object.assign(ACTS, {
     if (v === 'removed' && FCD) { const st = new Set(FCD.copies.filter(c => c.status === 'stolen').map(c => c.id)); kept = ids.filter(id => st.has(id)).length; ids = ids.filter(id => !st.has(id)); }
     if (!ids.length) { toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' kept. Stolen copies are never removed in a group; open one to change its answer.'); render(true); return; }
     if (kept) setTimeout(() => toast(plural(kept, 'Stolen copy', 'Stolen copies') + ' left as they are. Only the other ' + plural(ids.length, 'copy', 'copies') + ' were removed.', undoLast), 2700);
-    markNow(ids, v);
-    await inTurn(async () => {
-      await answerCopies(ids, v, plural(ids.length, 'copy', 'copies') + ' ' + VERB[v]);
-      toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.');
-    });
-    render(true);
+    const saved = answerQuick(ids, v, plural(ids.length, 'copy', 'copies') + ' ' + VERB[v]);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[v] + '.');
+    render(true); await saved;
   },
   bulkhide: async () => {
     if (!FCD) await loadFC();
@@ -1689,33 +1752,24 @@ Object.assign(ACTS, {
     if (status === 'stolen') { status = await ruleGate(c); if (!status) return; }
     const sis = status === 'stolen' ? sistersOf(c) : null;
     const who = isSoc(c) && c.acct ? c.acct.handle : c.site;
-    markNow([id], status);
-    await inTurn(async () => {
-      await answerCopies([id], status, who + ' ' + VERB[status]);
-      state.sis = sis;
-      toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
-    });
-    await render(true);
+    const saved = answerQuick([id], status, who + ' ' + VERB[status]);
+    state.sis = sis;
+    toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
+    await render(true); await saved;
   },
   // Every new copy from one site, in one go.
   siteall: async v => {
     const [status, ...ids] = v.split('\n');
-    markNow(ids, status);
-    await inTurn(async () => {
-      await answerCopies(ids, status, plural(ids.length, 'copy', 'copies') + ' ' + VERB[status]);
-      toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.');
-    });
-    render(true);
+    const saved = answerQuick(ids, status, plural(ids.length, 'copy', 'copies') + ' ' + VERB[status]);
+    toastUndo(plural(ids.length, 'copy', 'copies') + ' ' + VERB[status] + '.');
+    render(true); await saved;
   },
   sisall: async () => {
     const s = state.sis; state.sis = null;
     if (!s) return;
-    markNow(s.ids, 'stolen');
-    await inTurn(async () => {
-      await answerCopies(s.ids, 'stolen', plural(s.ids.length, 'sister-site copy', 'sister-site copies') + ' marked stolen');
-      toastUndo(plural(s.ids.length, 'copy', 'copies') + ' on ' + s.owner + '\'s other sites marked stolen.');
-    });
-    render(true);
+    const saved = answerQuick(s.ids, 'stolen', plural(s.ids.length, 'sister-site copy', 'sister-site copies') + ' marked stolen');
+    toastUndo(plural(s.ids.length, 'copy', 'copies') + ' on ' + s.owner + '\'s other sites marked stolen.');
+    render(true); await saved;
   },
   sisno: () => { state.sis = null; render(true); },
   // The ⋯ menu on a row, and in the details panel.
@@ -1756,7 +1810,7 @@ Object.assign(ACTS, {
     if (what === 'copy') return ACTS.copytext(c.url);
     if (what === 'later') return ACTS.rowans('later|' + id);
     if (what === 'unlater') return ACTS.rowans('new|' + id);
-    if (what === 'skip') { if (state.open === id) return drawerVerdict('skip'); await answerCopies([id], 'skip', c.site + ' skipped'); toastUndo(c.site + ' skipped. It stays in New.'); return render(true); }
+    if (what === 'skip') { if (state.open === id) return drawerVerdict('skip'); const saved = answerQuick([id], 'skip', c.site + ' skipped'); toastUndo(c.site + ' skipped. It stays in New.'); await render(true); return saved; }
     // The rest are written for the copy that is open, so open it for a moment.
     const was = state.open; state.open = id;
     try {
@@ -1815,8 +1869,8 @@ Object.assign(ACTS, {
     HIST.push({ label: v + ' shown', undo: async () => FC.setShownCountries((await FC.shownCountries()).filter(x => x !== v)) });
     dropFC(); toastUndo('Copies on sites from ' + v + ' show now.'); render(true);
   },
-  putback: async () => { const c = FCD.copies.find(x => x.id === state.open); await answerCopies([state.open], 'new', (c ? c.site : 'Copy') + ' put back'); toastUndo('Put back as new.'); render(true); },
-  changeans: async () => { const c = FCD.copies.find(x => x.id === state.open); await answerCopies([state.open], 'new', (c ? c.site : 'Copy') + ' answer cleared'); toastUndo('Answer cleared. Choose a new one.'); render(true); },
+  putback: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' put back'); toastUndo('Put back as new.'); render(true); await saved; },
+  changeans: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' answer cleared'); toastUndo('Answer cleared. Choose a new one.'); render(true); await saved; },
   copytext: async v => { try { await navigator.clipboard.writeText(v); toast('Copied ' + (v.length > 40 ? (/^https?:/i.test(v) ? 'the link' : 'the full path') : v)); } catch (e) { toast('Could not copy. Select the text and press Ctrl+C.'); } },
   addreg: async v => {
     const i = document.getElementById('regIn');
@@ -2039,7 +2093,9 @@ V.review = async () => {
   // thrown away, so it must not change which copy is held on screen (it could bring back a copy
   // you just skipped).
   const me = RENDER_N, live = () => me === RENDER_N;
-  await loadFC();
+  // 4.97: a click shows the list in memory at once (your answers are already in it); a fresh read follows.
+  if ((state.draw || {}).auto) await loadFC();
+  else await loadFCSoft(() => { if (state.shown === 'review') renderAuto(); });
   if (!state.rvKind) { const pr = await api.storage.local.get('fcRvKind').catch(() => ({})); state.rvKind = RV_KINDS.some(([v]) => v === pr.fcRvKind) ? pr.fcRvKind : 'all'; }
   if (routeArg('kind')) { setRvKind(routeArg('kind')); history.replaceState(null, '', '#review'); }
   const Q = reviewQueue();
@@ -2144,20 +2200,23 @@ Object.assign(ACTS, {
     const c = FCD && FCD.copies.find(x => x.id === state.rvCurrent);
     if (!c || answering) return;
     answering = true;
+    let saved;
     try {
       if (v === 'stolen') { v = await ruleGate(c); if (!v) return; }
-      await answerCopies([c.id], v, c.site + ' ' + VERB[v]);
+      // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
+      saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
       // 4.63 (2a): Stolen opens the same claim steps; Sent to legal or Finish later comes back here.
       if (v === 'stolen') { state.open = c.id; state.clBack = 'review'; state.clNext = ''; state.clOpenStep = ''; state.dTab = 'sum'; toastUndo(c.site + ' marked stolen. Finish the claim steps here.'); location.hash = 'found'; return; }
       toastUndo(c.site + ' ' + VERB[v] + '.');
       await render(true);
     } finally { answering = false; }
+    await saved;
   },
   rvall: async v => {
     const ids = v.split('\n').filter(Boolean);
-    await answerCopies(ids, 'stolen', plural(ids.length, 'copy', 'copies') + ' marked stolen');
-    state.rvHold = ''; toastUndo(plural(ids.length, 'copy', 'copies') + ' marked stolen.'); render(true);
+    const saved = answerQuick(ids, 'stolen', plural(ids.length, 'copy', 'copies') + ' marked stolen');
+    state.rvHold = ''; toastUndo(plural(ids.length, 'copy', 'copies') + ' marked stolen.'); render(true); await saved;
   },
   stopphoto: async v => { closeRowMenu(); await stopPhoto(v || state.open); },
   rvcompare: () => { state.open = state.rvCurrent; return ACTS.compare(); },
