@@ -355,7 +355,7 @@ async function homeFinds() {
   const ds = await FC.driveState(false);
   // 1. things that are stopped
   if (store.fcDriveOffline) jobs.push({ lvl: 'bad', title: 'Can\'t reach Google Drive, so searching is paused', sub: 'Drive for desktop is signed out or not running. Searching picks up where it left off.', btn: { href: '#keep', label: 'Keep searching', main: 1 } });
-  else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
+  else if (ds === 'prompt') jobs.push({ lvl: 'warn', title: 'One click needed: let PageProof read your photos again', sub: 'Your browser asks once after it restarts. Pick “Allow on every visit” and it stops asking.', btn: { act: 'driveallow', label: 'Allow', main: 1 } });
   if (k.on && !store.fcPause && st && st.state === 'closed') jobs.push({ lvl: 'bad', title: 'Keep searching is stopped', sub: 'Its pinned PageProof tab was closed, so no new photos are being searched.', btn: { act: 'keepshow', label: 'Start it again', main: 1 } });
   // How PageProof is doing: something changed a lot compared with this computer's usual numbers.
   try {
@@ -865,19 +865,42 @@ const NEWS = [
 V.reconnect = async () => {
   const rc = state.rc || {};
   const row = (title, what, st, btns) => {
-    const look = st === 'ok' ? ['ok', 'Connected'] : st === 'checking' ? ['grey', 'Checking…'] : st === 'none' ? ['grey', 'Not set up'] : ['bad', 'Needs you'];
+    const look = st === 'ok' ? ['ok', 'Connected'] : st === 'checking' ? ['grey', 'Checking…'] : st === 'none' ? ['grey', 'Not set up'] : st === 'offline' ? ['bad', 'Not answering'] : ['bad', 'Needs you'];
     return `<div class="row" style="gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)"><div style="flex:1 1 260px;min-width:0"><b>${title}</b><div class="muted" style="font-size:13.5px">${what}</div></div><span class="tag ${look[0]}">${look[1]}</span>${st === 'ok' || st === 'checking' ? '' : btns}</div>`;
   };
   const d = rc.drive || 'checking', o = rc.docs || 'checking';
-  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'The browser lost its link to the folder. Pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:12.5px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
-    d, d === 'prompt' ? '<button class="btn primary" data-act="driveallow">Allow</button>' : '<button class="btn primary" data-act="drivepick">Pick the folder again</button>');
+  // 4.95: "not answering" is almost always Drive for desktop still starting (or stuck), not a lost
+  // folder. So Try again comes first (and runs by itself every 20 seconds); picking the folder
+  // again is only the second choice.
+  const driveRow = row('Your photos on Google Drive', d === 'prompt' ? 'Your browser wants one click before PageProof may read the photos again.' : d === 'offline' ? 'Google Drive isn\'t answering yet. It\'s usually Drive for desktop still starting: PageProof tries again every 20 seconds. Only if it keeps failing, pick the same top folder as before (for example H:\\Shared drives). Your ticked folders and photos stay.' + (rc.why ? '<br><span class="mono" style="font-size:12.5px">' + esc(rc.why) + '</span>' : '') : 'PageProof only ever reads this folder.',
+    d, d === 'prompt' ? '<button class="btn primary" data-act="driveallow">Allow</button>' : d === 'offline' ? '<button class="btn primary" data-act="driveretry">Try again</button><button class="btn" data-act="drivepick">Pick the folder again</button>' : '<button class="btn primary" data-act="drivepick">Pick the folder again</button>');
   const docsRow = row('Documents › PageProof', o === 'prompt' ? 'Your browser wants one click before PageProof may save its lists and backup there.' : o === 'none' ? 'Where PageProof keeps its lists and a backup of your settings. Pick (or make) a PageProof folder in Documents.' : 'Lists of hidden and approved sites, and a backup of your settings.',
     o, o === 'prompt' ? '<button class="btn primary" data-act="docsallow">Allow</button>' : '<button class="btn primary" data-act="docschoose">Pick folder</button>');
   const done = d === 'ok' && (o === 'ok' || o === 'none');
-  return `${head('Settings', 'Reconnect your folders', 'PageProof was updated to ' + VERSION + '. Browsers sometimes need you to allow the folders again after an update, so this is checked first.')}
+  const updated = rc.cause === 'update' || (rc.verSeen != null && rc.verSeen !== VERSION);
+  const sub = updated ? 'PageProof was updated to ' + VERSION + '. Browsers ask again for the folders after an update, so this is checked first.'
+    : rc.cause === 'restart' ? 'Your browser started again, so it asks once more before PageProof may read your folders.'
+    : 'Your browser asks again when every PageProof tab was closed for a moment.';
+  return `${head('Settings', 'Reconnect your folders', sub)}
   <section class="card pad">${driveRow}${docsRow}
-    <div class="row" style="margin-top:16px;gap:10px">${done ? `<b style="color:var(--ok)">All connected.</b>` : ''}<button class="btn${done ? ' primary' : ''}" style="margin-left:auto" data-act="rcdone">${done ? 'Continue' : 'Skip for now'}</button></div></section>`;
+    <div class="row" style="margin-top:16px;gap:10px">${done ? `<b style="color:var(--ok)">All connected.</b>` : ''}<button class="btn${done ? ' primary' : ''}" style="margin-left:auto" data-act="rcdone">${done ? 'Continue' : 'Skip for now'}</button></div></section>
+  ${rcEveryVisit(rc)}`;
 };
+// 4.95 (Ben: "Drive constantly needs to be allowed"): the browser's own box has a choice that
+// stops the asking for good. A picture of that box, with the choice to press marked.
+function rcEveryVisit(rc) {
+  const n = rc.asked7 || 0;
+  const kept = rc.kept ? 'Your browser remembered it by itself after the last ' + (rc.kept.after === 'update' ? 'update' : 'restart') + ' (' + new Date(rc.kept.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '), so “Allow on every visit” is on.' : '';
+  const btn = (t, on) => `<span style="display:inline-block;padding:7px 14px;border-radius:18px;font-size:13px;${on ? 'background:#0B57D0;color:#fff;outline:3px solid #F59E0B;outline-offset:3px;font-weight:600' : 'border:1px solid #C4C7C5;color:#0B57D0;background:#fff'}">${t}</span>`;
+  return `<section class="card pad" style="margin-top:16px"><h3 style="margin:0 0 6px">Stop the asking: pick “Allow on every visit”</h3>
+    <p class="muted" style="font-size:13.5px;margin:0 0 12px">When you press Allow, your browser shows a small box at the top of the page. It looks something like this. Pick the middle choice, <b>Allow on every visit</b>, and it stops asking after updates and restarts. (“Allow this time” only lasts until every PageProof tab closes.)</p>
+    <div aria-hidden="true" style="max-width:420px;border-radius:12px;background:#fff;color:#1F1F1F;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:16px 18px;font-family:'Segoe UI',system-ui,sans-serif">
+      <div style="font-size:14px;margin-bottom:6px"><b>PageProof</b> wants to view files</div>
+      <div style="font-size:12.5px;color:#444;margin-bottom:14px">📁 Shared drives</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btn('Allow this time')}${btn('Allow on every visit', 1)}${btn('Don\'t allow')}</div>
+    </div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">${kept || ((n ? 'Your browser asked ' + n + ' time' + (n === 1 ? '' : 's') + ' in the last 7 days. ' : '') + 'If the box has no “Allow on every visit”, your browser stopped offering it after the box was closed without a choice a few times. Ask for help to reset it.')}</p></section>`;
+}
 V.reconnect.after = async () => {
   if (state.rcBusy) return;
   state.rcBusy = true;
@@ -885,9 +908,15 @@ V.reconnect.after = async () => {
     const was = JSON.stringify(state.rc || {});
     const dr = (await FC.drive()).done ? await FC.driveStateSoft(true) : 'none';
     const docs = await RS_DOCS.state();
-    const why = dr === 'offline' ? (((await api.storage.local.get('fcDriveWhy')).fcDriveWhy || {}).why || '') : '';
-    state.rc = { drive: dr === 'granted' ? 'ok' : dr, docs: docs === 'granted' ? 'ok' : docs, why };
+    const m = await api.storage.local.get(['fcDriveWhy', 'fcNeedsAllowWhy', 'fcAllowLog', 'fcAllowKept', 'ppReconnectVer']);
+    const why = dr === 'offline' ? ((m.fcDriveWhy || {}).why || '') : '';
+    const asked7 = (m.fcAllowLog || []).filter(e => e.lost && Date.now() - e.at < 7 * 86400000).length;
+    state.rc = { drive: dr === 'granted' ? 'ok' : dr, docs: docs === 'granted' ? 'ok' : docs, why, cause: m.fcNeedsAllowWhy || '', asked7, kept: m.fcAllowKept || null, verSeen: m.ppReconnectVer || '' };
+    if (dr === 'granted') api.storage.local.set({ fcNeedsAllow: 0 }).catch(() => {});
     if (JSON.stringify(state.rc) !== was && state.shown === 'reconnect') render(true);
+    // Drive not answering yet: look again in 20 seconds while this page is open.
+    clearTimeout(state.rcRetry);
+    if (dr === 'offline') state.rcRetry = setTimeout(() => { if (state.shown === 'reconnect') V.reconnect.after(); }, 20000);
   } finally { state.rcBusy = false; }
 };
 // What's new and Help and about are drawn in ui/pp-settings.js (calm look).

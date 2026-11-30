@@ -2181,7 +2181,11 @@ async function driveBanner() {
 }
 Object.assign(ACTS, {
   driveallow: async () => {
-    const ok = await FC.allowDrive();
+    // 4.95: the one choice that stops the asking. (A note doesn't use up the click, so the
+    // browser still lets PageProof ask.)
+    toast('In the box at the top, pick “Allow on every visit” so your browser stops asking.');
+    let ok = false;
+    try { ok = await FC.allowDrive(); } catch (e) { ok = false; }
     if (ok) { toast('Thanks. PageProof can read your photos again.'); api.storage.local.set({ fcNeedsAllow: 0 }).catch(() => {}); await FC.driveStateSoft(true); }
     await render(true);
     // Today's batch was waiting for this click.
