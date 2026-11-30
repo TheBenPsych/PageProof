@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.93.0** (30 Nov 2026).
+Last updated: version **4.93.1** (30 Nov 2026).
 
 ---
 
@@ -278,6 +278,7 @@ Last updated: version **4.93.0** (30 Nov 2026).
 - **Carries on after an update.** Searches, checks, sweeps and open PageProof pages pick up where they were after an update; paused things stay paused, and a small note says what carried on. (4.64)
 - **Pages open straight away.** Keep searching and All copies show the last numbers and copies at once while fresh ones load, and a slow page shows "Opening …" with a spinner instead of looking frozen. (4.92.2)
 - **Stutter meter.** How PageProof is doing counts any stutter while searching and what was running when it happened (photo checks, graphics card, search tabs, gentle mode). (4.93)
+- **Outside pages can never run code.** Every click or load code in a page PageProof reads is renamed first, including code written without a space. (4.93.1)
 
 ---
 
@@ -436,3 +437,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.92.1 | 30 Nov | Fix: Red "new copies" dot taken off the toolbar icon |
 | 4.92.2 | 30 Nov | Fix: Keep searching and All copies open straight away, with an "Opening …" spinner when needed |
 | 4.93 | 30 Nov | Searches go gentle while you use your PC, sized to each computer, with a stutter meter |
+| 4.93.1 | 30 Nov | Fix: No more "inline event handler" errors on the extensions page |
