@@ -1,5 +1,5 @@
 // Find copies › All copies found, the copy details panel, and Review new copies.
-// Every copy found by every search, Keep searching and today's 50, with your answer for each
+// Every copy found by every search, Keep searching and the daily batch, with your answer for each
 // (Stolen, Licensed, Remove, Skip), undo for every answer, hiding sites and countries, and
 // grouping by client, photo, site or site owner.
 Object.assign(state, {
@@ -767,7 +767,7 @@ async function drawer(list) {
       <dt>Client</dt><dd>${c.clientName ? esc(c.clientName) : `<span style="color:var(--warn);font-weight:600">Client unknown</span> <select data-act="setclient" aria-label="Set the client" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px;padding:2px 4px"><option value="">Set…</option>${clients.map(n => `<option>${esc(n)}</option>`).join('')}</select>`}</dd>
       <dt>Photo</dt><dd>${esc(c.photoName)}<span class="calm-sub">${p && p.w ? `${p.w} × ${p.h}` : ''}${p && p.w && stopRow(c) ? ' · ' : ''}${stopRow(c)}</span></dd>
       ${picLinkRow(c, true)}
-      <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(c.by)}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
+      <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(byName(c.by))}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
       <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button> · <a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a></span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
       ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:13.5px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
       ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
@@ -1148,7 +1148,7 @@ V.found = async () => {
   if (!everything.length) {
     return `${foundHead('')}
     ${await driveBanner()}
-    <section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><h2>Nothing found yet</h2><p class="muted" style="margin:0;max-width:56ch">Copies show up here as soon as a search finds them. Turn on Keep searching, run today's 50, or search a few photos now.</p>
+    <section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><h2>Nothing found yet</h2><p class="muted" style="margin:0;max-width:56ch">Copies show up here as soon as a search finds them. Turn on Keep searching, run the daily batch, or search a few photos now.</p>
     <div class="row" style="justify-content:center"><a class="btn primary" href="#keep">Keep searching</a><a class="btn" href="#search">New search</a></div></section>`;
   }
   // Quick filters: one click each. The number is how many copies it would show. (4.7: they live in Filters.)
@@ -1482,10 +1482,12 @@ async function undoLast() {
 function toastUndo(msg) { toast(msg, undoLast); }
 
 // "Stop searching this photo" (4.52): a client photo nobody wants searched any more. Keep
-// searching and Today's 50 skip it from now on; the copies already found stay. Undo (U) or
+// searching and the daily batch skip it from now on; the copies already found stay. Undo (U) or
 // Clients and photos › the client's photos turn it back on.
 const isStopped = c => { const p = FCD && FCD.photos.get(c.photo); return !!(p && p.stopped); };
-const STOP_TIP = 'Keep searching and Today\'s 50 skip this photo from now on, and its unanswered matches move to Removed. Stolen and Licensed stay. Turn it back on any time in Clients and photos.';
+// Copies found before 4.97 say "today's 50": shown with the new name (Ben, 2026-11-30).
+function byName(by) { return String(by || '').replace(/today's 50/i, 'the daily batch'); }
+const STOP_TIP = 'Keep searching and the daily batch skip this photo from now on, and its unanswered matches move to Removed. Stolen and Licensed stay. Turn it back on any time in Clients and photos.';
 function stopRow(c) {
   if (!FCD || !FCD.photos.get(c.photo)) return '';
   return isStopped(c)
@@ -1516,7 +1518,7 @@ function askStop(names, pic, cnt = {}) {
       <b style="font-size:18px">${one ? 'Stop searching this photo?' : 'Stop searching ' + n + ' photos?'}</b>
       <div class="row" style="gap:12px;flex-wrap:nowrap;align-items:center">${pic ? `<img src="${pic}" alt="" style="width:84px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">` : ''}<span style="min-width:0;overflow-wrap:anywhere;font-weight:600">${esc(one ? names[0] : names.slice(0, 3).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : ''))}</span></div>
       <ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.5">
-        <li>PageProof will <b>no longer look for new copies</b> of ${one ? 'this photo' : 'these photos'} (Keep searching and Today's 50 skip ${one ? 'it' : 'them'}).</li>
+        <li>PageProof will <b>no longer look for new copies</b> of ${one ? 'this photo' : 'these photos'} (Keep searching and the daily batch skip ${one ? 'it' : 'them'}).</li>
         ${cnt.open == null ? `<li>Matches not answered yet (New and Check later) move to <b>Removed</b>. Stolen and Licensed stay.</li>` : cnt.open ? `<li><b>${plural(cnt.open, 'match', 'matches')} not answered yet</b> (New and Check later) move${cnt.open === 1 ? 's' : ''} to Removed.</li>` : '<li>No unanswered matches to remove.</li>'}
         ${cnt.kept ? `<li>${plural(cnt.kept, 'match', 'matches')} you marked Stolen or Licensed stay${cnt.kept === 1 ? 's' : ''}.</li>` : ''}
         <li>Undo, or <b>Search again</b> later (Clients and photos › the client), brings the removed matches back.</li>
@@ -1978,7 +1980,7 @@ Object.assign(ACTS, {
   fcsv: async () => {
     await loadFC();
     const head = ['Status', 'Client', 'Photo', 'Site', 'Page', 'Lines up %', 'Match', 'Used as', 'Site check', 'Country', 'Site popularity', 'World rank', 'Known bad site', 'First seen', 'Last seen', 'Times seen', 'Found by'];
-    const rows = FCD.copies.map(c => [STATUS[c.status][0], c.clientName, c.photoName, c.site, c.url, c.pct == null ? '' : c.pct, c.match, FC.USE[c.use][0], RISK[c.risk.level][0], c.country || '', c.pop == null || typeof PP_POP === 'undefined' ? '' : PP_POP.tier(c.pop).label, c.pop || '', c.bad ? c.bad.label : '', (c.firstSeen || '').slice(0, 10), (c.lastSeen || '').slice(0, 10), c.times || 1, c.by || '']);
+    const rows = FCD.copies.map(c => [STATUS[c.status][0], c.clientName, c.photoName, c.site, c.url, c.pct == null ? '' : c.pct, c.match, FC.USE[c.use][0], RISK[c.risk.level][0], c.country || '', c.pop == null || typeof PP_POP === 'undefined' ? '' : PP_POP.tier(c.pop).label, c.pop || '', c.bad ? c.bad.label : '', (c.firstSeen || '').slice(0, 10), (c.lastSeen || '').slice(0, 10), c.times || 1, byName(c.by)]);
     // Spreadsheet programs run cells that start with = + - @ as formulas, so those get a ' first.
     const q = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
     const a = document.createElement('a');
@@ -2173,7 +2175,7 @@ V.review = async () => {
   const links = `<div class="ulinks">${link(RVI.page, soc ? 'Post' : 'Page', (c.rp && c.rp.post) || c.url)}${link(RVI.pic, 'Picture', (picLink(c) || {}).url || c.img)}</div>`;
   const row = (icon, k, v) => `<div class="fr"><span class="fi" aria-hidden="true">${icon}</span><span class="fk">${k}</span><span class="fv">${v}</span></div>`;
   const about = state.rvSide === 'about';
-  const facts = `<div class="rfacts">${soc && c.acct ? row(RVI.user, 'Account', acctHtml(c.acct)) : ''}${row(RVI.search, 'Found by', esc(c.by || 'a search') + ' · ' + shortDate(c.firstSeen))}${row(RVI.eye, 'Seen', c.times > 1 ? c.times + ' times, last ' + shortDate(c.lastSeen) : 'Once')}${row(RVI.shield, 'Site check', RISK[c.risk.level][0] + (c.risk.why.length ? ' · ' + esc(c.risk.why.join(', ')) : ''))}${soc ? '' : row(RVI.globe, 'Country', c.country ? esc(c.country) : 'Not known')}${id ? row(ic('capture', 17), 'Match ID', `<span class="mono">${id}</span>`) : ''}${o && o.real ? row(RVI.user, 'Company', esc(o.name) + (o.sites.length > 1 ? `<span class="fsub">${Q.filter(x => o.sites.includes(x.site)).length} new copies on their sites. Use "By site and company" to mark them all at once.</span>` : '')) : ''}</div>`;
+  const facts = `<div class="rfacts">${soc && c.acct ? row(RVI.user, 'Account', acctHtml(c.acct)) : ''}${row(RVI.search, 'Found by', esc(byName(c.by) || 'a search') + ' · ' + shortDate(c.firstSeen))}${row(RVI.eye, 'Seen', c.times > 1 ? c.times + ' times, last ' + shortDate(c.lastSeen) : 'Once')}${row(RVI.shield, 'Site check', RISK[c.risk.level][0] + (c.risk.why.length ? ' · ' + esc(c.risk.why.join(', ')) : ''))}${soc ? '' : row(RVI.globe, 'Country', c.country ? esc(c.country) : 'Not known')}${id ? row(ic('capture', 17), 'Match ID', `<span class="mono">${id}</span>`) : ''}${o && o.real ? row(RVI.user, 'Company', esc(o.name) + (o.sites.length > 1 ? `<span class="fsub">${Q.filter(x => o.sites.includes(x.site)).length} new copies on their sites. Use "By site and company" to mark them all at once.</span>` : '')) : ''}</div>`;
   const side = `<aside class="card rvn-side" aria-label="About this copy"><div class="sin">
       <div class="rvn-site rvsite">${badge}<div class="sm">${who}${tags ? `<div class="stags">${tags}</div>` : ''}</div></div>
       ${match}${chips}${links}
@@ -2268,7 +2270,7 @@ Object.assign(ACTS, {
     try { ok = await FC.allowDrive(); } catch (e) { ok = false; }
     if (ok) { toast('Thanks. PageProof can read your photos again.'); api.storage.local.set({ fcNeedsAllow: 0 }).catch(() => {}); await FC.driveStateSoft(true); }
     await render(true);
-    // Today's batch was waiting for this click.
+    // The daily batch was waiting for this click.
     if (ok && state.wantFifty) { state.wantFifty = false; ACTS.fifty(); }
   },
   drivepick: async () => {

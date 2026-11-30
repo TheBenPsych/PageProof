@@ -3,7 +3,7 @@
 //   revsearch.html                -> pick photos and press Search (shown inside the full PageProof page)
 //   revsearch.html?job=ID         -> the results window (also runs the searches)
 //   revsearch.html?view=past      -> all searches (shown inside the full PageProof page)
-// Today's 50 and Keep searching (photos from the shared Google Drive) live on the full PageProof
+// Daily batch and Keep searching (photos from the shared Google Drive) live on the full PageProof
 // page (app.html#keep); hidden and approved sites on app.html#hidden.
 // The searches run in normal tabs of your own browser. rsearch.js (on the Google, Yandex
 // and Bing pages) hands each picture over and reads the links back.
@@ -356,7 +356,7 @@ async function renderSetup(busy) {
     h('div', { class: 'nsteps' }, [['tabs', '#005FB8', 'Small search tabs open', 'Out of your way, a few at a time with short pauses. They close by themselves when done.'], ['compare', '#8764B8', 'Each picture is checked', 'Every picture found is laid over yours, detail for detail.'], ['copies', '#0F7B0F', 'Copies go to Copies found', 'Same photo or Maybe, each with its % match.']]
       .map(([ic, c, b, t]) => h('div', { class: 'nstep' }, nsq(c, ic), kn1(b, t)))),
     h('a', { class: 'nhowlink', href: 'help.html?d=tutorial#16-search-many-pictures-at-once-reverse-image-search', target: '_blank', text: 'How this works' }));
-  const KIND = { keep: 'Keep searching', fifty: 'Today\'s 50' };
+  const KIND = { keep: 'Keep searching', fifty: 'Daily batch' };
   const recent = recentJobs.length ? h('section', { class: 'card nrecent', id: 'recentCard', 'aria-label': 'Recent searches' },
     h('h2', { class: 'kh2' }, 'Recent searches', h('a', { href: appUrl('searches'), onclick: e => goApp('searches', e), text: 'All searches ›' })),
     recentJobs.map(j => {
@@ -768,7 +768,7 @@ let LIM = { checks: POOL_SIZE, tabs: 3, dl: POOL_SIZE + 4, decode: POOL_SIZE + 1
 // Easing off: while the computer is busy (memory nearly full, a
 // laptop low on battery) a running search drops to ONE photo check, ONE picture opened and ONE
 // search tab, and goes back to full speed a minute after the computer calms down. It never stops,
-// so today's 50 still finishes. (Only the work on this computer changes; how fast the search sites
+// so the daily batch still finishes. (Only the work on this computer changes; how fast the search sites
 // are asked never goes up.)
 const EASE = { on: false, why: '', calm: 0, st: {}, since: 0, timer: null };
 // Gentle while you're using the PC (2026-11-30; ui/hardware.js ppGentle). GENTLE.on = you
@@ -1339,7 +1339,7 @@ function stayAwake(on) {
   if (on && navigator.locks && !R.awake) navigator.locks.request('pageproof-search-running-' + job.id, () => new Promise(r => { R.awake = r; })).catch(() => {});
   if (!on && R.awake) { R.awake(); R.awake = null; }
 }
-// While today's 50 runs, Keep searching waits. This says "still running" every 20 seconds (from
+// While the daily batch runs, Keep searching waits. This says "still running" every 20 seconds (from
 // the worker clock, so it keeps coming when the page is hidden) and "finished" at the end.
 function fiftyBeat(running) {
   if (!job || (job.kind !== 'fifty' && !BG)) return;   // any big search in the pinned tab
@@ -1395,7 +1395,12 @@ async function runJob(onlyEngines) {
 // ---------- every find goes into All copies found ----------
 // When a photo has been searched and every link checked, its Same photo and Maybe links are
 // added to the copies list (Find copies › All copies found), with the photo's client.
-const BY = { keep: 'Keep searching', fifty: 'today\'s 50', new: 'a search' };
+const BY = { keep: 'Keep searching', fifty: 'the daily batch', new: 'a search' };
+// Photos whose copies are still being saved (FC.ingest). The page must not close (or the pinned
+// tab drop its frame) until they are done: Ben's 2026-11-30 stats counted 29 of about 230 Keep
+// searching photos and none of a 10-photo daily batch, because autoDone closed the page while the
+// last photos' copies and numbers were still being saved. Not saved with the search.
+const INGESTING = new Set();
 function maybeIngest(p) {
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
@@ -1410,10 +1415,11 @@ function maybeIngest(p) {
   const links = p.links.filter(l => ['same', 'maybe'].includes(verdict(l)) && !RS_LISTS.isHidden(l.site, l.url) && !isRejected(p, l))
     .map(l => ({ ...l, verdict: verdict(l) }));
   const done = job.engines.filter(e => p.runs[e].state === 'done');
+  INGESTING.add(p);
   FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
-    .finally(() => { saveJob(); autoDone(); });
+    .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
 }
 // From search to copy, and why each link was thrown out (How PageProof is doing). Counts only.
 function statPhoto(p, fresh) {
@@ -1489,6 +1495,7 @@ async function alikeCheck(p) {
 let autoClosing = false;
 function autoDone() {
   if (!job || !(job.auto || BG) || autoClosing || R.running) return;
+  if (INGESTING.size) return;                       // copies still being saved: wait (their finally calls this again)
   if (job.alike && job.alike.length && job.pics.some(p => p.ingested && !p.alikeDone)) return;
   if (!job.pics.every(p => p.ingested || picDone(p) && !job.engines.some(e => p.runs[e].state === 'done'))) return;
   if (job.pics.some(p => !p.ingested && job.engines.some(e => p.runs[e].state === 'done'))) return;
@@ -1836,7 +1843,7 @@ async function saveSighting(p, l) {
     const ph = await FC.photoForPic(p);
     const st = await api.storage.local.get('lastCase');
     const r = await PP_EVIDENCE.make({ blob: p.blob, name: p.name, w: p.w, h: p.h, hash: p.hash, client: ph.client || '', path: await FC.pathOf(ph), reg: await FC.regFor(ph) },
-      { ...l, match: verdict(l), by: job.kind === 'keep' ? 'Keep searching' : job.kind === 'fifty' ? 'today\'s 50' : 'a search', firstSeen: l.firstSeen || job.created, use: FC.USE[FC.useOf(l)][0] },
+      { ...l, match: verdict(l), by: job.kind === 'keep' ? 'Keep searching' : job.kind === 'fifty' ? 'the daily batch' : 'a search', firstSeen: l.firstSeen || job.created, use: FC.USE[FC.useOf(l)][0] },
       { caseNo, collector: (st.lastCase || {}).collector || '', owner: await FC.ownerFor(l.site) });
     download(r.blob, r.name);
     await FC.logReport({ id: r.id, file: r.name, url: l.url, site: l.site, photo: p.name, caseNo });
@@ -2050,7 +2057,7 @@ async function renderPast() {
   const jobs = (await RS_DB.all('jobs')).sort((a, b) => b.created.localeCompare(a.created));
   await RS_LISTS.load();
   if (me !== PAST.n) return;
-  const KIND = { new: ['New search', 'search', '#005FB8'], fifty: ['Today\'s 50', 'cal', '#8764B8'], keep: ['Keep searching', 'loop', '#0F7B0F'] };
+  const KIND = { new: ['New search', 'search', '#005FB8'], fifty: ['Daily batch', 'cal', '#8764B8'], keep: ['Keep searching', 'loop', '#0F7B0F'] };
   const kindOf = j => j.kind === 'keep' ? 'keep' : j.kind === 'fifty' || j.folder ? 'fifty' : 'new';
   const kico = (k, z = 36) => nsq(KIND[k][2], KIND[k][1], z);
   const tm = d => new Date(d).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -2089,7 +2096,7 @@ async function renderPast() {
     oninput: e => { PAST.q = e.target.value; clearTimeout(PAST.typing); PAST.typing = setTimeout(renderPast, 180); } });
   const cmd = h('div', { class: 'acmd' },
     h('a', { class: 'nbtn acc', id: 'pastNew', href: appUrl('search'), onclick: e => goApp('search', e) }, ni('search'), 'New search'), h('span', { class: 'cmdsep' }),
-    h('div', { class: 'aseg', role: 'group', 'aria-label': 'Which searches' }, [['all', 'All'], ['new', 'New searches'], ['fifty', 'Today\'s 50'], ['keep', 'Keep searching']].map(([k, t]) =>
+    h('div', { class: 'aseg', role: 'group', 'aria-label': 'Which searches' }, [['all', 'All'], ['new', 'New searches'], ['fifty', 'Daily batch'], ['keep', 'Keep searching']].map(([k, t]) =>
       h('button', { class: PAST.kind === k ? 'on' : '', 'data-kind': k, 'aria-pressed': String(PAST.kind === k), onclick: () => { PAST.kind = k; renderPast(); } }, t + ' ', h('span', { text: cnt(k) })))),
     h('label', { class: 'achk' }, h('input', { type: 'checkbox', id: 'pastFound', checked: PAST.found, onchange: e => { PAST.found = e.target.checked; renderPast(); } }), 'Only searches that found copies'),
     h('span', { class: 'sp' }), h('label', { class: 'afind' }, ni('search'), find), h('span', { class: 'cmdsep' }),
@@ -2193,7 +2200,7 @@ async function renderPast() {
       nbtn('clear', 'Show all searches', '', { id: 'pastClear', onclick: () => { PAST.q = ''; PAST.kind = 'all'; PAST.found = false; renderPast(); } })));
   const foot = h('p', { class: 'afoot' }, ni('info'), 'Big searches are kept for 90 days, Keep searching\'s one-photo searches for 2 days. Every copy they found is also in Copies found.');
   const empty = h('section', { class: 'card aempty' }, h('span', { class: 'nbigic' }, ni('search', 56)), h('h3', { text: 'No searches yet' }),
-    h('p', { class: 'kmuted', text: 'Search a few photos on Google Lens, Yandex and Bing. Keep searching and Today\'s 50 also show their searches here.' }),
+    h('p', { class: 'kmuted', text: 'Search a few photos on Google Lens, Yandex and Bing. Keep searching and the daily batch also show their searches here.' }),
     h('a', { class: 'nbtn acc big', id: 'pastStart', href: appUrl('search'), onclick: e => goApp('search', e) }, ni('search'), 'Start a new search'));
   // The page redraws now and then (a running search, typing in Find): keep the cursor and the scroll.
   const hadFocus = document.activeElement && document.activeElement.id === 'pastFind', caret = hadFocus ? document.activeElement.selectionStart : 0, pageY = window.scrollY;

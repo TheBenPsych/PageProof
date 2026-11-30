@@ -29,7 +29,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/Step 1 of 9/.test(await page.textContent('.wiz')), 'each step says Step N of 9');
   await next(); await next(); await next();
   const comp = await page.textContent('.wiz');
-  ok(/What this computer can do/.test(await h2()) && /photo checks? at once/.test(comp) && /search tabs? at once/.test(comp) && /for today's 50 photos/.test(comp), 'computer step says what this computer can do');
+  ok(/What this computer can do/.test(await h2()) && /photo checks? at once/.test(comp) && /search tabs? at once/.test(comp) && /for the daily batch/.test(comp), 'computer step says what this computer can do');
   ok(await page.evaluate(() => document.querySelectorAll('.hwlv').length === 3 && document.querySelectorAll('.hwlv.me').length === 1), 'Light / Normal / Strong side by side, this computer marked');
   await page.selectOption('select[data-act="suhw"]', 'Light'); await page.waitForTimeout(800);
   ok(await page.evaluate(async () => (await chrome.storage.local.get('ppHw')).ppHw.choice === 'Light' && /Light \(picked by hand\)/.test(document.querySelector('.wiz').textContent)), 'the level can be changed by hand in setup');
