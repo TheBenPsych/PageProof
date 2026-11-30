@@ -445,3 +445,6 @@ body.plain #main:has(> .nnew){max-width:none;padding:22px 32px 48px 28px;gap:0}
 .arprog .kn1>span{white-space:nowrap}
 .agrid{grid-template-columns:repeat(auto-fill,minmax(156px,1fr))}
 @media (max-width:1250px){.arprog{grid-template-columns:1fr}.arprog .kn1>span{white-space:normal}}
+/* Keep searching paused holds big searches too: a yellow bar, not the blue info one */
+.nnew .kbar.pause{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.nnew .kbar.pause .nbi{color:var(--warn)}
