@@ -1,15 +1,14 @@
 # Update PageProof with one double-click (Windows)
 
 `Update-PageProof.cmd` installs or updates PageProof for whoever runs it. It is **one file**,
-so it is easy to hand to the team. It is on every
-[Latest build](https://github.com/TheBenPsych/PageProof/releases/tag/latest) page next to
-PageProof.zip:
-https://github.com/TheBenPsych/PageProof/releases/download/latest/Update-PageProof.cmd
+so it is easy to hand to the team. It is on the
+[PageProof downloads](https://github.com/happyfuntimeapps/downloads) page next to PageProof.zip:
+https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd
 
 Keep it in **Documents › PageProof** (or on the desktop), never inside `Install`. PageProof
 itself has no self-updater and never will (Windows Defender flagged one).
 
-What it does: downloads `PageProof.zip` from the Latest build page, checks it is PageProof,
+What it does: downloads `PageProof.zip` from the PageProof downloads page (two addresses, in case one hiccups), checks it is PageProof,
 and makes `Documents\PageProof\Install` (in the Documents folder of the person signed in,
 OneDrive too) an exact copy of it. If you already have the newest version it does nothing. If
 anything goes wrong it stops and changes nothing. If `Install` holds anything that is not

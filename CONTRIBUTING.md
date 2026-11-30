@@ -15,9 +15,8 @@ and get each finished change to Ben's download link within about a minute.
    away.** No need to wait for other pull requests, and no need to re-run anything after
    another one merges first.
 5. **About a minute later the new download is ready** at
-   https://github.com/TheBenPsych/PageProof/releases/download/latest/PageProof.zip
-   (the title of the [Latest build](https://github.com/TheBenPsych/PageProof/releases/tag/latest)
-   page shows the version).
+   https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip
+   (the [PageProof downloads](https://github.com/happyfuntimeapps/downloads) page shows the version).
 
 ## What happens when a change lands on main
 
