@@ -13,6 +13,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 | `checks-setup.js` | Connect your photos step 3: the folder list shows, the same top folder keeps your ticks, and every click shows its result at once |
 | `checks-restore.js` | After a reinstall, Copies found rebuilds missing preview pictures (from Drive, the picture address, or the matching picture on their page) and found-copies.txt keeps the picture address |
 | `checks-answers.js` | Stolen / Licensed / Remove / Skip, Undo, the weekly numbers, photo folders, flags, the backup files |
+| `checks-instant.js` | Stolen, Licensed, Remove and Stop searching this photo show at once while saving is slow; Undo pressed during the save works; a failed save puts the copy back with a note; One at a time moves to the next match after Stop searching |
 | `checks-rows.js` | Copies found: every answer and hide (row buttons, details panel, "All N stolen", Hide site and Only this account, picked rows) takes the row off the list at once and it stays off while Keep searching is running; Undo brings it back; quick clicks on several rows are all saved |
 | `checks-previews.js` | Preview pictures are stored separately and still show on every page |
 | `checks-new.js` | Skipped photos, a broken search site, repeat offenders, Approve site, "Is everything working?", no update notice |
