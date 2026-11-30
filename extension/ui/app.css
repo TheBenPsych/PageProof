@@ -466,6 +466,9 @@ h2{font-size:16px;font-weight:700;letter-spacing:-.01em}
 .btn.tb.go{background:var(--go);border-color:var(--go);color:var(--on-ok,#fff)}
 .btn.tb.go:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.45;cursor:default}
+/* A greyed-out main button: plain grey with readable grey words (a faded blue with dark words was hard to read) */
+.btn.primary:disabled{opacity:1;background:var(--sunk);border-color:var(--line);color:var(--muted);filter:none}
+.btn.primary:disabled svg{color:inherit}
 #themeBtn{order:0}
 .undo-wrap{position:relative}
 .caret-d{margin-left:2px;padding:0 4px;border-left:1px solid var(--line);color:var(--faint)}
