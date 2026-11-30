@@ -256,6 +256,7 @@ const NIC = {
   info: '<circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/>',
   pin: '<path d="M6 2.5h4l-.6 4 2.1 2H4.5l2.1-2zM8 8.5v5"/>',
   play: '<path d="M5 3.2v9.6L12.6 8z"/>',
+  pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
 };
 function ni(name, z = 16) {
   const t = document.createElement('template');
@@ -270,6 +271,23 @@ const kn1 = (title, sub) => h('span', { class: 'kn1' }, h('b', {}, title), sub !
 const nhead = (crumb, title, ...right) => h('div', { class: 'nhead' }, h('h1', {}, h('span', { class: 'bc', text: crumb + ' ›' }), ' ' + title), h('span', { class: 'sp' }), ...right);
 const nthumb = (src, cls) => src ? h('img', { class: cls || '', src, alt: '' }) : h('span', { class: 'nnoimg ' + (cls || '') }, ni('photo', 22));
 const SETUP = { link: false };
+
+// Keep searching's Pause also holds every big search, because they run in the same small pinned
+// tab. Ben saw a 10-photo search sit at 0% with every photo Waiting and no word why, so each page
+// that starts or shows a big search says so, with a Resume button right there.
+const KPAUSE = { on: false };
+async function kpauseLoad() { try { KPAUSE.on = !!(await api.storage.local.get('fcPause')).fcPause; } catch (e) { KPAUSE.on = false; } }
+async function kResume() {
+  await api.storage.local.remove('fcPause');
+  api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {});
+  api.runtime.sendMessage({ type: 'fcBgStart' }).catch(() => {});
+}
+function pauseBar(text) {
+  if (!KPAUSE.on) return null;
+  return h('div', { class: 'kbar warn pause', id: 'pauseBar', role: 'alert' }, h('span', { class: 'nbi' }, ni('pause', 20)),
+    h('div', {}, h('b', { text: 'Searching is paused' }), h('span', { text: text })),
+    h('span', { class: 'sp' }), nbtn('play', 'Resume', 'acc', { id: 'pauseResume', title: 'Resume Keep searching and big searches', onclick: kResume }));
+}
 
 let setupN = 0;     // only the newest drawing goes on screen
 async function renderSetup(busy) {
@@ -352,6 +370,7 @@ async function renderSetup(busy) {
         h('span', { class: 'ktag' + (running || found ? ' acc' : ''), text: running ? 'Running' : found ? plural(found, 'copy', 'copies') + ' found' : 'Nothing found' }), ni('chev', 14));
     })) : null;
   $('main').replaceChildren(h('div', { class: 'nnew' }, nhead('Copies found', 'New search'), notes,
+    pauseBar('Keep searching is paused, and a search you start here waits for it. It won\'t start until you press Resume.'),
     h('div', { class: 'ngridtop' }, h('div', { class: 'kstack' }, photos, how, recent), h('div', { class: 'kstack nright' }, sites, speed, start))));
 }
 
@@ -1694,7 +1713,9 @@ function renderResults() {
       busy ? nbtn('stop', 'Stop', 'stop', { id: 'stopBtn', title: 'Stop and keep the results so far', onclick: stop }) : left ? nbtn('again', 'Search the rest (' + left + ')', '', { id: 'restBtn', onclick: rest }) : null));
   // ---- info bars
   const bars = [];
-  if (busy && job.bg && !R.barOff) bars.push(h('div', { class: 'kbar info', id: 'bgBar', role: 'status' }, h('span', { class: 'nbi' }, ni('pin', 20)),
+  const held = busy && job.bg && KPAUSE.on;
+  if (held) bars.push(pauseBar('Keep searching is paused, and this search waits for it. It is not just waiting for the small pinned tab: it won\'t move until you press Resume. It carries on from where it stopped.'));
+  if (busy && job.bg && !R.barOff && !held) bars.push(h('div', { class: 'kbar info', id: 'bgBar', role: 'status' }, h('span', { class: 'nbi' }, ni('pin', 20)),
     job.started ? h('div', {}, h('b', { text: 'This search runs in the small pinned PageProof tab' }), h('span', { text: 'You can close this page and keep working. Started ' + whenTxt + '.' }))
       : h('div', {}, h('b', { text: 'Waiting for the small pinned PageProof tab to start this search' }), h('span', { text: 'It runs one big search at a time.' })),
     h('span', { class: 'sp' }), job.started ? null : nbtn('play', 'Start it now', '', { onclick: () => api.runtime.sendMessage({ type: 'fcBgStart' }).catch(() => {}) }),
@@ -1985,7 +2006,7 @@ async function initResults() {
   // just shows it.
   // A pinned-tab search still in its line: this page only watches (and never takes its lock, or
   // the pinned tab could not run it).
-  if (job.bg && !BG && (!job.finished || await bgQueued(job.id))) { renderResults(); watch(); return; }
+  if (job.bg && !BG && (!job.finished || await bgQueued(job.id))) { R.watch = true; renderResults(); watch(); return; }   // R.watch first, so the very first drawing already shows it running (and paused)
   let mine = true;
   if (navigator.locks) mine = await new Promise(res => navigator.locks.request('pageproof-job-' + job.id, { ifAvailable: true }, lock => { res(!!lock); return lock ? new Promise(() => {}) : null; }));
   // A search that was cut off (its page closed, reloaded or put to sleep by the browser) carries
@@ -2103,10 +2124,10 @@ async function renderPast() {
     const stop = e => { e.stopPropagation(); api.runtime.sendMessage({ type: 'ppBgStop', job: j.id }).catch(() => {}); banner([h('b', { text: 'Stopping… ' }), 'The searches already running finish their page, then it stops.'], 'info'); };
     const firstWait = j.pics.findIndex(p => !isDone(p));
     return h('section', { class: 'card arun', 'data-job': j.id, 'aria-label': 'Running now' },
-      h('div', { class: 'arunh' }, kico(k, 40), h('span', { class: 'kn1' }, h('span', { class: 'aover' }, h('i', { class: 'alive' }), j.started ? 'Running now' : 'Waiting to start'), h('b', { text: KIND[k][0] + ' · ' + plural(n, 'photo') + ' · started ' + tm(j.created) })),
+      h('div', { class: 'arunh' }, kico(k, 40), h('span', { class: 'kn1' }, h('span', { class: 'aover' }, h('i', { class: 'alive' }), KPAUSE.on ? 'Paused' : j.started ? 'Running now' : 'Waiting to start'), h('b', { text: KIND[k][0] + ' · ' + plural(n, 'photo') + ' · started ' + tm(j.created) })),
         h('span', { class: 'sp' }), sitesOf(j.engines), h('span', { class: 'arnums' }, num(x.same, 'bad'), h('small', { text: 'same' }), num(x.maybe, 'warn'), h('small', { text: 'maybe' })),
         nbtn('open', 'Open', 'acc', { onclick: () => goResults(j.id) }), nbtn('stop', 'Stop', 'stop', { title: 'Stop and keep the results so far', onclick: stop })),
-      h('div', { class: 'arprog' }, h('span', { class: 'kn1' }, h('b', { text: x.done + ' of ' + n + ' photos done' }), h('span', {}, ni('pin', 14), (j.started ? 'In the small pinned PageProof tab' : 'Waiting for the small pinned PageProof tab') + left)),
+      h('div', { class: 'arprog' }, h('span', { class: 'kn1' }, h('b', { text: x.done + ' of ' + n + ' photos done' }), h('span', {}, ni('pin', 14), (KPAUSE.on ? 'Paused: press Resume to carry on' : j.started ? 'In the small pinned PageProof tab' : 'Waiting for the small pinned PageProof tab') + (KPAUSE.on ? '' : left))),
         h('div', { class: 'arbar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': n, 'aria-valuenow': x.done }, h('i', { style: 'width:' + (f * 100).toFixed(1) + '%' })), h('b', { class: 'num', text: Math.round(f * 100) + '%' })),
       h('div', { class: 'arstrip' }, j.pics.slice(0, 12).map((p, i) => {
         const d = isDone(p), go = !d && (Object.values(p.runs).some(r => r.state === 'go') || i === firstWait);
@@ -2177,7 +2198,7 @@ async function renderPast() {
   // The page redraws now and then (a running search, typing in Find): keep the cursor and the scroll.
   const hadFocus = document.activeElement && document.activeElement.id === 'pastFind', caret = hadFocus ? document.activeElement.selectionStart : 0, pageY = window.scrollY;
   $('main').replaceChildren(h('div', { class: 'nnew anew2' }, nhead('Copies found', 'All searches'),
-    ...(jobs.length ? [cmd, h('div', { class: 'atop' }, tiles, chart), ...runCards, list.length ? listCard : null, foot] : [empty])));
+    ...(jobs.length ? [cmd, running.length ? pauseBar('Keep searching is paused, so ' + (running.length === 1 ? 'the big search below waits' : 'the big searches below wait') + ' too. ' + (running.length === 1 ? 'It won\'t' : 'They won\'t') + ' move until you press Resume.') : null, h('div', { class: 'atop' }, tiles, chart), ...runCards, list.length ? listCard : null, foot] : [empty])));
   if (hadFocus && $('pastFind')) { $('pastFind').focus(); try { $('pastFind').setSelectionRange(caret, caret); } catch (e) { /* not a text box */ } }
   if (window.scrollY !== pageY) window.scrollTo(0, pageY);
   // A search running in the pinned tab: the list shows how far it is, so it is read again now and then.
@@ -2194,6 +2215,13 @@ $('filePick').addEventListener('change', e => { const f = [...e.target.files]; e
 
 (async () => {
   await RS_LISTS.load();
+  await kpauseLoad();
+  // Paused or resumed on another page (Keep searching, the pop-up): this page follows at once.
+  api.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local' || !ch.fcPause || KPAUSE.on === !!ch.fcPause.newValue) return;
+    KPAUSE.on = !!ch.fcPause.newValue;
+    if (VIEW === 'results') { if (job) renderResults(); } else if (VIEW === 'past') renderPast(); else renderSetup();
+  });
   if (VIEW === 'results') return initResults();
   // Old addresses (bookmarks, the old menu) go to their new pages.
   if (VIEW === 'folder') { location.replace(appUrl('keep')); return; }
