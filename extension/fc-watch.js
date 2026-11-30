@@ -20,7 +20,7 @@ const PP_WATCH = (() => {
   const DAY = 864e5, WEEK = 7 * DAY;
   const CLOSE = 7;                     // how near two looks must be (out of 64) to count as the same photo
   const late = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('no answer')), ms))]);
-  const get = async (url, kind = 'text', ms = 15000) => { const r = await late(fetch(url, { credentials: 'omit', redirect: 'follow' }), ms); if (!r.ok) throw new Error('answered ' + r.status); return kind === 'blob' ? r.blob() : r.text(); };
+  const get = async (url, kind = 'text', ms = 15000) => { const r = await late(typeof ppCalmFetch === 'function' ? ppCalmFetch(url, kind) : fetch(url, { credentials: 'omit', redirect: 'follow' }), ms); if (!r.ok) throw new Error('answered ' + r.status); return kind === 'blob' ? r.blob() : r.text(); };
   const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   const stat = (k, n) => { if (typeof PP_STATS !== 'undefined') PP_STATS.add(k, n); };
   // Time spent, so the stats can say whether each extra search is worth it.

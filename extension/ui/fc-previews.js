@@ -26,7 +26,7 @@ const FC_PREV = (() => {
   async function get(url, ms = 15000, image = true) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     try {
-      const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+      const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(url, image ? 'pic' : 'text', { referrerPolicy: 'no-referrer', signal: ctl.signal }) : fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }));
       if (!r.ok) return null;
       const type = (r.headers.get('content-type') || '').toLowerCase();
       if (image && type && !type.startsWith('image/')) return null;

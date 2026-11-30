@@ -90,7 +90,8 @@ async function keepAcctInfo() {
   const name = x => x === 'x' ? 'X' : x.replace(/\.com$/, '').replace(/^./, c => c.toUpperCase());
   const resting = Object.entries(L).filter(([, v]) => v.restUntil > Date.now()).map(([k, v]) => name(k) + ' until ' + kClock(v.restUntil));
   // Sites that said "too many requests" (429) and are left alone for a while.
-  if (globalThis.PP_PACE) for (const r of PP_PACE.rests()) if (!resting.some(x => x.startsWith(r.name + ' '))) resting.push(r.name + ' until ' + kClock(r.until) + ' (it said too many requests)');
+  // 4.94: and websites that showed a robot check (to PageProof or in your own tab).
+  if (globalThis.PP_PACE) for (const r of PP_PACE.rests()) if (!resting.some(x => x.startsWith(r.name + ' '))) resting.push(r.name + ' until ' + kClock(r.until) + (r.why === '429' ? ' (it said too many requests)' : ' (it showed a robot check, so PageProof leaves it alone)'));
   const fresh = a.beat && Date.now() - a.beat < 10 * 60000;
   const now = !on ? 'Off: account details are only read when you press "Read again now" on an account.'
     : fresh && (a.state === 'reading' || a.state === 'resting') && a.total ? 'Reading account details ' + Math.min(a.done + 1, a.total) + ' of ' + a.total + '.'
@@ -181,7 +182,7 @@ V.keep = async () => {
       socMore = sites.length - shown.length;
       socRows = shown.map(site => {
         const v = all[site] || {}, n = v.day === dayS ? v.n || 0 : 0, cap = PP_PACE.DAY[site], cool = v.until > now, full = n >= cap;
-        const sub = cool ? `Said "too many requests" at ${kClock(v.restAt || now)}${v.strikes > 1 ? ', time ' + v.strikes + ' today' : ''}` : `1 page every ${PP_PACE.GAP[site] / 1000} s`;
+        const sub = cool && v.why && v.why !== '429' ? `Showed a robot check at ${kClock(v.restAt || now)}` : cool ? `Said "too many requests" at ${kClock(v.restAt || now)}${v.strikes > 1 ? ', time ' + v.strikes + ' today' : ''}` : `1 page every ${PP_PACE.GAP[site] / 1000} s`;
         const [c, t] = cool ? ['warn', 'Cooling down until ' + kClock(v.until)] : full ? ['warn', 'Enough for today'] : ['ok', 'Working'];
         const [cls, l] = KSOC[site] || ['x', '?'];
         return `<div class="ksr s" data-s="${esc(site)}"><span class="keng big ${cls}" aria-hidden="true">${l}</span><span class="kn1"><b>${esc(PP_PACE.nameOf(site))}</b><span>${esc(sub)}</span></span><span class="kst ${c}"><i></i>${esc(t)}</span><span class="kcnt num">${n.toLocaleString()} of ${cap.toLocaleString()} today</span></div>`;

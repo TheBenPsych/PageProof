@@ -47,7 +47,7 @@ async function slideLineUp(ours, url) {
   let bm = null;
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-    const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    const r = await (typeof ppCalmFetch === 'function' ? ppCalmFetch(url, 'pic', { referrerPolicy: 'no-referrer', signal: ctl.signal }) : fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }));
     clearTimeout(t);
     if (!r.ok) return null;
     bm = await bitmapOf(await r.blob());
