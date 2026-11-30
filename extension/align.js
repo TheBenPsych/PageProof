@@ -981,7 +981,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
 }`;
   // Separate graphics card, or graphics built into the processor (Intel, AMD APUs, Apple, phones
   // and tablets)? Built-in graphics share the processor's memory and power, so PageProof never
-  // uses them while someone is working at the PC (Ben, 2026-11-30). Browsers often hide the
+  // uses them while someone is working at the PC (2026-11-30). Browsers often hide the
   // card's full name, so anything not clearly a separate card counts as built-in.
   // Intel Arc B370 / B390 are BUILT INTO Core Ultra (Panther Lake) laptop chips; the separate
   // Arc cards are A310 to A770 (and the laptop A370M etc.) and B570 / B580 and up.
@@ -1000,7 +1000,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
         const nav = typeof navigator !== 'undefined' ? navigator : null;
         if (!nav || !nav.gpu) throw new Error('no WebGPU in this browser');
         // 4.51.1: Windows ignores "use the strong graphics card" and logs a warning every time it is
-        // asked (Ben saw dozens on the extensions page), so it is only asked for elsewhere.
+        // asked (saw dozens on the extensions page), so it is only asked for elsewhere.
         const win = /windows/i.test((nav.userAgentData && nav.userAgentData.platform) || nav.platform || nav.userAgent || '');
         const ad = await nav.gpu.requestAdapter(win ? {} : { powerPreference: 'high-performance' });
         if (!ad) throw new Error('no graphics card offered');

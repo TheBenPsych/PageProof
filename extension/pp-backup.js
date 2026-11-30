@@ -347,7 +347,7 @@ const PP_SYNC = (() => {
   }
 
   // ---------------------------------------------------------------- problems and timing
-  // Something waiting because Google Drive isn't answering (Ben's idea 12).
+  // Something waiting because Google Drive isn't answering (idea 12).
   async function problem() {
     const st = await api.storage.local.get(['ppBkProblem', 'ppTeamProblem', 'ppTeam', 'ppBk']);
     const bk = st.ppBkProblem && Date.now() - st.ppBkProblem.at < 3 * 86400000 ? st.ppBkProblem : null;

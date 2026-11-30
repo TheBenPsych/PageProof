@@ -49,7 +49,7 @@ function ovHowCard(t) {
     <div class="cplast">${t ? `${evSl(site(t.url))}<span class="kn1"><b title="${esc(t.title || '')}">${esc(t.title || site(t.url))}</b><span>Your last tab · ${esc(site(t.url))}</span></span><button class="btn kbtn primary" data-act="capturelast">${OVI.cam}Capture this page</button>`
       : `<span class="esl" style="--h:0;background:var(--faint)">?</span><span class="kn1"><b>Open the web page you want in another tab first</b><span>Then come back here, or click the PageProof icon on that page.</span></span>`}</div></section>`;
 }
-// Check-up fixes 3 and 5 (Ben, 2026-11-29): the real capture shortcut (the browser may not have
+// Check-up fixes 3 and 5 (2026-11-29): the real capture shortcut (the browser may not have
 // given PageProof Alt+Shift+P; Settings › General then says Not set), and honest words about
 // Stolen copies: they are not captured by themselves.
 let OV_KEY = '';

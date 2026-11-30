@@ -270,7 +270,7 @@ const FC = (() => {
   // ---------------------------------------------------------------- settings
   const KEEP_DEFAULT = { on: false, pace: 'Steady', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40 };
   const PACE = { Gentle: 10, Steady: 5, Faster: 2 };      // minutes between photos
-  // Speed ladder (Ben's pick): on Faster, Keep searching climbs one step after every calm hour
+  // Speed ladder (pick): on Faster, Keep searching climbs one step after every calm hour
   // (no "are you a robot" check on that lane's sites): one photo every 2 minutes, then 90, 60,
   // 40 seconds (30 if picked). A robot check still rests that site for an hour (PageProof never
   // tries to get past one), and its lane comes back two steps slower and stays there for the
@@ -310,7 +310,7 @@ const FC = (() => {
     if (k.weekdays !== false && (day === 0 || day === 6)) return false;
     return hr >= (k.from ?? 8) && hr < (k.to ?? 18);
   }
-  // 4.30.2 (Ben): may PageProof do quiet work by itself (read account details, open pinned tabs)?
+  // 4.30.2 : may PageProof do quiet work by itself (read account details, open pinned tabs)?
   // Only while Keep searching is on, not paused, and inside its hours.
   async function quietOK() {
     const k = await keep();
@@ -320,7 +320,7 @@ const FC = (() => {
     if (!inHours(k)) return { ok: false, why: 'hours' };
     return { ok: true };
   }
-  // 4.42 (Ben's pick): a goal instead of a pace. "Every photo searched once by <date>": the work
+  // 4.42 (pick): a goal instead of a pace. "Every photo searched once by <date>": the work
   // minutes left (your hours, weekdays) are shared out over the photos still never searched (each
   // takes share searches, as 1 in share searches go to them). Never faster than Faster or this
   // computer's limit, never slower than Gentle. Says if it is on track and, if not, when it would end.
@@ -438,7 +438,7 @@ const FC = (() => {
     }
     return driveSeen.st;
   }
-  // 4.95 (Ben: "Drive constantly needs to be allowed"): every time the browser asks, and every
+  // 4.95 ("Drive constantly needs to be allowed"): every time the browser asks, and every
   // answer, goes in a short log, so the Reconnect page can say how often it happens and whether
   // "Allow on every visit" stuck. The background adds why it was lost (update, restart, closed).
   async function allowLog(e) {
@@ -581,7 +581,7 @@ const FC = (() => {
   const tidyRels = list => [...new Set((list || []).map(r => String(r).replace(/^\/+|\/+$/g, '')).filter(Boolean))].sort();
   // 4.47.5: folders with client_info_ignore.txt that you ticked anyway (inside a ticked folder).
   // 4.51.1: folders a person set aside by name. Inside a ticked folder they are skipped (shown as
-  // Skipped in setup), unless ticked there by hand. "No longer monitoring" is NOT set aside: Ben searches it in ticked clients.
+  // Skipped in setup), unless ticked there by hand. "No longer monitoring" is NOT set aside: the team searches it in ticked clients.
   const SET_ASIDE = /\b(not to use|do not use|don'?t use|recycled?|recycle bin|should not have been)\b/i;
   async function forced() { const p = await meta.get('forced'); return Array.isArray(p) ? p : []; }
   async function setPicked(list, unlist, forceList) {
@@ -832,7 +832,7 @@ const FC = (() => {
       return { clients: folders.length, photos: total, added, removed, moved };
     } finally { SCAN.busy = false; }
   }
-  // 4.39 (Ben's pick): a photo that disappeared from its old place and turned up in a new one
+  // 4.39 (pick): a photo that disappeared from its old place and turned up in a new one
   // (same file name, one of a kind on both sides) is the same photo moved. The new address is
   // pointed at the old record, so its copies, answers, flags and search dates all stay, and it
   // is not searched again as if it were new. Only full checks do this (they see what is gone).
@@ -870,7 +870,7 @@ const FC = (() => {
     return put.length;
   }
   async function missingPicks() { return (await meta.get('missingPicks')) || []; }
-  // 4.42 (Ben's pick): new client folders. Once a week the first two levels of the top folder are
+  // 4.42 (pick): new client folders. Once a week the first two levels of the top folder are
   // listed (names only, nothing inside is read) and compared with last week. A new folder that
   // isn't ticked (or inside a ticked one) and has no client_info_ignore.txt shows on Home.
   async function watchFolders() {
@@ -1007,7 +1007,7 @@ const FC = (() => {
   const isPool = name => /(^|[_\s.-])POOL([_\s.-]|$)/.test(String(name || ''));
   function plan(p, client) {
     if (isPool(p.name)) return { tier: 7, due: false, pool: true };
-    // Stopped by hand ("Stop searching this photo", Ben 4.52): never searched by Keep searching or
+    // Stopped by hand ("Stop searching this photo", the team lead 4.52): never searched by Keep searching or
     // Today's 50 until someone turns it back on. Its copies found so far stay.
     if (p.stopped) return { tier: 7, due: false, stopped: true };
     const since = ageDays(p.lastSearched);
@@ -1053,7 +1053,7 @@ const FC = (() => {
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
       if (p.stopped) continue;
-      // Never searched yet: the "every photo once" line (4.10, Ben).
+      // Never searched yet: the "every photo once" line (4.10).
       // 4.42 bursts: a frame that looks almost the same as one already searched (with nothing found)
       // waits until every other photo has had its first search.
       if (!searchedOnce(p) && !cantSearch(p) && p.quickAt) quicked.add(p.id);
@@ -1076,7 +1076,7 @@ const FC = (() => {
   // The never-searched line: ★ priority clients first, then the clients take turns (one photo
   // each, round and round) so no client stays at 0% while another finishes. Newest photos first
   // inside each client.
-  // Random years (Ben): inside each client, 2 of every 3 first searches are its newest photos
+  // Random years : inside each client, 2 of every 3 first searches are its newest photos
   // and 1 comes from a randomly picked older year, so every year gets looked at from the start.
   const yearOfP = p => p.year || p.exifY || 0;
   function mixYears(list, rnd = Math.random) {
@@ -1099,7 +1099,7 @@ const FC = (() => {
     }
     return out;
   }
-  // Ben (4.49 follow-up): with many clients taking turns, each client's own 1-in-3 older pick
+  // (4.49 follow-up): with many clients taking turns, each client's own 1-in-3 older pick
   // came too late, so a batch of 10 was all this year. Now the whole line mixes: after every 2
   // newest photos comes 1 random photo (any spot, not just the newest) from a random older year
   // of a random client. Only the first part of the line is mixed (that is what gets searched).
@@ -1156,7 +1156,7 @@ const FC = (() => {
   // are none left. ⚑ High priority photos (and "Try again") always go first.
   // first = true (Today's 50 set to "Never searched first"): never-searched photos first, then
   // the normal line.
-  // 4.51.2 (Ben): a photo another search already has is never picked again. Two searches
+  // 4.51.2 : a photo another search already has is never picked again. Two searches
   // started minutes apart (Today's 50 "Next in line", then "Never searched first") both began
   // with the same photos: the first search was still checking its matches, and each page keeps
   // its own copy of the line for up to an hour, so neither knew. Now every pick leaves out
@@ -1255,7 +1255,7 @@ const FC = (() => {
     if (!COVER_P) COVER_P = coverRead().finally(() => { COVER_P = null; });
     return COVER_P;
   }
-  // Ben, 2026-11-30 (Keep searching was slow to open): Keep searching changes a photo every minute or
+  // 2026-11-30 (Keep searching was slow to open): Keep searching changes a photo every minute or
   // so, and each change made the next look read every photo again (seconds on a big library).
   // A page can now show the last numbers at once (kept up to a day, also across restarts) while
   // fresh ones are read in the background, at most every 90 seconds. onFresh is called when the
@@ -1391,7 +1391,7 @@ const FC = (() => {
   // How alike two frames' "look" fingerprints must be (of 64 bits): 10 before the speed-ups,
   // now 14, because a waiting frame is also checked against its twin's finds (alikeFrames).
   const ALIKE = 14;
-  // Speed-ups (Ben's pick): look-alike frames share one search. Before a photo's search, up to
+  // Speed-ups (pick): look-alike frames share one search. Before a photo's search, up to
   // 6 never-searched photos next to it in the same folder are opened; those that look almost
   // the same (and the ones already waiting behind it) come along: every link the search finds
   // is checked against them too, and they wait for their own search until every other photo had
@@ -1673,7 +1673,7 @@ const FC = (() => {
   function riskOf(c, facts) {
     const why = [], site = c.site || '';
     if (BAD_END.test(site)) why.push('Ends in .' + site.split('.').pop());
-    // 4.92 (Ben: "used too often"): real outlets like news18.com or a station's 1027 name are fine.
+    // 4.92 ("used too often"): real outlets like news18.com or a station's 1027 name are fine.
     if ((site.match(/-/g) || []).length >= 3 || /\d{5,}/.test(site.replace(/\.[a-z]+$/, ''))) why.push('Odd name');
     if (/(viral|trend|buzz|news24|daily24|wallpaper|free-?photo|hdwall|clip-?art)/.test(site)) why.push('Name used by copycat sites');
     if (facts && facts.created && ageDays(facts.created) < 365) why.push('Site is ' + Math.max(1, Math.round(ageDays(facts.created) / 30)) + ' months old');
@@ -1716,7 +1716,7 @@ const FC = (() => {
   const PLUS_PAGE = /(^|\/)[^/?#.]+(\+[^/?#+.]+){2,}\/?$/, PLUS_LONG = /(^|\/)[^/?#.]+(\+[^/?#+.]+){3,}\/?$/;
   const ADULT = /(^|[^a-z])(onlyfans|nudes?|naked|porn\w*|xxx|nsfw|sex|leaked?|topless|hentai|camgirl|escort)([^a-z]|$)/i;
   const urlBits = u => { try { const x = new URL(u); return { path: decodeURIComponent(x.pathname), all: decodeURIComponent(x.pathname + ' ' + x.search) }; } catch (e) { return { path: '', all: '' }; } };
-  // Sites that no longer exist (mrtechmi.com: the address leads nowhere). Ben (2026-11-25): check
+  // Sites that no longer exist (mrtechmi.com: the address leads nowhere). (2026-11-25): check
   // each website once when its copy is found, never again. Asks a public name lookup (Google's DNS)
   // whether the site's name still exists; "no such name" means gone. A failed lookup is tried next time.
   let GONE = null, GONE_BUSY = false;
@@ -1867,7 +1867,7 @@ const FC = (() => {
   // no account in it, so "Hide this account" is matched against the account PageProof found.)
   function hiddenCopy(c, list) {
     if (typeof RS_SITE === 'undefined') return false;
-    // 4.15 (Ben's idea 11): copies you marked Stolen are never hidden by a hidden site or account.
+    // 4.15 (idea 11): copies you marked Stolen are never hidden by a hidden site or account.
     if (c && c.status === 'stolen') return false;
     list = list || (typeof RS_LISTS !== 'undefined' ? RS_LISTS.hidden : []);
     // Forums (Reddit...) are never pursued, so their copies never show.
@@ -1967,7 +1967,7 @@ const FC = (() => {
     let fresh = 0;
     const oldList = [...old.values()];
     for (const l of links) {
-      // A link from a forum (Reddit...) is dropped: Ben's team never pursues forums.
+      // A link from a forum (Reddit...) is dropped: the team never pursues forums.
       if (typeof RS_FORUM !== 'undefined' && RS_FORUM.is(l.site, l.url)) continue;
       const id = p.id + '|' + l.key;
       // The same page under another address (phone version, tracking bits) is that copy (4.14).
@@ -2191,7 +2191,7 @@ const FC = (() => {
     if (waiting.length) { await DB.putMany('photos', waiting); queueDirty(); }
     return waiting.length;
   }
-  // 4.42 hot shoots (Ben's pick): a photo marked Stolen means its shoot is being used. The other
+  // 4.42 hot shoots (pick): a photo marked Stolen means its shoot is being used. The other
   // photos from the same folder and day (same day in the file name when the folder has many
   // days) are searched next, once. Returns the photos it marked.
   const dayInName = n => { const m = /(\d{1,2})[._-](\d{1,2})[._-](\d{2,4})/.exec(String(n || '')); return m ? m[1] + '.' + m[2] + '.' + m[3].slice(-2) : ''; };
@@ -2247,7 +2247,7 @@ const FC = (() => {
       if (status === 'stolen' || status === 'licensed' || status === 'removed') tally[c.client || ''] = (tally[c.client || ''] || 0) + 1;
       // 4.47: a Same photo you removed goes into your own checker test set (on this computer only).
       // Not for big bulk removes (a whole site at once), which say little about the checker.
-      // 4.52 (Ben's pick): every kind of answer is kept (Stolen and Licensed as real copies, removed
+      // 4.52 (pick): every kind of answer is kept (Stolen and Licensed as real copies, removed
       // Same and Maybe as different pictures), so the checker can be tuned on both.
       const was = before[before.length - 1].status;
       if (got.length <= 5 && !extra.removedBy && was !== status && ['same', 'maybe'].includes(c.match) && typeof PP_CTESTS !== 'undefined') {
@@ -2344,7 +2344,7 @@ const FC = (() => {
   }
   // Stop searching these photos (on = true) or search them again (on = false). Gives back an
   // undo that puts every photo back the way it was.
-  // 4.56 (Ben): stopping also moves the photo's unanswered copies (New and Check later) to
+  // 4.56 : stopping also moves the photo's unanswered copies (New and Check later) to
   // Removed, marked removedBy 'stopped' so "Search again" (or Undo) brings them back. Stolen and
   // Licensed copies stay. These are not your answers: not counted, not learned from, and not
   // put on the rejected-links list.
@@ -2388,7 +2388,7 @@ const FC = (() => {
 
   // ---------------------------------------------------------------- the week, for the weekly summary
   const weekKey = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
-  // Speed meter (Ben's pick): searches per day for the last 3 weeks. full = searched with
+  // Speed meter (pick): searches per day for the last 3 weeks. full = searched with
   // Google (or every site switched on), first = of those, first searches, quick = quick looks.
   async function dayLog(add, d = new Date()) {
     const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -2422,7 +2422,7 @@ const FC = (() => {
   const week = key => meta.get('week:' + (key || weekKey()));
 
   // ---------------------------------------------------------------- countries shown (4.24)
-  // Ben: website copies show only from the countries picked here, United States and Puerto Rico
+  // website copies show only from the countries picked here, United States and Puerto Rico
   // to start. Copies whose country isn't known always show. (Before 4.24 it was a list of
   // countries to hide, fcHiddenCountries, which is no longer used.)
   async function shownCountries() { const v = (await api.storage.local.get('fcShownCountries')).fcShownCountries; return Array.isArray(v) ? v : SHOWN_START.slice(); }
@@ -2517,7 +2517,7 @@ const FC = (() => {
           if (!/\/(sharer|share|intent|dialog|plugins|tr)\b/.test(u) && !f.social.includes(u) && f.social.length < 8) f.social.push(u);
         }
       }
-      // 5a (Ben's way of finding the company): Terms, Privacy, About and Contact pages often say who
+      // 5a (the chosen way of finding the company): Terms, Privacy, About and Contact pages often say who
       // runs the site: "operated by Example Media LLC", "Example Inc. (\"we\", \"us\")".
       if (/Terms|Privacy|About|Contact/.test(label)) {
         const addCo = (n, how) => {
@@ -2648,7 +2648,7 @@ const FC = (() => {
   async function logReport(r) {
     const list = (await api.storage.local.get('fcReports')).fcReports || [];
     list.push({ ...r, at: new Date().toISOString() });
-    // Second check-up (Ben's pick 3): every report is kept. The list used to stop at 2,000, so older
+    // Second check-up (pick 3): every report is kept. The list used to stop at 2,000, so older
     // reports fell out of All evidence, the Weekly summary and a claim's "report made" step.
     await api.storage.local.set({ fcReports: list });
   }
@@ -2706,7 +2706,7 @@ const FC = (() => {
     }
     return list;
   }
-  // 4.39 (Ben's pick): which photos were searched, and when, so a restore or a new computer
+  // 4.39 (pick): which photos were searched, and when, so a restore or a new computer
   // carries on instead of searching every photo again. [id, last searched, searches, empty
   // searches, first searched]. Rebuilt at most every 6 hours (it reads every photo).
   async function histList() {
@@ -2725,7 +2725,7 @@ const FC = (() => {
       search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
-      // New tools (Ben's picks): the company cards, credit search wordings and the watch list you set.
+      // New tools (picks): the company cards, credit search wordings and the watch list you set.
       entities: (await meta.get('entities')) || {}, claims: (await meta.get('claims')) || {}, creditCfg: (await meta.get('creditCfg')) || null,
       watch: Object.values(((await meta.get('watch')) || {}).items || {}).filter(i => i.by === 'hand' || i.off).map(i => ({ key: i.key, kind: i.kind, base: i.base || '', url: i.url || '', label: i.label || '', plat: i.plat || '', by: i.by, off: !!i.off })),
       watchStolenList: ((await meta.get('watch')) || {}).list === true };
@@ -2756,7 +2756,7 @@ const FC = (() => {
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
     if (typeof j.showPerson === 'boolean') set.ppShowPerson = j.showPerson;
     if (j.socialSites && typeof j.socialSites === 'object') set.ppSocialSites = Object.fromEntries(Object.entries(j.socialSites).filter(([k, v]) => typeof k === 'string' && (v === 'social' || v === 'web')).map(([k, v]) => [k.slice(0, 200), v]));
-    // A speed level picked by hand belongs to the computer it was picked on (Ben, 2026-11-30: team
+    // A speed level picked by hand belongs to the computer it was picked on (2026-11-30: team
     // PCs differ a lot). Settings brought over from another computer, or from a backup made before
     // this note, keep "Let PageProof decide", so each PC still sizes itself.
     if (j.hardware && typeof j.hardware === 'object') {

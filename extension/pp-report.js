@@ -63,7 +63,7 @@ const PP_REPORT = (() => {
         const st = x.status === 'removed' ? (x.removedBy ? 'removedByPageProof' : 'removedByYou') : x.status || 'new';
         m[st] = (m[st] || 0) + 1;
       }
-      // 4.50 (Ben's pick): the checker's own numbers for every copy you answered, so Claude can tune
+      // 4.50 (pick): the checker's own numbers for every copy you answered, so Claude can tune
       // the checker's limits on your real answers. Numbers only: no site, address, client or photo.
       // [answer, checker said, %, matching details, squares, closeness, middle, kind, sites, exact list, picture from]
       const ANS = { stolen: 'S', licensed: 'L', removed: 'R' };
@@ -261,7 +261,7 @@ const PP_REPORT = (() => {
     }
     L.push('', 'Computer strain');
     L.push('  Searches slowed down: busy ' + num(c(D, 'strain.eased.busy')) + ', memory ' + num(c(D, 'strain.eased.memory')) + ', battery ' + num(c(D, 'strain.eased.battery')) + ' · Keep searching waited for a busy computer ' + Math.round((km.by.busy || 0)) + ' min · search pages restarted ' + num(c(D, 'strain.resumed')) + ' · highest page memory ' + ((D.x || {})['mem.page'] ? num(D.x['mem.page']) + ' MB' : 'not known'));
-    // Ben's picks (2026-11-30): the stutter meter, and the gentle mode while you use the PC.
+    // the chosen picks (2026-11-30): the stutter meter, and the gentle mode while you use the PC.
     if (c(D, 'strain.hic') || c(D, 'strain.gentle')) {
       const h = c(D, 'strain.hic');
       L.push('  PC hiccups noticed (moments the computer was too busy to keep time): ' + num(h) + (h ? ' · longest ' + num((D.x || {})['strain.hicMax'] || 0) + ' ms · while photo checks ran ' + num(c(D, 'strain.hic.checks')) + ', on the graphics card ' + num(c(D, 'strain.hic.gpu')) + ', while a search page opened ' + num(c(D, 'strain.hic.tabs')) + ', while working gently ' + num(c(D, 'strain.hic.gentle')) : ''));

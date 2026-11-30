@@ -65,7 +65,7 @@ function render(keep, auto) {
   if (stop) p.then(stop, stop);
   return p;
 }
-// Ben, 2026-11-30 (a lag opening Keep searching and All copies): a page that takes a moment to draw
+// 2026-11-30 (a lag opening Keep searching and All copies): a page that takes a moment to draw
 // never looks frozen. Opening a page: after a fifth of a second its title shows with "Opening…"
 // and a spinner. A click on a page already showing: a thin moving line at the top. Background
 // redraws show nothing.
@@ -121,7 +121,7 @@ async function render1(keep, me, auto) {
   if (FRAMES[r]) {
     const want = FRAMES[r];
     const f = view.querySelector('iframe.tool');
-    // Check-up fix 6 (Ben, 2026-11-29): New search, All searches and the tool pages get the same
+    // Check-up fix 6 (2026-11-29): New search, All searches and the tool pages get the same
     // page title and status tiles as every other page. The title is drawn here, and the page's own
     // smaller title inside the frame is hidden (ppFrameInApp).
     if (!f || f.dataset.src !== want) {
@@ -160,7 +160,7 @@ async function render1(keep, me, auto) {
   ppBadges();
 }
 window.addEventListener('hashchange', () => render());
-// Second check-up (Ben's pick 11): the 3-year time limit. A US copyright claim generally has to be
+// Second check-up (pick 11): the 3-year time limit. A US copyright claim generally has to be
 // filed within 3 years. PageProof only knows the day it first found a copy, so it counts from that
 // day (the real start date is a question for the firm, and the tag says so). Only Stolen copies not
 // sent to legal (or closed) count, and only in their last 6 months (or once the 3 years are up).
@@ -291,7 +291,7 @@ function jobRow(j) {
 }
 // Home's jobs (most urgent first) and the small cards under them: Keep searching, every photo
 // searched once, most copied photos.
-// 4.45 (Ben's pick): Home opens instantly, however big the lists get. What Home needs from every
+// 4.45 (pick): Home opens instantly, however big the lists get. What Home needs from every
 // copy found (counts by client, most copied photos, strong claims, stolen copies still to capture)
 // is kept as a small summary and only worked out again when copies, hidden sites or captures change.
 async function homeSum() {
@@ -306,7 +306,7 @@ async function homeSum() {
   for (const e of log) if (e.saves && e.saves.some(x => x.at)) saved.add(FC.pageKey(e.url));
   const vis = copies.filter(c => !FC.hiddenCopy(c, RS_LISTS.hidden));
   const stolenBases = new Set(vis.filter(c => c.status === 'stolen').map(c => FC.baseOf(c.site)));
-  // Check-up fix 2 (Ben, 2026-11-29): Home counts exactly the new copies Copies found and the menu
+  // Check-up fix 2 (2026-11-29): Home counts exactly the new copies Copies found and the menu
   // number show (hidden countries, spam blogs, reposts, personal and government accounts left out).
   const shownNew = new Set((await FC.newShown()).map(c => c.id));
   const by = {}, per = new Map(), dayAgo = Date.now() - 86400000;
@@ -324,7 +324,7 @@ async function homeSum() {
   }
   const claims = (await FC.meta.get('claims').catch(() => null)) || {};
   const lim = vis.map(c => ppLimit(c, claims)).filter(Boolean).sort((a, b) => a.left - b.left);
-  // Check-up pick 14 (Ben, 2026-11-29): photos that have copies, no registration number yet, and a
+  // Check-up pick 14 (2026-11-29): photos that have copies, no registration number yet, and a
   // 3-month window that closes in the next 14 days (after that only actual damages are possible).
   const regWin = { n: 0, by: {}, end: '' };
   if (typeof PP_CHECKS !== 'undefined' && typeof regSync === 'function') {
@@ -392,7 +392,7 @@ async function homeFinds() {
   const clk = (await api.storage.local.get('ppClockOff')).ppClockOff;
   if (clk && Math.abs(clk.off) > 120 && Date.now() - clk.at < 14 * 86400000) jobs.push({ lvl: 'bad', title: `This computer's clock is ${Math.round(Math.abs(clk.off) / 60)} minutes ${clk.off > 0 ? 'fast' : 'slow'}`, sub: 'Times written in your evidence won\'t match the trusted timestamp. Fix: Windows Settings › Time &amp; language › Date &amp; time › turn on "Set time automatically" and press "Sync now".', btn: { href: '#health', label: 'Details' } });
   // 2. copies that need you
-  // 4.45 (Ben's pick): the strongest claims first, one click from Home.
+  // 4.45 (pick): the strongest claims first, one click from Home.
   if (S.strong) {
     const sb = Object.entries(S.strongBy).sort((a, b) => b[1] - a[1]);
     jobs.push({ lvl: 'bad', icon: 'copies', id: 'jobStrong', title: `${S.strong.toLocaleString()} ${S.strong === 1 ? 'copy looks' : 'copies look'} like a strong claim`,
@@ -896,7 +896,7 @@ const NEWS = [
   ['Batch capture removed', 'It wasn\'t reliable. Capture pages one at a time from the icon or the right-click menu.'],
 ];
 // After every update: reconnect the folders first (the browser can lose its permission or its
-// link to a folder when PageProof is replaced). Ben's idea, 4.3.7.
+// link to a folder when PageProof is replaced). the chosen idea, 4.3.7.
 V.reconnect = async () => {
   const rc = state.rc || {};
   const row = (title, what, st, btns) => {
@@ -921,7 +921,7 @@ V.reconnect = async () => {
     <div class="row" style="margin-top:16px;gap:10px">${done ? `<b style="color:var(--ok)">All connected.</b>` : ''}<button class="btn${done ? ' primary' : ''}" style="margin-left:auto" data-act="rcdone">${done ? 'Continue' : 'Skip for now'}</button></div></section>
   ${rcEveryVisit(rc)}`;
 };
-// 4.95 (Ben: "Drive constantly needs to be allowed"): the browser's own box has a choice that
+// 4.95 ("Drive constantly needs to be allowed"): the browser's own box has a choice that
 // stops the asking for good. A picture of that box, with the choice to press marked.
 function rcEveryVisit(rc) {
   const n = rc.asked7 || 0;
@@ -959,7 +959,7 @@ V.reconnect.after = async () => {
 // =====================================================================================
 // First-time setup (opens by itself after installing)
 // =====================================================================================
-// 4.56 (Ben's picks): one setup for everything. The photo folder steps of Connect your photos
+// 4.56 (picks): one setup for everything. The photo folder steps of Connect your photos
 // (fc-photos.js) are part of it now, after a picture of how the folders should look, and the
 // computer step says plainly what this computer can do. A step can carry:
 //   .wide   a wider card          .pick / .check   the folder-ticking / folder-check step
@@ -968,7 +968,7 @@ V.reconnect.after = async () => {
 const SETUP = [
   async () => `<h2 style="font-size:24px">Welcome to PageProof</h2>
     <p class="muted" style="margin:0">A few quick steps. You can change everything later in Settings.</p>
-    <label class="field" for="suName">Your name<input id="suName" placeholder="For example, Ben" value="${esc(await getName())}"></label>
+    <label class="field" for="suName">Your name<input id="suName" placeholder="For example, Alex" value="${esc(await getName())}"></label>
     <p class="faint" style="margin:0;font-size:13px">It goes on every evidence pack and report as "Collected by".</p>`,
   async () => { const s = await RS_DOCS.state(); return `<h2 style="font-size:24px">Where should PageProof keep its lists?</h2>
     <p class="muted" style="margin:0">Your hidden sites, copies found and settings are kept as small text files in Documents › PageProof, so they survive updates and reinstalls.</p>
@@ -1212,7 +1212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 
-// ---------- 4.64 (Ben): picking up after an update ----------
+// ---------- 4.64 : picking up after an update ----------
 // This page notes which tab it is in and where it is (ppPage:<tab>), so that after an update (which
 // closes every PageProof tab) the background opens it again at the same place (background.js
 // reopenPages). Copies found's own checks (post checks, account details, previews) start again there.

@@ -224,8 +224,8 @@ const RS_DOCS = {
   },
 };
 
-// ---------- Forums are never pursued (Ben) ----------
-// Reddit is a forum, and Ben's team never goes after forums, so links from them are dropped
+// ---------- Forums are never pursued  ----------
+// Reddit is a forum, and the team never goes after forums, so links from them are dropped
 // before they reach Copies found. The rule is kept small and sure on purpose:
 //  - Reddit and its picture hosts (reddit.com and every sub-site like old.reddit.com, redd.it,
 //    i.redd.it, preview.redd.it, redditmedia.com).

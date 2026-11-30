@@ -9,7 +9,7 @@
   const engine = /(^|\.)google\.[a-z.]+$/.test(host) ? 'google' : /(^|\.)yandex\.[a-z.]+$/.test(host) ? 'yandex' : /(^|\.)bing\.com$/.test(host) ? 'bing' : null;
   if (!engine) return;
   const send = msg => { try { return api.runtime.sendMessage(msg); } catch (e) { return Promise.resolve(null); } };
-  // 4.50 (Ben's pick): this tab sits in the background, where the browser stretches every short
+  // 4.50 (pick): this tab sits in the background, where the browser stretches every short
   // wait to at least a second (ten waits of 0.15 s took 10 s in a test). So the waits come from
   // PageProof's background clock, which is not slowed down. A tab on screen, or no answer from the
   // background, uses the page's own timer as before.
@@ -20,7 +20,7 @@
     return Promise.resolve(send({ type: 'rsSleep', ms })).catch(() => null)
       .then(ok => { const left = ms - (Date.now() - t0); return ok || left <= 5 ? null : pageSleep(left); });
   };
-  // 4.50 (Ben's pick): pictures that wait until they are scrolled into view never load in a
+  // 4.50 (pick): pictures that wait until they are scrolled into view never load in a
   // background tab (0 of 80 in a test, even when scrolled), so they are told to load straight away.
   // Pictures a page keeps in a data-... attribute until they are seen are read from there (imgSrc).
   const eager = () => { try { for (const i of document.querySelectorAll('img[loading="lazy"], iframe[loading="lazy"]')) i.loading = 'eager'; } catch (e) { /* fine */ } };

@@ -9,7 +9,7 @@
 //   tabs:   search tabs open at once (all sites together; each tab costs 150-300 MB)
 //   dl:     found pictures downloaded at once (waiting on the internet costs almost nothing)
 //   decode: found pictures opened at once (a big picture takes 50-100 MB for a moment)
-//   pace:   fastest Keep searching pace allowed. Speed-ups (Ben's pick): since the photo checker got
+//   pace:   fastest Keep searching pace allowed. Speed-ups (pick): since the photo checker got
 //           about 3 times faster (4.16), a Normal computer may use Faster (and the speed ladder)
 //           and a Light one Steady. The "computer busy" brake still slows them down.
 const PP_HW_LIMITS = {
@@ -28,7 +28,7 @@ function ppHwLimits(level, cores, memGB) {
   L.dl = Math.max(L.dl, L.checks + 1);
   return L;
 }
-// Which level PageProof picks by itself (Ben, 2026-11-30, team PC checks; see TEAM-PCS.md).
+// Which level PageProof picks by itself (2026-11-30, team PC checks; see TEAM-PCS.md).
 // Browsers count processor THREADS, not cores: a 4-core laptop chip with 2 threads per core shows
 // as 8. So 8 threads alone is a 4-core machine, which only counts as Strong with 16 GB or more of
 // memory; with 12 or more threads (6 or more real cores) 12 GB is enough. When the browser can't
@@ -37,7 +37,7 @@ function ppHwAuto(cores, memGB, memKnown) {
   const strong = memKnown ? (cores >= 8 && memGB >= 16) || (cores >= 12 && memGB >= 12) : cores >= 8 && memGB >= 8;
   return strong ? 'Strong' : cores >= 4 && memGB >= 4 ? 'Normal' : 'Light';
 }
-// Little memory free right now (Ben's team: a 12 GB laptop with only 2.5 GB free): the same
+// Little memory free right now (the team: a 12 GB laptop with only 2.5 GB free): the same
 // features, just fewer search tabs and photo checks at once. Under 3 GB free = no more than a
 // Normal computer does; under 1.5 GB free = no more than a Light one. Read again at every search.
 function ppHwTrim(L, freeGB) {
@@ -80,7 +80,7 @@ async function ppHardware() {
 // that counts PageProof's own work too). Returns the reason in plain words, or '' when the computer is fine.
 // Keep searching waits while it is busy; a big search (today's 50, a 100-photo search) slows
 // down to one photo check and one search tab instead, so it still finishes.
-// keep = asked by Keep searching (Ben's rule: every PC keeps searching). A team laptop with 8 GB
+// keep = asked by Keep searching (the team lead's rule: every PC keeps searching). A team laptop with 8 GB
 // sits at about 13% free all day, so with 5 to 10% free Keep searching carries on, one photo
 // check and one search tab at a time (the search page eases off by itself); it only waits when
 // under 5% is free.
@@ -115,8 +115,8 @@ async function ppBusy(state, keep) {
   return '';
 }
 
-// ---------- while you're using the computer (Ben, 2026-11-30) ----------
-// Ben: even a strong PC stuttered while searches ran. The browser can tell whether the mouse or
+// ---------- while you're using the computer (2026-11-30) ----------
+// even a strong PC stuttered while searches ran. The browser can tell whether the mouse or
 // keyboard was used in the last minute (the "idle" permission; nothing about what you type or
 // click is read). Settings › Searching › "While I'm using my PC":
 //   full   = searches run at full speed all the time (as before)
@@ -125,7 +125,7 @@ async function ppBusy(state, keep) {
 //            between photos. Full speed a minute after you step away. (the starting choice)
 //   pause  = Keep searching waits while you're at the PC (a search you start yourself still runs,
 //            gently). Only when someone picks it: by itself PageProof never stops searching.
-// Every computer gets every feature (Ben): a smaller one only does the same work more slowly.
+// Every computer gets every feature : a smaller one only does the same work more slowly.
 const PP_USE_MODES = ['full', 'gentle', 'pause'];
 const PP_USE_IDLE = 60;   // seconds without mouse or keyboard = "away"
 async function ppUseMode() {
@@ -148,7 +148,7 @@ function ppOnUseChange(fn) {
   try { if (api.idle && api.idle.onStateChanged) { api.idle.setDetectionInterval && api.idle.setDetectionInterval(PP_USE_IDLE); api.idle.onStateChanged.addListener(() => fn()); } } catch (e) { /* not allowed */ }
   try { api.storage.onChanged.addListener(ch => { if (ch.ppWhileUsing) fn(); }); } catch (e) { /* no storage events */ }
 }
-// What "gently" means on THIS computer (Ben: the team has weaker PCs too). A strong one (8 or
+// What "gently" means on THIS computer (the team has weaker PCs too). A strong one (8 or
 // more cores, and set to Strong) has room on the processor, so the graphics card is left to the screen and 2 checks
 // run on the processor. A smaller one keeps the graphics card where it is quicker (moving the
 // work to a small processor would make things worse) but runs 1 check at a time with a pause

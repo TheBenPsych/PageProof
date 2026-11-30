@@ -135,7 +135,7 @@ function stChecker(m) {
     ${second ? `<p class="ss-cap">Second look at full size: ${stN(c('chk.second.kept'))} close Same calls kept, ${stN(c('chk.second.maybe'))} made Maybe, ${stN(c('chk.second.out'))} thrown out · ${stN(c('chk.second.saved'))} of Google's exact matches saved, ${stN(c('chk.second.page'))} found on their page, ${stN(c('chk.second.exactNo'))} still different.</p>` : ''}${c('chk.cover') ? `<p class="ss-cap">Posts kept for a look at every picture (their cover was another photo): ${stN(c('chk.cover'))}.</p>` : ''}`,
     { why: 'Check times are split by the answer. Below them is every copy so far, by what the checker said and what you answered.' });
 }
-// 4.47 (Ben's pick): where the checker goes wrong. The checker's answers next to yours for the
+// 4.47 (pick): where the checker goes wrong. The checker's answers next to yours for the
 // last 30 days, by kind of site (going by the site's address), so the fix that helps most shows.
 function stByKind(bk) {
   if (!bk || !Object.keys(bk).length) return '';

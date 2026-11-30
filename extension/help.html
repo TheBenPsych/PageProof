@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PageProof: help</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="ui/tools-look.css">
+<link rel="stylesheet" href="ui/page-look.css">
+<link rel="stylesheet" href="ui/win11.css">
+<script src="theme.js"></script>
+<script src="pp-guard.js"></script>
+<style>
+  .hwrap { text-align: left; max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; line-height: 1.6; font-size: 15px; }
+  .hnav { display: flex; gap: 8px; margin-bottom: 14px; }
+  .hnav a { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--p-line, #d0d7de); text-decoration: none; color: inherit; font-weight: 600; }
+  .hnav a.on { background: var(--p-accent, #0067C0); border-color: var(--p-accent, #0067C0); color: #fff; }
+  .hwrap h1 { font-size: 26px; margin: 8px 0 14px; }
+  .hwrap h2 { font-size: 20px; margin: 28px 0 8px; scroll-margin-top: 12px; }
+  .hwrap h3 { font-size: 16px; margin: 20px 0 6px; scroll-margin-top: 12px; }
+  .hwrap blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid var(--p-accent, #0067C0); background: var(--p-accent-soft, rgba(0,103,192,.08)); border-radius: 0 8px 8px 0; }
+  .hwrap pre { background: var(--p-soft, rgba(127,127,127,.12)); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+  .hwrap code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em; }
+  .hwrap .tbl { overflow-x: auto; }
+  .hwrap table { border-collapse: collapse; margin: 10px 0; }
+  .hwrap th, .hwrap td { border: 1px solid var(--p-line, #d0d7de); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .hwrap li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="hwrap">
+  <nav class="hnav" aria-label="Help pages"><a id="navTutorial" href="help.html?d=tutorial">Tutorial</a><a id="navVerifying" href="help.html?d=verifying">Checking a pack</a></nav>
+  <main id="doc" aria-live="polite">Opening…</main>
+</div>
+<script src="help.js"></script>
+</body>
+</html>

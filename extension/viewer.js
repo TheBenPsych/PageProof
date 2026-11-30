@@ -755,7 +755,7 @@ async function askMatchReport(caseNo, rec) {
   } catch (e) { return false; }
 }
 
-// ---------- 4.15: "Before you save" (Ben's idea 1) ----------
+// ---------- 4.15: "Before you save" (idea 1) ----------
 // Pressing Save evidence pack checks what people forget. If all is fine it saves straight away.
 // Otherwise a short list shows, one fix button per line, and "Save anyway". Asked once per capture.
 async function readyToSave() {
@@ -792,7 +792,7 @@ async function readyToSave() {
   return false;
 }
 
-// ---------- 4.15: is the client's photo on this capture? (Ben's idea 2) ----------
+// ---------- 4.15: is the client's photo on this capture? (idea 2) ----------
 async function findOurs(rec) {
   const api = globalThis.browser || globalThis.chrome;
   const $ = id => document.getElementById(id);

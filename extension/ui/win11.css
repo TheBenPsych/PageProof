@@ -142,7 +142,7 @@ iframe.tool{background:var(--bg)}
 .btn.stolen,:root[data-theme="dark"] .btn.stolen{background:var(--surface);color:var(--bad);border:1px solid var(--line);border-bottom-color:color-mix(in srgb,var(--ink) 18%,var(--line));font-weight:600}
 .btn.licensed,:root[data-theme="dark"] .btn.licensed{background:var(--surface);color:var(--ok);border:1px solid var(--line);border-bottom-color:color-mix(in srgb,var(--ink) 18%,var(--line));font-weight:600}
 .btn.stolen:hover,:root[data-theme="dark"] .btn.stolen:hover{background:var(--bad-soft)} .btn.licensed:hover,:root[data-theme="dark"] .btn.licensed:hover{background:var(--ok-soft)}
-/* Capture in Windows blue, not green (Ben's pick) */
+/* Capture in Windows blue, not green (pick) */
 .btn.tb.go,.btn.go{background:var(--accent-btn);border-color:var(--accent-btn);color:var(--accent-ink);font-weight:600}
 .btn.go.big{border-radius:var(--r-ctl)}
 .ddb,.qf,.seg,.seg button,.tag,.chip,.bigtabs,.bigtabs button,.mpill{border-radius:var(--r-ctl)}

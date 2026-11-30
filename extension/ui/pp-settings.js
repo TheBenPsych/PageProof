@@ -75,7 +75,7 @@ const SX = (() => {
   // A row that folds open. It stays the way you left it while PageProof is open.
   const fold = (id, icon, t, sub, body, open, ctl = '') => {
     const o = id in state.sxFold ? state.sxFold[id] : !!open;
-    // Second check-up (Ben's pick 8): a switch inside the fold's heading was a control inside a
+    // Second check-up (pick 8): a switch inside the fold's heading was a control inside a
     // control (screen readers and the keyboard could not tell them apart). The heading keeps an
     // invisible stand-in for the space, and the real switch sits over it, outside the heading.
     if (!ctl) return `<details class="sx-det" id="${id}"${o ? ' open' : ''}><summary class="sx-row">${inner(icon, t, sub, chevd)}</summary><div class="sx-fold">${body}</div></details>`;
@@ -198,7 +198,7 @@ V.settings = async () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   return `${sxHead('General')}<div class="sx-page kpn sxp-general"><div class="sx-cols">
     <div class="sx-col">
-      ${group('You', row('person', 'Your name', 'Printed as “Collected by” on every pack and report', `<input id="sName" class="sx-in" value="${esc(name)}" placeholder="For example, Ben" aria-label="Your name">`, { id: 'sxName' }))}
+      ${group('You', row('person', 'Your name', 'Printed as “Collected by” on every pack and report', `<input id="sName" class="sx-in" value="${esc(name)}" placeholder="For example, Alex" aria-label="Your name">`, { id: 'sxName' }))}
       ${group('Look', row('text', 'Text size', 'Ctrl and + or − also works', seg('Text size', 'textsize', TEXT_SIZES.map(([k, l, z]) => [k, l, Math.round(14 * z * 10) / 10]), zoomKey), { id: 'textsize' }) +
         row('moon', 'Colours', 'The moon button at the top does the same', seg('Colours', 'themeset', [['light', 'Light'], ['dark', 'Dark']], theme), { id: 'themeSet' }))}
       ${group('Capturing', fold('popSet', 'popup', 'Close pop-ups before the first screen', 'Cookie notices, newsletter and “open in the app” boxes',
@@ -249,7 +249,7 @@ V.ssearch = async () => {
   const hw = await ppHardware(), L = hw.limits, k = await FC.keep();
   const st = await api.storage.local.get(['ppAcctRead', 'fcPageAuto', 'ppSearchPlace', 'ppLightPages']);
   const use = await ppUseMode(), GLm = ppGentleLimits(hw.cores, L, hw.level), light = st.ppLightPages !== false;
-  // What Gentle does on THIS computer, in plain words (Ben, 2026-11-30).
+  // What Gentle does on THIS computer, in plain words (2026-11-30).
   const useSay = GLm.roomy ? `On this computer: ${GLm.checks} photo checks at a time on the processor (not the graphics card), fewer downloads, Keep searching at its normal pace`
     : 'On this computer: 1 photo check at a time with a short rest after each, the graphics card only if it is a separate one, and a little more time between Keep searching\'s photos';
   const acct = st.ppAcctRead !== false, pageAuto = st.fcPageAuto !== false, place = st.ppSearchPlace === 'pinned' ? 'pinned' : 'window';
@@ -483,9 +483,9 @@ V.help = async () => {
       <div class="sx-col">${group('What’s new', NEWS.slice(0, 5).map(([t, d]) => row('star', t, d)).join('') + `<a class="sx-row sx-morerow" href="#whatsnew"><span class="sx-ic"></span><span class="sx-tt"><b>See all ${NEWS.length} changes</b></span><span class="sx-ctl">${SX.chev}</span></a>`, 'sxNews')}</div>
       <div class="sx-col">
         ${group('Learn PageProof', `<div class="sx-start">
-          ${tile('#0067C0', 'book', 'Tutorial', 'Capture, find copies, inspect, compare, mark up, one step at a time', 'href="https://github.com/TheBenPsych/PageProof/blob/main/TUTORIAL.md" target="_blank" rel="noopener"', 'a')}
+          ${tile('#0067C0', 'book', 'Tutorial', 'Capture, find copies, inspect, compare, mark up, one step at a time', 'href="help.html?d=tutorial" target="_blank" rel="noopener"', 'a')}
           ${tile('#8250DF', 'tour', 'Take the tour', 'Five quick stops around this page', 'data-act="tour"')}
-          ${tile('#0F7B0F', 'shield', 'Checking a pack', 'How anyone can check an evidence pack was not changed', 'href="https://github.com/TheBenPsych/PageProof/blob/main/VERIFYING.md" target="_blank" rel="noopener"', 'a')}
+          ${tile('#0F7B0F', 'shield', 'Checking a pack', 'How anyone can check an evidence pack was not changed', 'href="help.html?d=verifying" target="_blank" rel="noopener"', 'a')}
           ${tile('#C27C00', 'redo', 'Run setup again', 'Your name, the PageProof folder, a computer check', 'href="#setup"', 'a')}
           ${tile('#C239B3', 'key', 'Keyboard keys', 'Press ? anywhere', 'data-act="keyhelp"')}</div>`, 'sxLearn')}
         ${group('Keyboard keys', `<div class="sx-keys">${key('Y', 'Stolen')}${key('L', 'Licensed')}${key('N', 'Remove')}${key('U', 'Undo')}${key('/', 'Search')}${key('?', 'All keys')}</div>`, 'sxKeys')}
