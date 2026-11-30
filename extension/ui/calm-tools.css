@@ -14,7 +14,7 @@
 .tn-two.one{grid-template-columns:minmax(0,1fr)}
 .ktiles2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 .kt2{display:flex;align-items:center;gap:18px;padding:16px 24px}
-.kt2>span{display:flex;flex-direction:column;min-width:0}
+.kt2>span:not(.ksq){display:flex;flex-direction:column;min-width:0}
 .kt2 b{font-size:28px;font-weight:600;line-height:1.15;color:var(--ink)}
 .kt2 .l{font-size:15px;color:var(--ink)}
 .kt2 .s{font-size:13.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
