@@ -195,7 +195,7 @@ const PP_SYNC = (() => {
     // Capture log and evidence reports: anything missing here comes back; nothing here is lost.
     const merge = (here, back) => { const seen = new Set(here.map(x => JSON.stringify([x.id, x.at || x.time || x.date]))); return here.concat(back.filter(x => x && typeof x === 'object' && !seen.has(JSON.stringify([x.id, x.at || x.time || x.date])))); };
     const st = await api.storage.local.get(['log', 'fcReports']);
-    await set({ log: merge(st.log || [], Array.isArray(j.log) ? j.log : []), fcReports: merge(st.fcReports || [], Array.isArray(j.reports) ? j.reports : []).slice(-2000) });
+    await set({ log: merge(st.log || [], Array.isArray(j.log) ? j.log : []), fcReports: merge(st.fcReports || [], Array.isArray(j.reports) ? j.reports : []) });
     // Team lists: the restored lists are where you are now, not new answers to send to the team.
     const t = j.team || {};
     const ch = (await get('ppTeamLast')) ? { ppTeamLast: { hidden: RS_LISTS.hidden, allowed: RS_LISTS.allowed } } : {};

@@ -71,3 +71,5 @@
 .nfoot .fb:hover, .nfoot .fb:focus-visible { background: color-mix(in srgb, var(--ink) 6%, transparent); outline: none; }
 .nfoot .fb.ic { margin-left: auto; width: 34px; padding: 0; justify-content: center; color: var(--muted); }
 .nfoot .ico { display: grid; place-items: center; }
+/* Second check-up (Ben's pick 9): the "Off" sentence wraps instead of being cut off. Live status lines stay one line. */
+.popup #klive.kwrap{white-space:normal;overflow:visible;text-overflow:clip}

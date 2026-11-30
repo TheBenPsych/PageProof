@@ -2648,7 +2648,9 @@ const FC = (() => {
   async function logReport(r) {
     const list = (await api.storage.local.get('fcReports')).fcReports || [];
     list.push({ ...r, at: new Date().toISOString() });
-    await api.storage.local.set({ fcReports: list.slice(-2000) });
+    // Second check-up (Ben's pick 3): every report is kept. The list used to stop at 2,000, so older
+    // reports fell out of All evidence, the Weekly summary and a claim's "report made" step.
+    await api.storage.local.set({ fcReports: list });
   }
 
   // ---------------------------------------------------------------- text copies in Documents\PageProof

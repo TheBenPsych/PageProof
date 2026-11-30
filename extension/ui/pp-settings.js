@@ -74,7 +74,14 @@ const SX = (() => {
   // A row that folds open. It stays the way you left it while PageProof is open.
   const fold = (id, icon, t, sub, body, open, ctl = '') => {
     const o = id in state.sxFold ? state.sxFold[id] : !!open;
-    return `<details class="sx-det" id="${id}"${o ? ' open' : ''}><summary class="sx-row">${inner(icon, t, sub, ctl + chevd)}</summary><div class="sx-fold">${body}</div></details>`;
+    // Second check-up (Ben's pick 8): a switch inside the fold's heading was a control inside a
+    // control (screen readers and the keyboard could not tell them apart). The heading keeps an
+    // invisible stand-in for the space, and the real switch sits over it, outside the heading.
+    if (!ctl) return `<details class="sx-det" id="${id}"${o ? ' open' : ''}><summary class="sx-row">${inner(icon, t, sub, chevd)}</summary><div class="sx-fold">${body}</div></details>`;
+    // Second check-up (pick 8): the switch sits beside the heading, not inside it (a control inside
+    // a fold's heading can't be used with the keyboard). An empty stand-in keeps its room.
+    const ghost = '<span class="sx-ghost" aria-hidden="true"></span>';
+    return `<div class="sx-hold"><details class="sx-det sx-hasctl" id="${id}"${o ? ' open' : ''}><summary class="sx-row">${inner(icon, t, sub, ghost + chevd)}</summary><div class="sx-fold">${body}</div></details><div class="sx-ctlout">${ctl}</div></div>`;
   };
   const group = (t, body, id) => `<div class="sx-group"${id ? ` id="${id}"` : ''}>${t ? `<h3>${t}</h3>` : ''}<div class="sx-stack">${body}</div></div>`;
   const sw = (attrs, on, label) => `<span class="wswl">${on ? 'On' : 'Off'}</span><label class="switch"><input type="checkbox" ${attrs} ${on ? 'checked' : ''} aria-label="${esc(label)}"><span></span></label>`;
@@ -169,7 +176,7 @@ const SX = (() => {
   ppRenderSide = function (route) { old(route); if ((PP_ROUTES[route] || [])[0] === 'settings') SX.drawDots(); };
   // Remember which rows are folded open, and keep "On / Off" beside a switch right.
   document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('sx-det') && d.id) state.sxFold[d.id] = d.open; }, true);
-  document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.sx-ctl .switch'); if (s && s.previousElementSibling && s.previousElementSibling.classList.contains('wswl')) s.previousElementSibling.textContent = e.target.checked ? 'On' : 'Off'; });
+  document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.sx-ctl .switch, .sx-ctlout .switch'); if (s && s.previousElementSibling && s.previousElementSibling.classList.contains('wswl')) s.previousElementSibling.textContent = e.target.checked ? 'On' : 'Off'; });
 }
 const sxHead = title => head('Settings', title, '', SX.find()).replace('class="head"', 'class="head rvhead sx-head"');
 ACTS.sxgo = v => {

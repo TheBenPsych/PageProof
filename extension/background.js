@@ -683,6 +683,37 @@ async function captureUrl(url, near, src) {
   return { ok: true };
 }
 
+// ---------- Second check-up (Ben's pick 12): Capture them one by one ----------
+// All evidence's queue sends one page at a time. Only ever started by you pressing Start there:
+// marking a copy Stolen never captures by itself. The page opens, is captured, and the capture page
+// saves the pack by itself (auto) unless the page looks wrong; then it stays open and the queue stops
+// and asks. The site's tab is closed after the capture so a long queue doesn't fill the window.
+async function captureQueued(url, near, auto) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: 'Only web pages (http or https) can be captured.' };
+  if (busy) return { ok: false, error: 'Another capture is already running. Wait for it to finish, then press Start again.' };
+  const opts = { url, active: true };
+  if (near && near.windowId) { opts.windowId = near.windowId; opts.index = near.index + 1; }
+  const tab = await api.tabs.create(opts);
+  await new Promise(resolve => {
+    const t = setTimeout(done, 30000);
+    function done() { clearTimeout(t); api.tabs.onUpdated.removeListener(on); resolve(); }
+    function on(id, ch) { if (id === tab.id && ch.status === 'complete') done(); }
+    api.tabs.onUpdated.addListener(on);
+  });
+  await sleep(1500);
+  busy = true; stopRequested = false;
+  try {
+    await capture(await api.tabs.get(tab.id), auto, 'stolen');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  } finally {
+    busy = false; stopRequested = false;
+    api.action.setBadgeText({ text: '' }); newBadge();
+    api.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
 // ---------- Keep searching: keep its pinned tab open ----------
 // The helper (runner.html) lives in a small pinned PageProof tab (4.4.3, Ben's pick: no extra
 // window or taskbar icon). It writes a heartbeat (fcStatus.beat) every 30 seconds. If that stops
@@ -1084,6 +1115,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || sender.id !== api.runtime.id) return false;
   const jobs = {
     captureUrl: () => captureUrl(msg.url, sender.tab, msg.src === 'stolen' ? 'stolen' : 'link'),
+    captureQueued: () => captureQueued(msg.url, sender.tab, { auto: '1', batch: String(msg.batch || ''), idx: String(msg.idx || 0), case: String(msg.caseNo || '').slice(0, 80), collector: String(msg.collector || '').slice(0, 80) }),
     ppSearchWin: async () => ({ windowId: await ppSearchWindowBg(), ownId: await ppOwnWindowBg() }),
     fcKeepWake: async () => { await keepAlive(!!msg.show, true); return { ok: true }; },
     fcBgStart: async () => { await keepAlive(false, true); return { ok: true }; },

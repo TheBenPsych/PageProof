@@ -702,6 +702,20 @@ async function start() {
     $('collector').value = params.get('collector') || $('collector').value;
     $('caseRef').value = params.get('case') || $('caseRef').value;
     $('caseNotes').value = params.get('notes') || '';
+    showDetails();
+    // Second check-up (pick 12): a page that looks wrong is never saved by itself. This page stays
+    // open (so you can look, capture again or save it by hand) and the queue stops and asks.
+    const problems = [];
+    if (!$('warnBox').hidden && !blockedOk) problems.push(blocked ? 'it looks like ' + blocked.why : 'it may not show the real page');
+    const ours = oursJob ? await Promise.race([oursJob, new Promise(r => setTimeout(() => r(null), 90000))]) : null;
+    if (ours && ours.state === 'missing') problems.push('your client\'s photo was not found on the capture');
+    if (clockOff) problems.push('this computer\'s clock is ' + Math.round(Math.abs(clockOff) / 60) + ' minutes ' + (clockOff > 0 ? 'fast' : 'slow'));
+    if (problems.length) {
+      setStatus('Not saved yet: ' + problems.join(', and ') + '. Look at it, then press Save evidence pack if it is right.', true);
+      try { const me = await api.tabs.getCurrent(); await api.tabs.update(me.id, { active: true }); } catch (e) { /* stays where it is */ }
+      await reportBatch({ ok: false, problem: problems.join(', and '), url: rec.url });
+      return;
+    }
     const zipName = await savePack(true);
     await reportBatch({ ok: true, zipName });
     setTimeout(async () => { try { const me = await api.tabs.getCurrent(); await api.tabs.remove(me.id); } catch (e) { /* leave open */ } }, 3000);
