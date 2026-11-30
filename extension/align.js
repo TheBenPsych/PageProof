@@ -983,11 +983,13 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
   // and tablets)? Built-in graphics share the processor's memory and power, so PageProof never
   // uses them while someone is working at the PC (Ben, 2026-11-30). Browsers often hide the
   // card's full name, so anything not clearly a separate card counts as built-in.
+  // Intel Arc B370 / B390 are BUILT INTO Core Ultra (Panther Lake) laptop chips; the separate
+  // Arc cards are A310 to A770 (and the laptop A370M etc.) and B570 / B580 and up.
   function gpuKind(info) {
     const v = String(info && info.vendor || '').toLowerCase(), a = String(info && info.architecture || '').toLowerCase(), d = String(info && info.description || '');
     if (v === 'nvidia' && !/tegra/i.test(d)) return 'separate';
     if (v === 'amd' && /\bRX\s?\d|Radeon\s?Pro|\bW\d{4}\b|FirePro|Radeon\s?VII/i.test(d)) return 'separate';
-    if (v === 'intel' && (/xe-hpg|alchemist|battlemage|xe2-hpg/.test(a) || /Arc.*\b[AB]\d{3}/i.test(d))) return 'separate';
+    if (v === 'intel' && (/xe-hpg|alchemist|battlemage|xe2-hpg/.test(a) || /Arc.*\b(A\d{3}M?|B[5-9]\d{2})\b/i.test(d))) return 'separate';
     return v ? 'built-in' : 'unknown';
   }
   async function gpuReady() {

@@ -47,6 +47,7 @@ function ppHwTrim(L, freeGB) {
   const T = { ...L };
   for (const k of ['checks', 'tabs', 'decode']) T[k] = Math.max(1, Math.min(T[k], cap[k]));
   T.dl = Math.max(T.checks + 1, Math.min(T.dl, cap.dl));
+  if (cap === PP_HW_LIMITS.Light) T.pace = cap.pace;   // and photos a bit further apart
   T.ram = cap.ram; T.trim = freeGB < 1.5 ? 'very little memory free' : 'little memory free';
   return T;
 }
@@ -79,7 +80,11 @@ async function ppHardware() {
 // that counts PageProof's own work too). Returns the reason in plain words, or '' when the computer is fine.
 // Keep searching waits while it is busy; a big search (today's 50, a 100-photo search) slows
 // down to one photo check and one search tab instead, so it still finishes.
-async function ppBusy(state) {
+// keep = asked by Keep searching (Ben's rule: every PC keeps searching). A team laptop with 8 GB
+// sits at about 13% free all day, so with 5 to 10% free Keep searching carries on, one photo
+// check and one search tab at a time (the search page eases off by itself); it only waits when
+// under 5% is free.
+async function ppBusy(state, keep) {
   const api = globalThis.browser || globalThis.chrome;
   try {
     if (api.system && api.system.cpu) {
@@ -98,7 +103,7 @@ async function ppBusy(state) {
   try {
     if (api.system && api.system.memory) {
       const m = await api.system.memory.getInfo();
-      if (m.availableCapacity / m.capacity < 0.1) return 'Almost all of the memory is in use';
+      if (m.availableCapacity / m.capacity < (keep ? 0.05 : 0.1)) return 'Almost all of the memory is in use';
     }
   } catch (e) { /* not allowed */ }
   try {

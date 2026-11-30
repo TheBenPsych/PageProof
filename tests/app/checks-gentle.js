@@ -31,8 +31,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     PP_ALIGN.gpuKind({ vendor: 'intel', architecture: 'gen-12lp', description: 'Intel(R) UHD Graphics 770' }),
     PP_ALIGN.gpuKind({ vendor: 'intel', architecture: 'xe-hpg', description: '' }),
     PP_ALIGN.gpuKind({}),
+    PP_ALIGN.gpuKind({ vendor: 'intel', architecture: 'xe-3lpg', description: 'Intel(R) Arc(TM) B390 GPU' }),
+    PP_ALIGN.gpuKind({ vendor: 'intel', description: 'Intel(R) Arc(TM) B580 Graphics' }),
+    PP_ALIGN.gpuKind({ vendor: 'intel', description: 'Intel(R) Arc(TM) A370M Graphics' }),
+    PP_ALIGN.gpuKind({ vendor: 'intel', architecture: 'xe-2lpg', description: 'Intel(R) Arc(TM) 140V GPU' }),
   ]);
-  ok(K.join() === 'separate,built-in,separate,built-in,built-in,separate,unknown', 'Graphics kinds: NVIDIA card / Tegra / Radeon RX / AMD APU / Intel UHD / Intel Arc / nothing known: ' + K.join());
+  ok(K.join() === 'separate,built-in,separate,built-in,built-in,separate,unknown,built-in,separate,separate,built-in', 'Graphics kinds: NVIDIA card / Tegra / Radeon RX / AMD APU / Intel UHD / Intel Arc / nothing known / Arc B390 built in / Arc B580 card / Arc A370M laptop card / Arc 140V built in: ' + K.join());
 
   // 3. The choice: Gentle to start with, Full speed, and Pause only when picked.
   const g0 = await page.evaluate(async () => { await chrome.storage.local.remove('ppWhileUsing'); return ppUseMode(); });
