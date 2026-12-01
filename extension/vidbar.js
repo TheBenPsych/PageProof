@@ -1,7 +1,7 @@
 // Video controls on Instagram and Facebook Reels (picks, 2026-11-30). Instagram hides the
 // normal video buttons, so you can't drag to a moment, step back, or stop on the exact frame
 // where a client's photo shows. This puts PageProof's own bar over the video your mouse is on:
-// play / pause, a seek bar, one frame back / on, the time, speed, sound, stop at the end, save
+// play / pause, a seek bar, one frame back / on, the time, speed, stop at the end, save
 // this frame as a JPG and copy the time with the link. Keyboard keys work while the mouse is over
 // a video. Videos can wait for you instead of playing by themselves.
 //
@@ -21,7 +21,7 @@
   if (!IG && !FB) return;
 
   const set = { on: true, end: true, wait: true, keys: true };
-  let mem = null;              // remembered sound and speed: { vol, muted, rate }
+  let mem = null;              // remembered speed: { rate }. Sound is left to Instagram's own mute button (two mute states disagreed, 2026-12-01)
   let hold = false;            // a capture is running: never show the bar
   let cur = null;              // the video the bar is on
   let mx = -1, my = -1;        // where the mouse is
@@ -53,8 +53,6 @@
   const P = {
     play: '<path d="M7 4.5v15l13-7.5z"/>', pause: '<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>',
     fb: '<path d="M5 5h2.5v14H5zM19 5v14L9 12z"/>', ff: '<path d="M16.5 5H19v14h-2.5zM5 5v14l10-7z"/>',
-    vol: '<path d="M3 9h4l5-4.5v15L7 15H3zM15.5 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18 6a8.5 8.5 0 0 1 0 12l-1.4-1.4a6.5 6.5 0 0 0 0-9.2z"/>',
-    mute: '<path d="M3 9h4l5-4.5v15L7 15H3zM15 9.4l1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1-1.4 1.4-2.1-2.1-2.1 2.1L15 13.6l2.1-2.1z"/>',
     cam: '<path d="M8.5 4h7l1.5 2.5H21V19H3V6.5h4zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
     clock: '<path d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm0 2a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM11 7h2v5.2l3.5 2-1 1.7L11 13.4z"/>',
     loop: '<path d="M6 8h10V5l4 4-4 4v-3H8v3H6zM18 16H8v3l-4-4 4-4v3h8v-3h2z"/>',
@@ -66,14 +64,18 @@
     :host{all:initial}
     .box{position:absolute;inset:0;font:13px/1 system-ui,"Segoe UI",Arial,sans-serif;color:#fff;opacity:1;transition:opacity .25s}
     .box.fade{opacity:0}
-    .bar{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.72));display:grid;gap:7px;pointer-events:auto}
+    .bar{position:absolute;left:0;right:0;top:0;padding:8px 10px 22px;background:linear-gradient(rgba(0,0,0,.72),transparent);display:grid;gap:7px;pointer-events:auto}
     .seek{position:relative;height:16px;display:flex;align-items:center;cursor:pointer;touch-action:none}
     .tr{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
     .bf{position:absolute;left:0;height:4px;border-radius:2px;background:rgba(255,255,255,.45)}
     .pl{position:absolute;left:0;height:4px;border-radius:2px;background:#2563EB}
     .kn{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.55);transform:translateX(-50%)}
-    .tip{position:absolute;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.85);border-radius:4px;padding:3px 6px;font-size:12px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
+    .tip{position:absolute;top:18px;transform:translateX(-50%);background:rgba(0,0,0,.85);border-radius:4px;padding:3px 6px;font-size:12px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
     .seek:hover .tip,.seek.drag .tip{display:block}
+    .fb .bar{top:auto;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+    .fb .seek{order:-1}
+    .fb .tip{top:auto;bottom:18px}
+    .fb .menu{top:auto;bottom:76px}
     .row{display:flex;align-items:center;gap:2px;min-width:0}
     button{all:unset;box-sizing:border-box;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;flex:none;cursor:pointer;color:#fff}
     button:hover,button:focus-visible{background:rgba(255,255,255,.16)}
@@ -83,25 +85,19 @@
     .t{font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap;flex:none}
     .sp{flex:1;min-width:0}
     .sh{width:16px;height:16px;margin:0 4px 0 2px;flex:none}
-    input[type=range]{width:56px;margin:0 4px 0 0;accent-color:#fff;cursor:pointer}
-    .narrow input[type=range],.narrow .sh,.tiny .cp,.tiny .ld{display:none}
-    .menu{position:absolute;right:10px;bottom:48px;background:rgba(20,22,28,.95);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:96px;pointer-events:auto}
+    .narrow .sh,.tiny .cp,.tiny .ld{display:none}
+    .menu{position:absolute;right:10px;top:76px;background:rgba(20,22,28,.95);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:96px;pointer-events:auto}
     .menu button{width:100%;justify-content:start;padding:6px 10px;height:auto;display:block;font-size:13px}
     .menu button.on{background:#2563EB}
     .keys{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(20,22,28,.94);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;width:280px;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:auto;line-height:1.3}
     .keys b{grid-column:1/-1;font-size:14px}
     .keys span:nth-child(even){font:12px ui-monospace,Consolas,monospace;background:rgba(255,255,255,.14);border-radius:4px;padding:2px 6px;justify-self:start;white-space:nowrap}
-    .big{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:50%;background:rgba(0,0,0,.55);pointer-events:auto}
-    .big svg{width:30px;height:30px}
-    .big:hover{background:rgba(37,99,235,.85)}
     [hidden]{display:none!important}
   </style>
   <div class="box">
-    <button class="big" data-a="play" title="Play" hidden>${svg('play')}</button>
-    <div class="keys" hidden><b>Video keys (mouse over the video)</b><span>Space / K</span><span>Play or pause</span><span>← →</span><span>Back / on 5 seconds</span><span>, .</span><span>One frame back / on</span><span>M</span><span>Sound on or off</span><span>0 – 9</span><span>Jump to 0% – 90%</span><span>?</span><span>Show or hide this card</span></div>
+    <div class="keys" hidden><b>Video keys (mouse over the video)</b><span>Space / K</span><span>Play or pause</span><span>← →</span><span>Back / on 5 seconds</span><span>, .</span><span>One frame back / on</span><span>0 – 9</span><span>Jump to 0% – 90%</span><span>?</span><span>Show or hide this card</span></div>
     <div class="menu" hidden>${[2, 1.5, 1, 0.5, 0.25].map(r => `<button data-rate="${r}">${r}×</button>`).join('')}</div>
     <div class="bar">
-      <div class="seek" title="Drag or click to go to a moment"><div class="tr"></div><div class="bf"></div><div class="pl"></div><div class="kn"></div><div class="tip"></div></div>
       <div class="row">
         <svg class="sh" viewBox="0 0 64 64" aria-label="PageProof"><path d="M32 .5 61 10.5v20C61 48.5 48.5 59 32 63.5 15.5 59 3 48.5 3 30.5v-20z" fill="#3B82F6"/><path d="M14 44 26 30l7 8 5-5 12 11z" fill="#fff"/></svg>
         <button data-a="play" class="pp" title="Play or pause (Space)">${svg('play')}</button>
@@ -113,13 +109,15 @@
         <button data-a="loop" class="ld" title=""></button>
         <button data-a="speed" class="spd" title="Speed"></button>
         <button data-a="keys" class="ld" title="Keyboard keys (?)">${svg('key')}</button>
-        <button data-a="mute" class="mu" title="Sound on or off (M)"></button>
-        <input type="range" min="0" max="1" step="0.05" aria-label="Volume">
       </div>
+      <div class="seek" title="Drag or click to go to a moment"><div class="tr"></div><div class="bf"></div><div class="pl"></div><div class="kn"></div><div class="tip"></div></div>
     </div>
   </div>`;
   const $ = s => root.querySelector(s);
-  const box = $('.box'), seek = $('.seek'), tip = $('.tip'), vol = $('input');
+  const box = $('.box'), seek = $('.seek'), tip = $('.tip');
+  // Where the bar sits: each site keeps its own mute button free. Instagram's is bottom right, so
+  // the bar goes along the top; Facebook's is top left, so the bar goes along the bottom (Ben, 2026-12-01).
+  box.classList.toggle('fb', FB);
 
   const fmt = (s, exact) => {
     if (!isFinite(s)) return '0:00';
@@ -144,13 +142,10 @@
     $('.bf').style.width = (isFinite(d) && d > 0 ? Math.min(100, buf / d * 100) : 0) + '%';
     $('.t').textContent = fmt(t, v.paused) + ' / ' + fmt(d);
     for (const b of root.querySelectorAll('[data-a="play"]')) { b.innerHTML = svg(v.paused ? 'play' : 'pause'); b.title = v.paused ? 'Play (Space)' : 'Pause (Space)'; }
-    $('.big').hidden = !(v.paused && t < 0.2 && !v.__ppOk);
     const lb = $('[data-a="loop"]');
     lb.innerHTML = svg(set.end ? 'noloop' : 'loop');
     lb.title = set.end ? 'Stops at the end. Click to play again and again like Instagram does' : 'Plays again and again. Click to stop at the end';
     $('.spd').textContent = (Math.round(v.playbackRate * 100) / 100) + '×';
-    $('.mu').innerHTML = svg(v.muted || v.volume === 0 ? 'mute' : 'vol');
-    if (document.activeElement !== el) vol.value = v.muted ? 0 : v.volume;
     root.querySelectorAll('.menu button').forEach(b => b.classList.toggle('on', +b.dataset.rate === v.playbackRate));
     $('.menu').hidden = !menuOpen; $('.keys').hidden = !keysOpen;
   }
@@ -219,7 +214,28 @@
   };
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, e => { if (e.isTrusted) touch = { t: Date.now(), x: e.clientX != null ? e.clientX : mx, y: e.clientY != null ? e.clientY : my }; }, true);
   function play(v) { v.__ppGo = Date.now(); v.__ppOk = true; v.__ppEnded = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-  function toggle(v) { if (v.paused || v.ended) { if (v.ended || (set.end && v.duration - v.currentTime < 0.1)) v.currentTime = 0; play(v); } else v.pause(); }
+  // Play / pause goes through Instagram's own player on a Reel (a click on the video plays or
+  // pauses it there), so Instagram's own play button and ours always agree. Before (4.96), PageProof
+  // played the video itself, Instagram still thought it was paused and stopped it again, so only
+  // Instagram's own button worked (2026-12-01). If the page doesn't react, PageProof does it.
+  function pageCover(v) {
+    const r = v.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    for (const n of document.elementsFromPoint(x, y)) {
+      if (n === el || /^PAGEPROOF-/.test(n.tagName)) continue;
+      return n === document.body || n === document.documentElement ? null : n;
+    }
+    return null;
+  }
+  function toggle(v) {
+    const want = v.paused || v.ended;
+    if (want && (v.ended || (set.end && v.duration - v.currentTime < 0.1))) v.currentTime = 0;
+    if (want) { v.__ppGo = Date.now(); v.__ppOk = true; v.__ppEnded = 0; }
+    const n = /^\/(reel|reels)\//.test(location.pathname) ? pageCover(v) : null;
+    if (!n || n === v) return want ? play(v) : v.pause();
+    const r = v.getBoundingClientRect();
+    n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    setTimeout(() => { if ((v.paused || v.ended) === want) { if (want) play(v); else v.pause(); } if (cur === v) draw(); }, 400);
+  }
   const sizable = v => v.getBoundingClientRect().width >= 160;
 
   // Media events don't bubble, but they do pass through the page on the way in, so one listener
@@ -237,8 +253,6 @@
     if (mem) {
       try {
         if (mem.rate) v.playbackRate = mem.rate;
-        if (typeof mem.vol === 'number') v.volume = mem.vol;
-        if (typeof mem.muted === 'boolean' && (mem.muted || (navigator.userActivation && navigator.userActivation.hasBeenActive))) v.muted = mem.muted;
       } catch (err) { /* the page refused */ }
     }
   }, true);
@@ -259,7 +273,7 @@
   document.addEventListener('ended', e => { const v = e.target; if (v instanceof HTMLVideoElement && set.on && set.end) v.__ppEnded = Date.now(); }, true);
 
   function remember(v) {
-    mem = { vol: v.volume, muted: v.muted, rate: v.playbackRate };
+    mem = { rate: v.playbackRate };
     try { api.storage.local.set({ ppVidMem: mem }); } catch (e) { /* extension reloaded */ }
   }
   function seekTo(v, t) {
@@ -325,7 +339,6 @@
     if (a === 'play') toggle(v);
     else if (a === 'back') step(v, -1);
     else if (a === 'on') step(v, 1);
-    else if (a === 'mute') { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 0.6; remember(v); }
     else if (a === 'speed') { menuOpen = !menuOpen; keysOpen = false; }
     else if (a === 'keys') { keysOpen = !keysOpen; menuOpen = false; }
     else if (a === 'loop') { set.end = !set.end; try { api.storage.local.set({ ppVideo: { ...set } }); } catch (e) { /* reloaded */ } if (!set.end) v.__ppEnded = 0; }
@@ -345,7 +358,6 @@
   });
   // Clicks on the bar never reach Instagram (it would pause or open the post).
   for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) root.addEventListener(t, e => e.stopPropagation());
-  vol.addEventListener('input', () => { if (!cur) return; cur.volume = +vol.value; cur.muted = +vol.value === 0; remember(cur); draw(); });
 
   // The seek bar: click anywhere on the line, or drag.
   const frac = x => { const r = seek.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)); };
@@ -376,7 +388,6 @@
     else if (k === 'ArrowRight') seekTo(v, v.currentTime + 5);
     else if (k === ',' || k === '<') step(v, -1);
     else if (k === '.' || k === '>') step(v, 1);
-    else if (k === 'm' || k === 'M') { v.muted = !v.muted; remember(v); }
     else if (/^[0-9]$/.test(k)) seekTo(v, v.duration * (+k) / 10);
     else if (k === '?') { keysOpen = !keysOpen; menuOpen = false; }
     else if (k === 'Escape' && (keysOpen || menuOpen)) { keysOpen = false; menuOpen = false; }

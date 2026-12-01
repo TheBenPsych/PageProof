@@ -24,7 +24,16 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
       <div style="height:80px">header</div>
       <article><div style="position:relative;width:468px;height:585px;margin-left:100px">
         <video id="v" src="https://www.instagram.com/clip.webm" muted autoplay loop playsinline style="width:468px;height:585px;object-fit:cover;display:block"></video>
-        <div id="cover" style="position:absolute;inset:0"></div></div></article>
+        <div id="cover" style="position:absolute;inset:0"></div>
+        <button id="igmute" style="position:absolute;right:12px;bottom:12px;width:28px;height:28px;border-radius:50%">M</button></div></article>
+      <script>
+        // Like Instagram: a click on a Reel plays or pauses it, and the page keeps its own idea of
+        // whether the video should play (a play it didn't start is stopped again).
+        window.igClicks = 0; window.igWantsPlay = false;
+        cover.onclick = () => { igClicks++; igWantsPlay = v.paused; if (igWantsPlay) v.play(); else v.pause(); };
+        v.addEventListener('play', () => { if (!igWantsPlay && igClicks) setTimeout(() => v.pause(), 50); });
+        igmute.onclick = () => { v.muted = !v.muted; };
+      </script>
       <input id="comment" style="margin:20px" placeholder="Add a comment"></body></html>` });
   });
   const page = await ctx.newPage();
@@ -50,6 +59,10 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await page.keyboard.press(' '); await page.waitForTimeout(900);
   const k1 = await V(() => ({ paused: v.paused, t: v.currentTime }));
   ok(!k1.paused && k1.t > 0.3, 'Space plays the video: ' + JSON.stringify(k1));
+  const ig = await V(() => ({ clicks: igClicks, muted: v.muted }));
+  ok(ig.clicks === 1 && ig.muted, 'on a Reel, play goes through Instagram\'s own player (so its play button agrees), and the sound is left to Instagram: ' + JSON.stringify(ig));
+  const hit = await V(() => { const b = igmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
+  ok(hit === 'igmute', 'Instagram\'s own mute button is not covered by the bar: ' + hit);
   await page.keyboard.press('5'); await page.keyboard.press('.'); await page.waitForTimeout(400);
   const k2 = await V(() => ({ paused: v.paused, t: v.currentTime }));
   ok(k2.paused && k2.t > 2.95 && k2.t < 3.2, '5 jumps to the middle, a full stop pauses one frame on: ' + JSON.stringify(k2));
@@ -62,11 +75,11 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await page.click('#comment'); await page.mouse.move(330, 300); await page.keyboard.press('5'); await page.waitForTimeout(200);
   const typed = await V(() => ({ val: document.getElementById('comment').value, t: v.currentTime }));
   ok(typed.val === '5' && typed.t < 0.05, 'typing a comment is never taken as a video key: ' + JSON.stringify(typed));
-  await page.click('#cover', { position: { x: 5, y: 5 } }).catch(() => {});
+  await page.mouse.click(30, 30);
 
   // ---- 4. the seek bar: a click in the middle of the line goes to the middle
   await page.mouse.move(330, 300); await page.waitForTimeout(200);
-  await page.mouse.click(100 + 234, 80 + 585 - 53); await page.waitForTimeout(300);
+  await page.mouse.click(100 + 234, 80 + 53); await page.waitForTimeout(300);
   const sk = await V(() => v.currentTime);
   ok(sk > 2.6 && sk < 3.4, 'clicking the middle of the seek bar goes to the middle: ' + sk.toFixed(2));
 
@@ -116,6 +129,36 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await app.goto(url('app.html#search?frame=' + encodeURIComponent(saved.keys[0]))); await app.waitForTimeout(3500);
   const draft = await app.evaluate(() => { const f = document.querySelector('#view iframe.tool'); try { return (f.contentDocument.body.innerText.match(/instagram_reel_TESTCODE1[^\n]*/g) || []).length; } catch (e) { return 'no frame: ' + e.message; } });
   ok(draft >= 1, 'Search this frame opens New search with the frame in it: ' + JSON.stringify(draft));
+
+  // ---- Facebook Reels: Facebook's mute button is top left, so the bar sits along the bottom there,
+  // and our play button goes through Facebook's own player like on Instagram (Ben, 2026-12-01).
+  await ctx.route('https://www.facebook.com/**', r => {
+    const u = r.request().url();
+    if (u.endsWith('/clip.webm')) return r.fulfill({ status: 200, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: CLIP });
+    r.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:#fff">
+      <div style="height:80px">header</div>
+      <div style="position:relative;width:468px;height:585px;margin-left:100px">
+        <video id="v" src="https://www.facebook.com/clip.webm" muted playsinline style="width:468px;height:585px;object-fit:cover;display:block"></video>
+        <div id="cover" style="position:absolute;inset:0"></div>
+        <button id="fbmute" style="position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:50%">M</button></div>
+      <script>
+        window.fbClicks = 0; window.fbWantsPlay = false;
+        cover.onclick = () => { fbClicks++; fbWantsPlay = v.paused; if (fbWantsPlay) v.play(); else v.pause(); };
+        v.addEventListener('play', () => { if (!fbWantsPlay && fbClicks) setTimeout(() => v.pause(), 50); });
+      </script></body></html>` });
+  });
+  const fb = await ctx.newPage();
+  await fb.goto('https://www.facebook.com/reel/123456/');
+  await fb.waitForTimeout(1500);
+  await fb.mouse.move(330, 300); await fb.waitForTimeout(400);
+  const fhit = await fb.evaluate(() => { const b = fbmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
+  ok(fhit === 'fbmute', 'Facebook\'s own mute button (top left) is not covered by the bar: ' + fhit);
+  const fbot = await fb.evaluate(() => document.elementFromPoint(330, 80 + 585 - 20).tagName);
+  ok(fbot === 'PAGEPROOF-VIDBAR', 'on Facebook the bar sits along the bottom of the video: ' + fbot);
+  await fb.keyboard.press(' '); await fb.waitForTimeout(900);
+  const fp = await fb.evaluate(() => ({ paused: v.paused, clicks: fbClicks }));
+  ok(!fp.paused && fp.clicks === 1, 'on a Facebook Reel, play goes through Facebook\'s own player and keeps playing: ' + JSON.stringify(fp));
+  await fb.close();
 
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close();

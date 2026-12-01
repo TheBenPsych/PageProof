@@ -204,11 +204,11 @@ V.settings = async () => {
       ${group('Capturing', fold('popSet', 'popup', 'Close pop-ups before the first screen', 'Cookie notices, newsletter and “open in the app” boxes',
         '<p>PageProof presses the site\'s own close button, and the capture log says what it closed. Log-in walls are left alone.</p>', true, sw('id="sPopups"', pops, 'Close pop-ups')))}
       ${group('Videos on Instagram and Facebook',
-        fold('sxVid', 'play', 'Video controls', 'Play, pause, drag to a moment, one frame back or on, speed and sound',
-          '<p>PageProof\'s own bar shows on an Instagram video (and a Facebook Reel) when your mouse is over it. The camera button saves the frame as a JPG in Downloads › PageProof › Video frames, the clock button copies the time with the link. The bar is never in a capture.</p>', false, sw('id="sVid" data-k="on"', vid.on, 'Video controls')) +
+        fold('sxVid', 'play', 'Video controls', 'Play, pause, drag to a moment, one frame back or on, and speed',
+          '<p>PageProof\'s own bar shows along the top of an Instagram video (and a Facebook Reel) when your mouse is over it. Sound stays with Instagram\'s own mute button. The camera button saves the frame as a JPG in Downloads › PageProof › Video frames, the clock button copies the time with the link. The bar is never in a capture.</p>', false, sw('id="sVid" data-k="on"', vid.on, 'Video controls')) +
         row('repeat', 'Stop videos at the end', 'Instead of playing them again and again', sw('id="sVidEnd" data-k="end"', vid.end, 'Stop videos at the end'), { id: 'sxVidEnd' }) +
         row('pause', 'Videos wait for you', 'Nothing plays by itself: press play to start', sw('id="sVidWait" data-k="wait"', vid.wait, 'Videos wait for you'), { id: 'sxVidWait' }) +
-        row('key', 'Keyboard keys for videos', 'Space, ← →, comma and full stop, M, 0 to 9, ? while the mouse is over a video', sw('id="sVidKeys" data-k="keys"', vid.keys, 'Keyboard keys for videos'), { id: 'sxVidKeys' }))}
+        row('key', 'Keyboard keys for videos', 'Space, ← →, comma and full stop, 0 to 9, ? while the mouse is over a video', sw('id="sVidKeys" data-k="keys"', vid.keys, 'Keyboard keys for videos'), { id: 'sxVidKeys' }))}
     </div>
     <div class="sx-col">
       ${group('Toolbar and shortcuts',
