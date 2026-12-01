@@ -35,14 +35,17 @@ async function draw() {
   const [label, dot] = STATE[s] || ['Starting', ''];
   const today = store.fcToday && store.fcToday.day === new Date().toDateString() ? store.fcToday : { searched: 0, found: 0 };
   const site = canUse(tab) && /^https?:/.test(tab.url) ? RS_SITE.of(tab.url) : '';
-  const extra = await api.storage.local.get(['fcNeedsAllow', 'fcNeedsAllowWhy', 'ppVideo']);
+  const extra = await api.storage.local.get(['fcNeedsAllow', 'fcNeedsAllowWhy', 'fcDriveOk', 'ppVideo']);
   const allowWhy = { update: 'after the update', restart: 'after the browser restarted' }[extra.fcNeedsAllowWhy] || 'to start searching';
   // Video controls (vidbar.js): its switch shows here on Instagram and Facebook tabs.
   const vidSite = canUse(tab) && /^https?:\/\/([^/]*\.)?(instagram|facebook)\.com\//i.test(tab.url || '');
   const vidOn = !extra.ppVideo || extra.ppVideo.on !== false;
-  const needAllow = drive.done && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
+  // A PageProof page read Google Drive in the last 2 minutes: no "needs one click" bar (it was
+  // a leftover from the update while searching ran fine, 2026-12-01).
+  const driveOkNow = !!(extra.fcDriveOk && Date.now() - extra.fcDriveOk < 2 * 60000);
+  const needAllow = drive.done && !driveOkNow && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
   const title = tab && tab.title && canUse(tab) ? tab.title : '';
-  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseWords(store.fcPauseUntil) + '.' : alive && st.text ? st.text : label;
+  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseWords(store.fcPauseUntil) + '.' : alive && driveOkNow && st.state === 'allow' ? 'Google Drive is connected again. Carrying on…' : alive && st.text ? st.text : label;
   let keys = '';
   try { const c = (await api.commands.getAll()).find(x => x.name === 'capture-page'); keys = (c && c.shortcut) || ''; } catch (e) { /* none set */ }
   const row = (go, cls, icon, name, n) => `<button class="nrow" data-go="${go}"><span class="ico ${cls}">${ic(icon, 18)}</span><span class="nl1">${name}</span><b class="num${n ? '' : ' zero'}">${n.toLocaleString()}</b><span class="chev" aria-hidden="true">›</span></button>`;

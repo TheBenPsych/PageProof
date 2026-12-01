@@ -194,7 +194,7 @@ async function chores() {
       ch.owner = now;
       const known = new Set((await FC.DB.all('sites')).filter(f => !f.partial).map(f => f.site));
       const want = (await FC.allCopies()).find(c => c.status !== 'removed' && !known.has(c.site));
-      if (want) await FC.lookup(want.site, want.url);
+      if (want) await RS_LATE(FC.lookup(want.site, want.url), 90000, null);   // a slow site never holds Keep searching
     }
     // 4.56.1: the country of new copies on .com and other sites whose ending says nothing.
     if (FC.fillCountries && now - (m.cc || 0) > 60000) { ch.cc = now; await FC.fillCountries(await FC.allCopies(), 6); }
@@ -245,6 +245,9 @@ async function step() {
   if (ds === 'offline') { await api.storage.local.set({ fcDriveOffline: Date.now() }); return status('offline', 'Can\'t reach Google Drive, so searching is paused. Nothing is lost: it picks up where it left off.'); }
   const was = (await api.storage.local.get('fcDriveOffline')).fcDriveOffline;
   if (was) await api.storage.local.set({ fcDriveOffline: 0, fcDriveBack: Date.now() });
+  // 2026-12-01: Drive answers again. Say so before the chores (an hourly folder read can take
+  // minutes), so the old "needs one click" line doesn't stay up in the pop-up and Health.
+  if (S.lastSt && ['allow', 'offline', 'setup'].includes(S.lastSt.state)) { S.picked = 0; await status(S.jobs.length ? 'running' : 'waiting', S.jobs.length ? runningText(tally) : 'Google Drive is connected. Getting the next photo ready… ' + tally + '.', { current: firstCurrent() }); }
   if (!S.jobs.length) await chores();
   // "While I'm using my PC: Pause searching" (a choice in Settings › Searching): no new photo
   // while you're at the PC. A photo already being searched finishes. Carries on a minute after

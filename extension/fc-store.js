@@ -474,7 +474,7 @@ const FC = (() => {
     const t00 = Date.now();
     try { p = await RS_LATE(h.queryPermission({ mode: 'read' }), check ? 20000 : 4000, 'slow'); } catch (e) { return 'none'; }
     if (p === 'slow') { if (check) driveWhy('The browser gave no answer when asked if PageProof may still read the folder "' + h.name + '" (waited 20 s).'); return 'offline'; }
-    if (p !== 'granted') return 'prompt';
+    if (p !== 'granted') { driveOk(false); return 'prompt'; }
     if (check) {
       const t0 = Date.now();
       // Ask Drive for ONE folder you ticked, not for the whole top folder: listing every shared
@@ -492,8 +492,25 @@ const FC = (() => {
       } catch (e) { driveWhy('Asked Drive for ' + what + ' in "' + h.name + '": ' + ((e && e.name) || 'Error') + ': ' + ((e && e.message) || String(e)) + ' (after ' + Math.round((Date.now() - t00) / 1000) + ' s)'); return 'offline'; }
       perf('driveAnswer', Date.now() - t0);
       driveWhy('');
+      driveOk(true);
     }
     return 'granted';
+  }
+  // 2026-12-01 (Ben: "Drive needs one click" stayed in the pop-up while searching ran fine):
+  // a page that really read Google Drive says so (fcDriveOk), and the "needs one click" note
+  // goes away at once. The pop-up, Health and the background trust this over a stale note.
+  // Lost for real ('prompt' here) clears it, so the real warning still shows.
+  let okSaid = 0;
+  function driveOk(yes) {
+    const now = Date.now();
+    if (yes && now - okSaid < 45000) return;
+    okSaid = yes ? now : 0;
+    api.storage.local.get(['fcNeedsAllow', 'fcDriveOk']).then(o => {
+      const ch = { fcDriveOk: yes ? now : 0 };
+      if (yes && o.fcNeedsAllow) ch.fcNeedsAllow = 0;
+      if (!yes && !o.fcDriveOk) return;
+      return api.storage.local.set(ch);
+    }).catch(() => {});
   }
   // Why the last Drive check failed, in plain words, for the red bar and Copy details for support.
   function driveWhy(why) { api.storage.local.set({ fcDriveWhy: why ? { why, at: Date.now() } : null }).catch(() => {}); }
