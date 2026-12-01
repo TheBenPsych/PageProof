@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.99.3** (1 Dec 2026).
+Last updated: version **4.99.4** (1 Dec 2026).
 
 ---
 
@@ -513,3 +513,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.99.1 | 1 Dec | Fix: Faster Home, Copies found, Site owners and All evidence |
 | 4.99.2 | 1 Dec | Fix: Photo searches stop re-reading the whole library |
 | 4.99.3 | 1 Dec | Fix: Copies found reads its list a third faster |
+| 4.99.4 | 1 Dec | Fix: Video controls: one play button, bar on top, Instagram's own sound |
