@@ -102,16 +102,41 @@ const FC = (() => {
     return picsP;
   }
   const PICMEM = new Map();                    // the last few hundred shown, so a redraw doesn't flicker
-  const remember = (id, v) => { PICMEM.delete(id); PICMEM.set(id, v); if (PICMEM.size > 900) PICMEM.delete(PICMEM.keys().next().value); };
+  // Speed check round 3: a redraw put each remembered picture into the page as its full text
+  // (about 10 KB each, 5 MB for Copies found), and the browser had to read all that text again
+  // every time. A redraw now uses a short blob: address for the same picture.
+  const SEENURL = new Map();
+  const forget = id => { const u = SEENURL.get(id); if (u) { SEENURL.delete(id); setTimeout(() => URL.revokeObjectURL(u[1]), 60000); } };
+  const remember = (id, v) => { PICMEM.delete(id); PICMEM.set(id, v); if (PICMEM.size > 900) { const k = PICMEM.keys().next().value; PICMEM.delete(k); forget(k); } };
+  // The short address is made in the background when a picture is remembered (the first redraw
+  // after that still uses the full text, every later one the short address).
+  function seenUrl(id) {
+    const v = PICMEM.get(id);
+    if (!v) return '';
+    const had = SEENURL.get(id);
+    if (had && had[0] === v) return had[1];
+    if (!had || had[0] !== v) makeUrl(id, v);
+    return v;
+  }
+  const MAKING = new Set();
+  function makeUrl(id, v) {
+    if (MAKING.has(id) || typeof URL.createObjectURL !== 'function' || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)) return;
+    MAKING.add(id);
+    fetch(v).then(r => r.blob()).then(b => {
+      if (PICMEM.get(id) !== v) return;
+      forget(id);
+      SEENURL.set(id, [v, URL.createObjectURL(b)]);
+    }).catch(() => {}).finally(() => MAKING.delete(id));
+  }
   const pics = {
-    seen: id => PICMEM.get(id) || '',
+    seen: seenUrl,
     async getMany(ids) {
       const need = ids.filter(id => !PICMEM.has(id));
       if (need.length) {
         const db = await picsOpen();
         await new Promise((resolve, reject) => {
           const t = db.transaction('p', 'readonly'), o = t.objectStore('p');
-          need.forEach(id => { o.get(id).onsuccess = e => { if (e.target.result) remember(id, e.target.result); }; });
+          need.forEach(id => { o.get(id).onsuccess = e => { if (e.target.result) { remember(id, e.target.result); makeUrl(id, e.target.result); } }; });
           t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error);
         });
       }
@@ -1784,7 +1809,14 @@ const FC = (() => {
     cr: 'Costa Rica', pa: 'Panama', gt: 'Guatemala', hn: 'Honduras', sv: 'El Salvador', ni: 'Nicaragua', do: 'Dominican Republic', cu: 'Cuba', jm: 'Jamaica', pr: 'Puerto Rico', tt: 'Trinidad and Tobago',
     ma: 'Morocco', dz: 'Algeria', tn: 'Tunisia', ke: 'Kenya', gh: 'Ghana', et: 'Ethiopia', tz: 'Tanzania', ug: 'Uganda', zw: 'Zimbabwe', zm: 'Zambia', sn: 'Senegal', ci: 'Ivory Coast', cm: 'Cameroon', ao: 'Angola', mz: 'Mozambique', na: 'Namibia', bw: 'Botswana', rw: 'Rwanda',
     qa: 'Qatar', kw: 'Kuwait', bh: 'Bahrain', om: 'Oman', jo: 'Jordan', lb: 'Lebanon', iq: 'Iraq', sy: 'Syria', ye: 'Yemen', af: 'Afghanistan', np: 'Nepal', lk: 'Sri Lanka', mm: 'Myanmar', kh: 'Cambodia', mo: 'Macau', kp: 'North Korea' };
-  const baseOf = site => String(site || '').split('.').slice(/\.(co|com|net|org|gov|edu|ac|ltd|plc|me|or|ne|go)\.[a-z]{2}$/.test(site) ? -3 : -2).join('.');
+  // Speed check round 3: the same few thousand site names are asked about on every redraw, so
+  // each answer is kept (the list is emptied when it grows very large).
+  const BASE = new Map();
+  const baseOf = site => {
+    const k = String(site || ''); let b = BASE.get(k);
+    if (b === undefined) { if (BASE.size > 50000) BASE.clear(); b = k.split('.').slice(/\.(co|com|net|org|gov|edu|ac|ltd|plc|me|or|ne|go)\.[a-z]{2}$/.test(k) ? -3 : -2).join('.'); BASE.set(k, b); }
+    return b;
+  };
   function countryOf(site) { const end = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '').split('.').pop(); return COUNTRY[end] || ''; }
   // 4.56.1: most copies are on .com / .net / odd endings that don't say a country, so Country said
   // "Not known" for nearly everything. The site's own page usually says it: its address in the
@@ -2107,11 +2139,23 @@ const FC = (() => {
   }
   // Is this copy on a hidden site, or posted by a hidden account? (4.9: an Instagram /p/ link has
   // no account in it, so "Hide this account" is matched against the account PageProof found.)
+  // Speed check round 3: Copies found, Home and Keep searching ask this for every copy on every
+  // redraw, and each answer read the link apart again. Answers are now kept per list (a list that
+  // changes, even in place, gets a fresh set of answers).
+  const HIDMEMO = new WeakMap();
   function hiddenCopy(c, list) {
     if (typeof RS_SITE === 'undefined') return false;
     // 4.15 (idea 11): copies you marked Stolen are never hidden by a hidden site or account.
     if (c && c.status === 'stolen') return false;
     list = list || (typeof RS_LISTS !== 'undefined' ? RS_LISTS.hidden : []);
+    let m = HIDMEMO.get(list);
+    if (!m || m.n !== list.length || m.last !== list[list.length - 1]) { m = { n: list.length, last: list[list.length - 1], a: new Map() }; HIDMEMO.set(list, m); }
+    const key = (c.site || '') + '\n' + (c.url || '') + '\n' + ((c.acct && c.acct.key) || '');
+    let r = m.a.get(key);
+    if (r === undefined) { if (m.a.size > 100000) m.a.clear(); r = hiddenCopy1(c, list); m.a.set(key, r); }
+    return r;
+  }
+  function hiddenCopy1(c, list) {
     // Forums (Reddit...) are never pursued, so their copies never show.
     if (typeof RS_FORUM !== 'undefined' && RS_FORUM.is(c.site, c.url)) return true;
     if (RS_SITE.entryFor(c.site, c.url, list)) return true;
@@ -2334,7 +2378,16 @@ const FC = (() => {
   // first address; the others are listed in c.alts. (The copy's own key, RS_UTIL.key, is left as
   // it was, so nothing already saved changes its name.)
   const TRACK = /^(utm_|fbclid|gclid|dclid|msclkid|igsh|mc_cid|mc_eid|_ga|_gl|ocid|cmpid|cmp$|smid|share$|shared$|s$|ref$|ref_src|ref_url|src$|source$|via$|si$|spm$|xtor|ito$|ns_|taid$|mbid$|output$|outputtype$|amp$|__twitter_impression|ncid$|soc_src|soc_trk|feature$)/i;
+  // Speed check round 3: All evidence, Home and the pop-up ask this for every copy and capture,
+  // so each answer is kept (the list is emptied when it grows very large).
+  const PKEY = new Map();
   function pageKey(url) {
+    const s = String(url == null ? '' : url);
+    let k = PKEY.get(s);
+    if (k === undefined) { if (PKEY.size > 60000) PKEY.clear(); k = pageKey1(url); PKEY.set(s, k); }
+    return k;
+  }
+  function pageKey1(url) {
     try {
       const u = new URL(url);
       const host = u.hostname.toLowerCase().replace(/^(www\d?|m|mobile|amp)\./, '').replace(/\.cdn\.ampproject\.org$/, '');
