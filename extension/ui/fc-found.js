@@ -1082,9 +1082,9 @@ V.found = async () => {
         body += `<div class="ghead fold chead" data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? 'Click to fold' : 'Click to open'}">${html}<span class="gfold${open ? ' on' : ''}" aria-hidden="true">▾</span></div>`;
       } else {
       const canFold = fold && (xs.length > 3 || k === 'weak');
-      // Ben (2026-11-30): account headings on Social media start open too; a click folds them
-      // ("a:<account>" in state.exp then means folded). Sites, owners and Weak Maybes still start folded.
-      const startOpen = k.startsWith('a:');
+      // Ben (2026-11-30): account, site and owner headings start open; a click folds them
+      // ("a:", "s:" or "o:" in state.exp then means folded). Only Weak Maybes start folded.
+      const startOpen = /^[aso]:/.test(k);
       open = !canFold || (startOpen ? !state.exp.includes(k) : state.exp.includes(k));
       body += `<div class="ghead${canFold ? ' fold' : ''}${k === 'weak' ? ' weakhead' : ''}" ${canFold ? `data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}"` : ''}>${canFold ? `<span class="caret${open ? ' on' : ''}">▸</span>` : ''}${html}<span class="faint gcount">${plural(xs.length, 'copy', 'copies')}${canFold ? (open ? ' · click to fold' : ' · click to open') : ''}</span></div>`;
       }
