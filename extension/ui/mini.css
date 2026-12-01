@@ -19,6 +19,12 @@
 .mcap.stop { background: var(--bad); color: var(--on-bad, #fff); }
 .mcap:disabled { background: var(--surface); color: var(--faint); border: 1px dashed var(--line); cursor: default; filter: none; }
 .mcap:disabled b { color: var(--muted); }
+/* Quick PDF: a small see-through button inside the blue card, on its right. */
+.mcapw { position: relative; }
+.mcapw.hasq .mcap { padding-right: 96px; }
+.mquick { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 54px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent-ink) 28%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--accent-ink) 12%, transparent); color: var(--accent-ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.mquick:hover, .mquick:focus-visible { background: color-mix(in srgb, var(--accent-ink) 22%, transparent); outline: none; }
+.mquick:focus-visible { box-shadow: 0 0 0 2px var(--accent-ink); }
 
 /* The numbers, as a list like Windows Settings. */
 .nrows { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }

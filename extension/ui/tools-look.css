@@ -97,6 +97,19 @@ body.with-side #content{background:var(--t-sunk)}
 body.with-side #preview{max-width:1100px;margin:0 auto 28px;padding:0 20px}
 body.with-side #preview>canvas,body.with-side #preview>img{display:block;max-width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 30px rgba(0,0,0,.14)}
 
+/* Quick PDF (pop-up): only the "saved" card shows in the side panel, none of the evidence steps. */
+body.quick #proof,body.quick #caseBox,body.quick #saveBox,body.quick #detailsBox,body.quick #hosting,body.quick #tsBar{display:none!important}
+#side #quickBox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--t-sunk);border-radius:12px}
+#side #quickBox[hidden]{display:none}
+#side #quickBox h3{text-transform:none;letter-spacing:0;font-size:14px;color:var(--t-ink);margin:0}
+#side #quickBox p{margin:0;font-size:13px;color:var(--t-muted);overflow-wrap:anywhere}
+#side #quickBox .qwhere{color:var(--t-ink)}
+#side #quickBox .qrow{display:flex;gap:6px}
+#side #quickBox .qrow button{flex:1;min-height:36px;padding:6px 8px;font-size:13.5px;border-radius:6px}
+#side #quickBox #qShow{background:#005FB8;color:#fff}
+:root[data-theme="dark"] #side #quickBox #qShow{background:#60CDFF;color:#000}
+#side #quickBox #qAgain{background:var(--t-surface);color:var(--t-ink);border:1px solid var(--t-line)}
+
 /* DARK-AUTO-START (written by tools/make-tools-dark.py, do not edit by hand) */
 /* viewer.css */
 :root[data-theme="dark"] #status.error{background-color:color-mix(in srgb,var(--t-bad) 18%,var(--t-surface));color:var(--t-bad)}
