@@ -57,7 +57,14 @@ function showLive(id) {
 let RENDER_N = 0, RENDER_P = null;
 // auto = a redraw nobody clicked for (Keep searching, a check finishing in the background). Copies
 // found and One at a time keep exactly what you are looking at then (4.60).
+// 2026-12-01 (Ben: the picture slider was laggy and let go of the mouse): while someone holds a
+// picture slider, background redraws wait. Redrawing threw the slider away mid-drag, so the mouse
+// button no longer held anything. The waiting redraw runs once, when the button comes up.
+let PP_HOLD = false, PP_HELD_REDRAW = false;
+function ppHoldStart() { PP_HOLD = true; }
+function ppHoldEnd() { PP_HOLD = false; if (PP_HELD_REDRAW) { PP_HELD_REDRAW = false; render(true, true); } }
 function render(keep, auto) {
+  if (auto && PP_HOLD) { PP_HELD_REDRAW = true; return RENDER_P || Promise.resolve(); }
   const me = ++RENDER_N;
   const stop = auto ? null : ppLoading(me, !!keep);
   const p = render1(keep, me, !!auto);

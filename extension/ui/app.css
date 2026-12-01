@@ -129,7 +129,9 @@ tr:last-child td{border-bottom:0}
 .frame.theirs{outline:3px dashed var(--copy);outline-offset:-3px}
 .frame .lab{position:absolute;left:10px;top:10px;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--surface);box-shadow:var(--shadow)}
 .frame.ours .lab{color:var(--accent)} .frame.theirs .lab{color:var(--copy)}
-.swipe{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:var(--sunk);user-select:none}
+.swipe{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:var(--sunk);user-select:none;cursor:ew-resize;touch-action:none}
+.swipe img,.dslide img{pointer-events:none;-webkit-user-drag:none}
+.swipe.sliding .top-img,.dslide.sliding img.top{will-change:clip-path}
 .swipe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .swipe .top-img{clip-path:inset(0 0 0 var(--cut,50%))}
 .swipe .handle{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
@@ -777,7 +779,7 @@ dd q{quotes:"“" "”";font-style:italic}
 .dslide img.top{clip-path:inset(0 0 0 var(--cut))}
 .dslide .handle{position:absolute;top:0;bottom:0;left:var(--cut);width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5);pointer-events:none}
 .dslide .handle::after{content:"⇆";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#fff;color:#1d2430;display:grid;place-items:center;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.dslide input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.dslide input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
 .dslide .lab{position:absolute;top:8px;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--surface);box-shadow:var(--shadow);pointer-events:none}
 .dslide .lab.l{left:8px;color:var(--accent)} .dslide .lab.r{right:8px;color:var(--copy)}
 .dvbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
