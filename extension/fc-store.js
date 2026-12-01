@@ -3094,6 +3094,13 @@ const FC = (() => {
     return (d.label || 'G:\\Shared drives\\Photos').replace(/[\\/]+$/, '') + '\\' + p.rel.replace(/\//g, '\\');
   }
   // Evidence reports made, for the Evidence library.
+  // Big batch #15: who signed a report's timestamps (and the zip they are in).
+  async function stampReport(id, stamps, zip) {
+    if (!id) return;
+    const list = (await api.storage.local.get('fcReports')).fcReports || [];
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].id === id) { list[i].stamps = stamps; list[i].stampZip = zip; list[i].stampAt = new Date().toISOString(); break; }
+    await api.storage.local.set({ fcReports: list });
+  }
   async function logReport(r) {
     const list = (await api.storage.local.get('fcReports')).fcReports || [];
     list.push({ ...r, at: new Date().toISOString() });
@@ -3266,7 +3273,7 @@ const FC = (() => {
     }
   }
 
-  return { SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,

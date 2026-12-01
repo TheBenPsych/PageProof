@@ -549,6 +549,11 @@ async function start() {
     for (const f of hosting.files) files.push({ name: f.name, bytes: new TextEncoder().encode(f.text) });
     showHosting(hosting);
   }
+  // Big batch #14: the picture's own page (the firm's form asks for an "Image URL Screenshot").
+  // When this capture was started from a copy in Copies found, the picture's own address is
+  // opened (signed out) and saved as image-url.pdf (the address, the answer it gave and the
+  // picture) and the picture file itself, fingerprinted and timestamped with the rest.
+  try { const iu = await imageUrlFiles(rec); if (iu) files.push(...iu); } catch (e) { console.warn('PageProof image URL page:', e); }
   files.push({ name: 'VERIFY-THIS-PACK.html', bytes: new TextEncoder().encode(await standaloneChecker()) });
   // 4.45: the fingerprints and timestamps are made again when "who's behind it" pages are added.
   let fpText, fpBytes, fpHash, stamps, good, sealAt = -1;
@@ -737,6 +742,50 @@ start().catch(err => {
   reportBatch({ ok: false, error: err.message });
 });
 
+// Big batch #14: image-url.pdf and image-url.<ext> for a capture started from a copy that has a
+// picture address. null when there is none (or it could not be opened).
+async function imageUrlFiles(rec) {
+  const api = globalThis.browser || globalThis.chrome;
+  const { fcCapFor: f } = await api.storage.local.get('fcCapFor');
+  const same = (a, b) => String(a || '').replace(/[#].*$/, '').replace(/\/$/, '') === String(b || '').replace(/[#].*$/, '').replace(/\/$/, '');
+  if (!f || !f.img || !/^https?:/i.test(f.img) || Date.now() - f.at > 6 * 3600000) return null;
+  if (!same(f.url, rec.url) && !(Math.abs(new Date(rec.time) - f.at) < 180000)) return null;
+  const at = new Date();
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  let r, bytes;
+  try { r = await fetch(f.img, { credentials: 'omit', redirect: 'follow', signal: ctl.signal }); bytes = new Uint8Array(await r.arrayBuffer()); } finally { clearTimeout(t); }
+  const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!r.ok || !/^image\//.test(type) || bytes.length < 200) return null;
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }[type] || 'img';
+  const sha = await sha256(bytes);
+  let bmp = null;
+  try { bmp = await createImageBitmap(new Blob([bytes], { type })); } catch (e) { /* drawn without the picture */ }
+  const W = 1240, pad = 40;
+  const pw = W - pad * 2, ph = bmp ? Math.min(1500, Math.round(bmp.height * Math.min(1, pw / bmp.width))) : 0;
+  const pwx = bmp ? Math.round(bmp.width * ph / bmp.height) : 0;
+  const lines = [['Picture address', r.url || f.img], ['Opened', at.toLocaleString() + '  (' + at.toISOString().replace('T', ' ').slice(0, 19) + ' UTC)'], ['Server answer', r.status + ' ' + (r.statusText || '') + '  ·  ' + type + '  ·  ' + bytes.length.toLocaleString() + ' bytes'],
+    ['Last changed', r.headers.get('last-modified') || '(not given)'], ['Size', bmp ? bmp.width + ' x ' + bmp.height + ' pixels' : '(could not be drawn)'], ['SHA-256', sha], ['On the page', rec.url], ['Capture ID', rec.captureId || '-']];
+  const H = 150 + lines.length * 34 + 30 + ph + pad;
+  const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  // an address bar, like the browser's
+  x.fillStyle = '#F1F3F4'; x.fillRect(0, 0, W, 86);
+  x.fillStyle = '#fff'; x.strokeStyle = '#DADCE0'; x.lineWidth = 2; x.beginPath(); x.roundRect ? x.roundRect(pad, 20, W - pad * 2, 46, 23) : x.rect(pad, 20, W - pad * 2, 46); x.fill(); x.stroke();
+  x.fillStyle = '#202124'; x.font = '20px sans-serif';
+  let u = r.url || f.img; while (x.measureText(u).width > W - pad * 2 - 40 && u.length > 20) u = u.slice(0, -4) + '…';
+  x.fillText(u, pad + 22, 50);
+  x.fillStyle = '#111'; x.font = 'bold 26px sans-serif'; x.fillText('The picture\'s own page', pad, 128);
+  let y = 170;
+  for (const [k, v] of lines) {
+    x.font = 'bold 18px sans-serif'; x.fillStyle = '#555'; x.fillText(k, pad, y);
+    x.font = '18px sans-serif'; x.fillStyle = '#111'; let t = String(v); while (x.measureText(t).width > W - pad - 220 && t.length > 20) t = t.slice(0, -4) + '…'; x.fillText(t, pad + 190, y);
+    y += 34;
+  }
+  if (bmp) { x.drawImage(bmp, pad + Math.round((pw - pwx) / 2), y + 10, pwx, ph); bmp.close && bmp.close(); }
+  const jpg = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer());
+  const pdf = makePdf([{ jpeg: jpg, width: W, height: H }], { title: 'PageProof picture page', subject: (r.url || f.img) + ' opened ' + at.toISOString() });
+  return [{ name: 'image-url.pdf', bytes: new Uint8Array(await pdf.arrayBuffer()) }, { name: 'image-url.' + ext, bytes, url: r.url || f.img }];
+}
 // 4.5: this page was captured from a copy in Copies found. After its pack is saved, ask PageProof
 // to save that copy's Evidence report (the match PageProof found) as its own PDF, with the same
 // case number. An open PageProof tab makes it; if none is open, one is opened.

@@ -102,7 +102,7 @@ const SX = (() => {
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
     ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['Speed level', 'light normal strong', 'ssearch', 'sxSpeed'],
     ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'],
-    ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'],
+    ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'], ['Training round', 'practice new team member trainer quiz', 'backups', 'sxTrain'],
     ['Your photos folder', 'google drive reconnect pick again', 'backups', 'sxPhotos'], ['PageProof folder', 'documents', 'backups', 'sxDocs'], ['Backup folder', 'my drive', 'backups', 'sxBkFolder'],
     ['Moving to a new computer', 'new pc laptop', 'backups', 'sxMoving'],
     ['Right now', 'health is everything working lights sign in', 'health', ''], ['Space used', 'storage room free up space clear', 'health?tab=space', ''], ['Where the time goes', 'speed slow fast checker', 'health', 'sxTime'], ['Stats', 'how pageproof is doing numbers', 'stats', ''],
@@ -332,9 +332,13 @@ V.backups = async () => {
       row('team', ts === 'granted' ? (n > 1 ? 'Sharing with ' + n + ' people' : 'Sharing is on') : 'Share lists with your team', ts === 'granted' ? teamPeopleText(t) + (t.nDisagree ? ` <b class="sx-warn">The team disagrees on ${t.nDisagree}.</b>` : '') : 'Hidden and approved sites and accounts, the same for everyone',
         tag(ts === 'granted' ? 'Sharing' : ts === 'offline' ? 'Drive isn’t answering' : ts === 'prompt' ? 'Needs one click' : 'Not set up', ts === 'granted' ? 'ok' : ts === 'offline' ? 'bad' : ts === 'prompt' ? 'warn' : 'grey') + `<a class="btn kbtn" href="#team">${ts === 'none' ? 'Set it up' : 'Open'}</a>`, { id: 'sxTeam' }) +
       fold('sxTeamHow', 'info', 'How team lists work', 'One PageProof Team folder on Google Drive. Each person saves only their own file',
-        '<ul><li>The team lead makes a <b>PageProof Team</b> folder in My Drive and shares it with everyone.</li><li>Each person picks that folder once. PageProof then saves that person\'s hidden and approved sites as one small file with their name.</li><li>Nobody\'s file is ever changed by someone else. PageProof reads all the files and puts the lists together.</li><li>When two people disagree about a site, PageProof asks instead of choosing.</li></ul>', false));
+        '<ul><li>The trainer makes a <b>PageProof Team</b> folder in My Drive and shares it with everyone.</li><li>Each person picks that folder once. PageProof then saves that person\'s hidden and approved sites as one small file with their name.</li><li>Nobody\'s file is ever changed by someone else. PageProof reads all the files and puts the lists together.</li><li>When two people disagree about a site, PageProof asks instead of choosing.</li></ul>', false));
   }
 
+  // Training round (big batch #32): off unless turned on here.
+  const trOn = !!(await api.storage.local.get('ppTraining')).ppTraining;
+  const trainGroup = group('Training round', row('team', 'Training round', '20 made-up copies to practise on. A new team member answers them, then sees where they differ from the trainer and why. Nothing real changes. When on, it is in Tools.',
+    `<span class="wswl">${trOn ? 'On' : 'Off'}</span><label class="switch"><input type="checkbox" data-act="trainon" ${trOn ? 'checked' : ''} aria-label="Training round"><span></span></label>`, { id: 'sxTrain' }));
   // The folders PageProof uses. Each answer has a time limit, so a sleeping Drive never blanks the page.
   const d = await FC.drive();
   const ds = d.done ? await soon(FC.driveStateSoft(true), 4000, 'offline') : 'none';
@@ -359,13 +363,13 @@ V.backups = async () => {
   const moving = !can ? '' : group('New computer', fold('sxMoving', 'move', 'Moving to a new computer', 'Three guided steps: back up here, install PageProof there, then bring your work back',
     `<ol class="sx-steps">
       <li><b>On this computer: back up</b><span>${today ? 'Done today at ' + time(bk.at) + '. You’re ready.' : 'Saves everything to your own Google Drive.'}</span>${today ? tag('Done', 'ok') : st === 'granted' ? '<button class="btn kbtn" data-act="bknow">Back up now</button>' : '<span class="sx-faint">Set up the backup at the top of this page first.</span>'}</li>
-      <li><b>On the new computer: install PageProof</b><span>Install <b>Google Drive for desktop</b> (<a href="https://www.google.com/drive/download/" target="_blank" rel="noopener">google.com/drive/download</a>) and sign in with your work account. Ask your team lead for the newest <b>PageProof.zip</b> and unzip it into <span class="gpath">Documents\\PageProof\\Install</span>. Open <span class="gpath">edge://extensions</span> (or <span class="gpath">chrome://extensions</span>), turn on <b>Developer mode</b>, press <b>Load unpacked</b> and pick the <b>Install</b> folder. PageProof opens first-time setup by itself.</span></li>
+      <li><b>On the new computer: install PageProof</b><span>Install <b>Google Drive for desktop</b> (<a href="https://www.google.com/drive/download/" target="_blank" rel="noopener">google.com/drive/download</a>) and sign in with your work account. Ask your trainer for the newest <b>PageProof.zip</b> and unzip it into <span class="gpath">Documents\\PageProof\\Install</span>. Open <span class="gpath">edge://extensions</span> (or <span class="gpath">chrome://extensions</span>), turn on <b>Developer mode</b>, press <b>Load unpacked</b> and pick the <b>Install</b> folder. PageProof opens first-time setup by itself.</span></li>
       <li><b>On the new computer: bring your work back</b><span>In first-time setup, step 3 (<b>Back up and share</b>), press <b>Pick My Drive</b>. PageProof finds your backups. Press <b>Bring it back</b> next to the newest one, check the numbers, then <b>Restore</b>. Pick your photos folder again in <b>Connect your photos</b> (your ticked folders come back with the backup), and the <b>PageProof Team</b> folder if your team shares lists.</span></li>
     </ol>`, false));
 
   return `${sxHead('Backups and team')}<div class="sx-page kpn sxp-backup">${preview}<div class="sx-cols">
     <div class="sx-col">${hero}${restore}</div>
-    <div class="sx-col">${team}${group('Folders PageProof uses', photos + docsRow + bkRow)}${moving}</div>
+    <div class="sx-col">${team}${trainGroup}${group('Folders PageProof uses', photos + docsRow + bkRow)}${moving}</div>
   </div></div>`;
 };
 V.backups.noAutoRedraw = true;
@@ -478,7 +482,7 @@ V.help = async () => {
   const tile = (c, icon, t, d, attrs, tagName = 'button') => `<${tagName} class="sx-tile" ${attrs}><span class="sx-sti" style="color:${c}">${ic(icon, 32)}</span><b>${t}</b><span>${d}</span></${tagName}>`;
   const key = (k, t) => `<span><span class="sx-kbd">${k}</span>${t}</span>`;
   return `${sxHead('Help and about')}<div class="sx-page kpn sxp-help">
-    <div class="sx-about" id="sxAboutCard"><img src="icons/icon128.png" width="64" height="64" alt=""><span class="sx-tt"><b>PageProof ${esc(VERSION)}</b><span>Your captures, settings and lists carry over when PageProof is updated · new versions come from your team lead</span></span><span class="sx-ctl"><button class="btn kbtn" data-act="sxcopyver">${ic('copy', 16)}Copy version</button></span></div>
+    <div class="sx-about" id="sxAboutCard"><img src="icons/icon128.png" width="64" height="64" alt=""><span class="sx-tt"><b>PageProof ${esc(VERSION)}</b><span>Your captures, settings and lists carry over when PageProof is updated · new versions come from your trainer</span></span><span class="sx-ctl"><button class="btn kbtn" data-act="sxcopyver">${ic('copy', 16)}Copy version</button></span></div>
     <div class="sx-cols">
       <div class="sx-col">${group('What’s new', NEWS.slice(0, 5).map(([t, d]) => row('star', t, d)).join('') + `<a class="sx-row sx-morerow" href="#whatsnew"><span class="sx-ic"></span><span class="sx-tt"><b>See all ${NEWS.length} changes</b></span><span class="sx-ctl">${SX.chev}</span></a>`, 'sxNews')}</div>
       <div class="sx-col">

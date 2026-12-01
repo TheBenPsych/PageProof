@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     keys: [...document.querySelectorAll('#sxKeys .sx-keys > span')].map(k => k.textContent), old: document.querySelectorAll('.helptiles').length,
   }));
   ok(/Help and about$/.test(h.h1) && h.on === 'Help and about', 'Help and about: its own page in the Settings menu');
-  ok(/PageProof \d+\.\d+\.\d+/.test(h.about) && h.logo && h.copy && /team lead/.test(h.about) && !/up to date/i.test(h.about), 'The version card: logo, version, Copy version, and no "up to date" claim');
+  ok(/PageProof \d+\.\d+\.\d+/.test(h.about) && h.logo && h.copy && /trainer/.test(h.about) && !/up to date/i.test(h.about), 'The version card: logo, version, Copy version, and no "up to date" claim');
   ok(h.news === 5 && h.all === 'See all ' + h.total + ' changes' && h.allHref === '#whatsnew', 'What\'s new shows the five newest changes and a row to see all ' + h.total);
   ok(h.tiles.map(t => t[0]).join('|') === 'Tutorial|Take the tour|Checking a pack|Run setup again|Keyboard keys' && /help\.html\?d=tutorial/.test(h.tiles[0][2]) && h.tiles[1][2] === 'tour' && /help\.html\?d=verifying/.test(h.tiles[2][2]) && h.tiles[3][2] === '#setup' && h.tiles[4][2] === 'keyhelp', 'Five learn tiles, each opening what it opened before');
   ok(h.keys.join('|') === 'YStolen|LLicensed|NRemove|UUndo|/Search|?All keys' && h.old === 0, 'A strip with the six keys; the old tiles are gone');

@@ -65,7 +65,7 @@ async function healthLights() {
     L.push([al.some(a => a[0] === 'bad') ? 'bad' : al.length ? 'warn' : 'ok', 'Stats', al.length ? al.map(a => a[1]).join('. ') + '.' : 'Nothing looks off compared with this computer\'s usual numbers.', '<a class="btn sm" href="#stats">See the stats</a>']);
   } catch (e) { /* stats are only a help */ }
   // Version
-  L.push(['ok', 'PageProof version', 'You have ' + VERSION + '. New versions come from your team lead.']);
+  L.push(['ok', 'PageProof version', 'You have ' + VERSION + '. New versions come from your trainer.']);
   return L;
 }
 // ---------------------------------------------------------------- Copy details for support
