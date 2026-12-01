@@ -1129,7 +1129,7 @@ V.found = async () => {
       }
       if (!open && !xs.some(x => x.id === state.open)) continue;
     }
-    // Copies from one site sit together: the first shows, the rest fold under "N more from this site".
+    // Copies from one site sit together, with one bar under them to fold them or answer them all.
     const clusters = new Map();
     // 4.43: several of your photos on one page = one row ("3 of your photos on this page"), and the
     // same story on 3 or more sites = one row ("Same story on 14 sites"). New copies only.
@@ -1139,8 +1139,12 @@ V.found = async () => {
     body += '<div class="clist">';
     for (const [b, cs] of clusters) {
       if (shown >= state.more) break;
-      const mk = 'm:' + k + '|' + b, wide = cs.length < 2 || state.exp.includes(mk) || cs.some(x => x.id === state.open);
-      if (/^(pg|st):/.test(b) && cs.length > 1) {
+      // Ben (2026-12-01, "Don't auto collapse normal matches"): copies from one site or account,
+      // and "2 of your photos on this page" / "Same story" groups, all show their copies; a click
+      // folds them ("m:" in state.exp = folded).
+      const mk = 'm:' + k + '|' + b, grp = /^(pg|st):/.test(b);
+      const wide = cs.length < 2 || !state.exp.includes(mk) || cs.some(x => x.id === state.open);
+      if (grp && cs.length > 1) {
         body += groupRow(b, cs, mk, wide);
         if (wide) for (const c of cs) { body += copyRow(c); list.push(c.id); }
         else list.push(...cs.map(c => c.id));

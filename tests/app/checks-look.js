@@ -111,10 +111,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     for (const [i, n] of news.entries()) { const r = await FC.DB.get('copies', n.id); r.site = 'bigblog.example'; r.country = ''; r.match = 'same'; r.pct = 92; r.url = 'https://bigblog.example/post/' + i; r.key = 'bigblog.example/post/' + i; await FC.DB.put('copies', r); }
     FCD = null; await loadFC(); state.open = ''; state.exp = []; state.fView = 'list'; state.fq = 'bigblog.example'; state.fFilter = 'New'; render(true);
     await new Promise(r => setTimeout(r, 700));
-    return { ids: news.map(n => n.id), rows: document.querySelectorAll('.crow').length, more: (document.querySelector('.morerow') || {}).textContent || '' };
+    return { ids: news.map(n => n.id), rows: news.filter(n => document.querySelector('.crow[data-v="' + CSS.escape(n.id) + '"]')).length, more: (document.querySelector('.morerow') || {}).textContent || '' };
   });
   console.log(JSON.stringify({ rows: fold.rows, more: fold.more.slice(0, 80) }));
-  ok(fold.rows < 6 && /more from/i.test(fold.more), 'Six copies on one site fold into "more from this site"');
+  // Ben (2026-12-01): normal matches never fold by themselves; the bar folds them on a click.
+  ok(fold.rows === 6 && /Fold the copies from bigblog/i.test(fold.more), 'Six copies on one site all show, with one bar to fold or answer them');
+  const fc = await page.evaluate(async ids => { const n = () => ids.filter(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).length; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); const a = n(), t = document.querySelector('.morerow').textContent; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); return a + ' / ' + t.replace(/[\s▸]+/g, ' ').trim().slice(0, 40) + ' / ' + n(); }, fold.ids);
+  ok(/^1 \/ 5 more from bigblog.* \/ 6$/.test(fc), 'A click on the bar folds them to one row, a second click opens them again (' + fc + ')');
   await shot('found-fold');
   await page.click('.morerow [data-act="siteall"][data-v^="stolen"]'); await page.waitForTimeout(1200);
   const fs = await page.evaluate(async ids => (await Promise.all(ids.map(i => FC.DB.get('copies', i)))).map(c => c.status), fold.ids);
@@ -126,7 +129,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- top search box
   await page.evaluate(() => { state.fq = ''; render(true); });
   await page.fill('#ppSearch', 'bigblog'); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => LIST.length >= 1 && LIST.every(id => FCD.copies.find(c => c.id === id).site === 'bigblog.example') && /5 more from bigblog/.test(document.querySelector('.morerow').textContent)), 'The search box at the top finds copies by site');
+  ok(await page.evaluate(() => LIST.length >= 1 && LIST.every(id => FCD.copies.find(c => c.id === id).site === 'bigblog.example') && /Fold the copies from bigblog/.test(document.querySelector('.morerow').textContent)), 'The search box at the top finds copies by site');
   await page.fill('#ppSearch', ''); await page.waitForTimeout(600);
   // ---- group by site: each site gets its strip
   await page.evaluate(() => { state.fView = 'site'; state.fFilter = 'New'; render(true); }); await page.waitForTimeout(700);

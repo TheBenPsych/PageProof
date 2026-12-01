@@ -77,8 +77,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s0.tiles.some(t => /Known stolen accounts/.test(t)), 'The Social media tab counts known stolen accounts');
   // Posts by one account fold together ("2 more from @harbor.light on Instagram"), never per platform.
   const fold = await page.evaluate(() => [...document.querySelectorAll('.morerow')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
-  ok(fold.some(t => /more from @harbor\.light on Instagram/.test(t)) && !fold.some(t => /instagram\.com/.test(t)), 'Posts fold per account, not per platform (' + fold.join(' | ') + ')');
-  await page.click('.morerow'); await page.waitForTimeout(600);
+  ok(fold.some(t => /Fold the copies from @harbor\.light on Instagram/.test(t)) && !fold.some(t => /instagram\.com/.test(t)), 'Posts sit together per account, not per platform, all showing (' + fold.join(' | ') + ')');
   const s3 = await page.evaluate(() => document.querySelector('.crow[data-v="s3"] .l1').textContent.replace(/\s+/g, ' '));
   ok(/@harbor\.light/.test(s3) && /Instagram reel/.test(s3) && /Marked stolen once before/.test(s3), 'A row leads with the account and says it was marked stolen before (' + s3.trim().slice(0, 90) + ')');
   ok(await page.evaluate(() => !/Marked stolen/.test(document.querySelector('.crow[data-v="s4"] .l1').textContent)), 'Another account on the same platform is NOT a repeat offender');
