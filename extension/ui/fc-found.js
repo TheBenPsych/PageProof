@@ -198,7 +198,7 @@ async function loadOurs(root = document) {
 // ---------------------------------------------------------------- the filters
 function passMain(c) {
   return (state.fClient === 'Any' || (c.clientName || 'Client unknown') === state.fClient) && (state.fUse === 'Any' || c.use === state.fUse) &&
-    (state.fRisk === 'Any' || c.risk.level === state.fRisk) && (state.fCredit === 'Any' || (c.credit || '') === state.fCredit) && (!state.fShop || c.use === 'shop') && (!state.fRepeat || (c.repeat > 0 && c.status === 'new')) && (!state.fKnown || (state.fKnown === 'only' ? c.known : !c.known)) && (state.fSpam !== 'only' || !!c.spam) && popPass(c) &&
+    (state.fRisk === 'Any' || c.risk.level === state.fRisk) && (state.fCredit === 'Any' || (c.credit || '') === state.fCredit) && (!state.fShop || c.use === 'shop') && (!state.fRepeat || (c.repeat > 0 && c.status === 'new')) && (!state.fKnown || (state.fKnown === 'only' ? c.known : state.fKnown === 'any' ? stolenBefore(c) : !c.known)) && (state.fSpam !== 'only' || !!c.spam) && popPass(c) &&
     (!state.fOwner || (FCD.ownerOf.get(c.site) || {}).key === state.fOwner) && (state.fPlat === 'Any' || platOf(c).key === state.fPlat) &&
     (!state.fAcct || (state.fAcct === '~' ? !c.acct : !!c.acct && acctGroup(c.acct.key) === acctGroup(state.fAcct))) && (!state.fFresh || (c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime())) && (!isSoc(c) || passAcct(c)) && passMore(c);
 }
@@ -629,10 +629,13 @@ function signals(c) {
   if (c.risk.level === 'sus') s.push(['bad', 'warn', 'Suspicious site' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Suspicious site']);
   else if (c.risk.level === 'watch') s.push(['warn', 'warn', 'Worth a look' + (c.risk.why.length ? ': ' + c.risk.why.join(', ') : ''), 'Worth a look' + (c.risk.why.length ? ': ' + FC.riskShort(c.risk.why) : '')]);
   if (c.credit === 'removed') s.push(['copy', 'nocredit', 'Credit removed: your client\'s photo has a copyright line in its hidden data and their copy does not', 'Credit removed']);
-  if (c.repeat && c.status === 'new' && !isSoc(c)) s.push(['bad', 'repeat', `Repeat offender: you already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${c.repeatWho} as Stolen`, 'Stolen before']);
+  if (c.repeat && c.status === 'new' && !isSoc(c)) s.push(['bad', 'repeat', `Repeat offender: you already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${c.repeatWho} as Stolen`, 'Site stolen before']);
   if (c.use === 'shop') s.push(['ok', 'shop', 'Selling something: a shop page, product listing or ad', 'Selling it']);
   return s;
 }
+// Every copy that shows a Stolen before tag: the exact page is on your list, or the site (another of
+// its pages, or the same owner) was marked Stolen or is on your list. The quick filter shows all of them.
+const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
 const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
 const spamTag = c => !c.spam ? '' : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
 const sigIcons = c => { const s = signals(c); return knownTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
@@ -1130,7 +1133,7 @@ V.found = async () => {
   if (state.fLim) active.push(['fLim', 'Near the 3-year limit']);
   if (state.fVia) active.push(['fVia', state.fVia === 'credit' ? 'Found by credit search' : 'Found by the watch list']);
   if (state.fSpam === 'only') active.push(['fSpam', 'Spam blogs only']);
-  if (state.fKnown) active.push(['fKnown', state.fKnown === 'only' ? 'Stolen before links only' : 'Without stolen before links']);
+  if (state.fKnown) active.push(['fKnown', state.fKnown === 'only' ? 'Stolen before links only' : state.fKnown === 'any' ? 'Stolen before (page or site)' : 'Without stolen before links']);
   if (state.fOwner) { const o = FCD.owners.find(z => z.key === state.fOwner); active.push(['fOwner', 'Owner: ' + (o ? o.name : '?')]); }
   if (state.fPhoto) { const p = FCD.photos.get(state.fPhoto); active.push(['fPhoto', 'Photo: ' + (p ? p.name : 'one photo')]); }
   if (state.fq) active.push(['fq', 'Search: ' + state.fq]);
@@ -1194,7 +1197,7 @@ V.found = async () => {
       ${!social && newL.some(c => c.bad) ? qf('Known bad sites', qn({ fBad: true }), state.fBad, 'qtoggle', 'badsite', 'bad') : ''}
       ${qf('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
-      ${RS_STOLEN.items.length ? qf('Stolen before', all.filter(c => c.known && c.status !== 'removed' && !ruleHidden(c)).length, state.fKnown === 'only', 'qtoggle', 'known', 'bad') : ''}
+      ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qn({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
     </div>
     ${!social ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
@@ -1206,7 +1209,7 @@ V.found = async () => {
       </div>
       <div class="qchips" aria-label="Quick filters"><span style="font-weight:600">Quick filters</span>
       ${chip('Repeat offenders', live.filter(c => c.repeat && c.status === 'new').length, state.fRepeat, 'qtoggle', 'repeat', 'bad')}
-      ${RS_STOLEN.items.length ? chip('On my stolen before list', live.filter(c => c.known).length, state.fKnown === 'only', 'qtoggle', 'known', 'bad') + chip('Hide ones on my stolen before list', live.filter(c => c.known).length, state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
+      ${RS_STOLEN.items.length ? chip('On my stolen before list', live.filter(c => c.known).length, state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + chip('Hide ones on my stolen before list', live.filter(c => c.known).length, state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
       ${chip('Selling something', live.filter(c => c.use === 'shop').length, state.fShop, 'qtoggle', 'shop', 'ok')}
       ${chip('Credit removed', live.filter(c => c.credit === 'removed').length, state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
       ${chip('Copied onto their site', live.filter(c => c.use === 'copied').length, state.fUse === 'copied', 'qtoggle', 'copied')}
@@ -1733,7 +1736,8 @@ Object.assign(ACTS, {
   // Quick filter chips: click to turn on, click again to turn off.
   qtoggle: v => {
     if (v === 'repeat') { state.fRepeat = !state.fRepeat; if (state.fRepeat) state.fFilter = 'New'; }
-    else if (v === 'known') state.fKnown = state.fKnown === 'only' ? '' : 'only';
+    else if (v === 'known') state.fKnown = state.fKnown === 'any' ? '' : 'any';
+    else if (v === 'knownonly') state.fKnown = state.fKnown === 'only' ? '' : 'only';
     else if (v === 'knownhide') state.fKnown = state.fKnown === 'hide' ? '' : 'hide';
     else if (v === 'spam') state.fSpam = state.fSpam === 'only' ? 'hide' : 'only';
     else if (v === 'sus') state.fRisk = state.fRisk === 'sus' ? 'Any' : 'sus';
