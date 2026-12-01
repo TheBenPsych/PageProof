@@ -30,7 +30,10 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
         // Like Instagram: a click on a Reel plays or pauses it, and the page keeps its own idea of
         // whether the video should play (a play it didn't start is stopped again).
         window.igClicks = 0; window.igWantsPlay = false;
-        cover.onclick = () => { igClicks++; igWantsPlay = v.paused; if (igWantsPlay) v.play(); else v.pause(); };
+        // Like the real sites (2026-12-01): only a press (pointer down, then up) counts, a lone click does nothing.
+        let down = false;
+        cover.addEventListener('pointerdown', () => { down = true; });
+        cover.addEventListener('pointerup', () => { if (!down) return; down = false; igClicks++; igWantsPlay = v.paused; if (igWantsPlay) v.play(); else v.pause(); });
         v.addEventListener('play', () => { if (!igWantsPlay && igClicks) setTimeout(() => v.pause(), 50); });
         igmute.onclick = () => { v.muted = !v.muted; };
       </script>
@@ -63,6 +66,15 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   ok(ig.clicks === 1 && ig.muted, 'on a Reel, play goes through Instagram\'s own player (so its play button agrees), and the sound is left to Instagram: ' + JSON.stringify(ig));
   const hit = await V(() => { const b = igmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
   ok(hit === 'igmute', 'Instagram\'s own mute button is not covered by the bar: ' + hit);
+  // Our bar's own play / pause button (Ben 2026-12-01: it did nothing on Instagram).
+  const igBtn = await V(() => { const r = v.getBoundingClientRect(); return { x: r.left + 10 + 15, y: r.top + 8 + 15 }; });
+  await page.mouse.move(igBtn.x, igBtn.y); await page.mouse.click(igBtn.x, igBtn.y); await page.waitForTimeout(1200);
+  const ipa = await V(() => ({ paused: v.paused, wants: igWantsPlay }));
+  ok(ipa.paused && !ipa.wants, 'on Instagram our bar\'s pause button pauses through Instagram\'s player: ' + JSON.stringify(ipa));
+  await page.mouse.click(igBtn.x, igBtn.y); await page.waitForTimeout(1200);
+  const ipl = await V(() => ({ paused: v.paused, wants: igWantsPlay }));
+  ok(!ipl.paused && ipl.wants, 'on Instagram our bar\'s play button plays, and it keeps playing: ' + JSON.stringify(ipl));
+  await page.mouse.move(330, 300);
   await page.keyboard.press('5'); await page.keyboard.press('.'); await page.waitForTimeout(400);
   const k2 = await V(() => ({ paused: v.paused, t: v.currentTime }));
   ok(k2.paused && k2.t > 2.95 && k2.t < 3.2, '5 jumps to the middle, a full stop pauses one frame on: ' + JSON.stringify(k2));
@@ -143,8 +155,13 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
         <button id="fbmute" style="position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:50%">M</button></div>
       <script>
         window.fbClicks = 0; window.fbWantsPlay = false;
-        cover.onclick = () => { fbClicks++; fbWantsPlay = v.paused; if (fbWantsPlay) v.play(); else v.pause(); };
+        // Like Facebook: a press toggles, a lone click does nothing, and the page starts a video it
+        // thinks should play again if something else paused it.
+        let down = false;
+        cover.addEventListener('pointerdown', () => { down = true; });
+        cover.addEventListener('pointerup', () => { if (!down) return; down = false; fbClicks++; fbWantsPlay = v.paused; if (fbWantsPlay) v.play(); else v.pause(); });
         v.addEventListener('play', () => { if (!fbWantsPlay && fbClicks) setTimeout(() => v.pause(), 50); });
+        v.addEventListener('pause', () => { if (fbWantsPlay && !v.ended) setTimeout(() => v.play(), 50); });
       </script></body></html>` });
   });
   const fb = await ctx.newPage();
@@ -158,6 +175,14 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await fb.keyboard.press(' '); await fb.waitForTimeout(900);
   const fp = await fb.evaluate(() => ({ paused: v.paused, clicks: fbClicks }));
   ok(!fp.paused && fp.clicks === 1, 'on a Facebook Reel, play goes through Facebook\'s own player and keeps playing: ' + JSON.stringify(fp));
+  // Our bar's own buttons (Ben: play and pause on the bar did nothing / pause did nothing).
+  const fbBtn = () => fb.evaluate(() => { const r = v.getBoundingClientRect(); return { x: r.left + 10 + 15, y: r.bottom - 8 - 15 }; });
+  let bp = await fbBtn(); await fb.mouse.move(bp.x, bp.y); await fb.mouse.click(bp.x, bp.y); await fb.waitForTimeout(1200);
+  const fpa = await fb.evaluate(() => ({ paused: v.paused, wants: fbWantsPlay }));
+  ok(fpa.paused && !fpa.wants, 'on Facebook our bar\'s pause button pauses, and it stays paused: ' + JSON.stringify(fpa));
+  await fb.mouse.click(bp.x, bp.y); await fb.waitForTimeout(1200);
+  const fpl = await fb.evaluate(() => ({ paused: v.paused, wants: fbWantsPlay }));
+  ok(!fpl.paused && fpl.wants, 'on Facebook our bar\'s play button plays, and it keeps playing: ' + JSON.stringify(fpl));
   await fb.close();
 
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
