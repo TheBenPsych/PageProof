@@ -453,7 +453,7 @@ V.hidden = async () => {
     return `<div class="sx-lrow"><span class="sx-site">${esc(h)}</span><span><span class="sx-kind">${kindOf(h)}</span></span><span class="sx-who">${who(h)}</span><span class="sx-lact">${typeof ppTeamBtn === 'function' ? ppTeamBtn(h, tab) : ''}${undo(h, tab === 'hidden' ? 'Show again' : 'Remove')}</span></div>`;
   };
   const cmd = `<div class="sx-cmd">
-    ${!flat ? b('hidadd', 'plus', tab === 'hidden' ? 'Hide a site' : 'Approve a site', ' primary') : ''}${b('hidload', 'file', 'Add from a file', tab === 'stolen' ? ' primary' : '')}${b('hidsave', 'down', 'Download list')}${flat && tab !== 'stolen' ? '' : b('hidunload', 'bin', 'Take out a file’s sites')}
+    ${!flat ? b('hidadd', 'plus', tab === 'hidden' ? 'Hide a site' : 'Approve a site', ' primary') : ''}${b('hidload', 'file', 'Add from a file', tab === 'stolen' ? ' primary' : '')}${b('hidsave', 'down', 'Download list')}${b('exportlists', 'down', 'Export all lists')}${flat && tab !== 'stolen' ? '' : b('hidunload', 'bin', 'Take out a file’s sites')}
     <span class="sp"></span>${findBox(tab === 'stolen' ? 'Find a link' : tab === 'rejected' ? 'Find a rejected link' : tab === 'client' ? 'Find a site or a client' : 'Find or add a site, like patch.com or x.com/examplenews')}
     ${!flat ? `<select data-act="sxkind" aria-label="What it covers">${SX_KINDS.map(k => `<option value="${k}" ${state.hidKind === k ? 'selected' : ''}>${k === 'All' ? 'All kinds' : k}</option>`).join('')}</select>` : ''}</div>`;
   const note = tab === 'client' ? 'Add one from a copy: open it in Copies found and press Approve site.'
