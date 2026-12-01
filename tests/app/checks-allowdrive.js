@@ -38,7 +38,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // The Reconnect page: the box with "Allow on every visit" marked, and how often it asked.
   const now = Date.now();
   await page.evaluate(n => chrome.storage.local.set({ fcNeedsAllowWhy: 'closed', fcAllowKept: null, fcAllowLog: [{ at: n - 9 * 86400000, lost: 'update' }, { at: n - 3600000, lost: 'update' }, { at: n - 1800000, lost: 'closed' }, { at: n - 60000, asked: 1, got: 'granted' }] }), now);
-  const rcReady = () => page.waitForFunction(() => document.getElementById('view') && !/Checking…/.test(document.getElementById('view').textContent) && !state.rcBusy, null, { timeout: 30000 }).catch(() => {});
+  // Ready = the Reconnect page is drawn (an empty page right after a reload counted as ready, so
+  // the check sometimes read the page before it was drawn) and not still checking.
+  const rcReady = () => page.waitForFunction(() => { const v = document.getElementById('view'); return v && /Allow on every visit/.test(v.textContent) && !/Checking…/.test(v.textContent) && typeof state !== 'undefined' && !state.rcBusy; }, null, { timeout: 30000 }).catch(() => {});
   await page.goto(url('app.html#reconnect')); await rcReady();
   const t = await page.evaluate(() => document.getElementById('view').textContent.replace(/\s+/g, ' '));
   ok(/Allow on every visit/.test(t) && /asked 2 times in the last 7 days/.test(t), 'Reconnect shows the "Allow on every visit" box and "asked 2 times in the last 7 days"');
