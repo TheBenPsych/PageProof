@@ -919,7 +919,8 @@ async function fiftySchedule() {
 async function newBadge() {
   if (busy) return;
   try {
-    const n = typeof FC !== 'undefined' ? await FC.countNew() : await new Promise((res, rej) => {
+    // The pop-up's numbers are worked out here too, so the pop-up opens with them ready (2026-12-01).
+    const n = typeof FC !== 'undefined' ? (FC.popNums ? (await FC.popNums()).nNew : await FC.countNew()) : await new Promise((res, rej) => {
       const r = indexedDB.open('pageproof-fc');
       r.onerror = () => rej(r.error);
       r.onupgradeneeded = () => { r.transaction.abort(); rej(new Error('none')); };
@@ -1084,7 +1085,9 @@ async function driveNeedsClick() {
       };
     });
     if (!h || !h.queryPermission) return null;
-    return (await h.queryPermission({ mode: 'read' })) !== 'granted';
+    // Bug and speed check (2026-12-01): Drive's answer has a time limit here too (no answer = not known).
+    const p = await Promise.race([h.queryPermission({ mode: 'read' }), new Promise(r => setTimeout(() => r(null), 10000))]);
+    return p === null ? null : p !== 'granted';
   } catch (e) { return null; }
 }
 // 4.95: why the browser dropped the permission. 'update' = PageProof was just updated (every
@@ -1102,7 +1105,7 @@ async function driveNudge(notify) {
   const ans = wanted ? await driveNeedsClick() : false;
   const need = ans === true;
   const cause = driveCause(st);
-  if (!!st.fcNeedsAllow !== need) {
+  if (ans !== null && !!st.fcNeedsAllow !== need) {   // null = Drive didn't say: leave the note as it is
     const ch = { fcNeedsAllow: need ? Date.now() : 0, fcNeedsAllowWhy: need ? cause : '' };
     if (need) ch.fcAllowLog = [...(st.fcAllowLog || []), { at: Date.now(), lost: cause }].slice(-40);
     await api.storage.local.set(ch); newBadge();

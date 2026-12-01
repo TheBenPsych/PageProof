@@ -107,7 +107,7 @@ async function supportDetails() {
     'How long things took earlier (last time, slowest time, how often)',
     ...(Object.keys(perf).length ? Object.entries(perf).map(([n, v]) => '  ' + (NAME[n] || n) + ': last ' + msText(v.ms) + ', slowest ' + msText(v.max) + ', ' + v.runs + ' times' + (v.n != null ? ', n = ' + Number(v.n).toLocaleString() : '') + ', ' + agoText(v.at)) : ['  Nothing measured yet.']), '',
     'Keep searching: ' + (k.on ? 'on' : 'off') + ', pace ' + k.pace + ', hours ' + (k.hours === 'all' ? 'all day' : (k.from ?? 8) + ' to ' + (k.to ?? 18) + (k.weekdays !== false ? ' weekdays' : '')) + ', ' + k.perDay + ' a day' + (k.fiftyAuto ? ' starting by itself at ' + k.fiftyTime : ''),
-    'Today: ' + ((st.fcToday || {}).searched || 0) + ' photos searched, ' + ((st.fcToday || {}).found || 0) + ' new copies',
+    'Today: ' + (st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday.searched + ' photos searched, ' + st.fcToday.found + ' new copies' : 'nothing searched yet'),
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()) })).join('; '), '',
     'Where the time goes (last 7 days, average each)',
     ...(await (async () => { const t = await timeSums(); if (!t) return ['  Nothing measured yet.']; return [

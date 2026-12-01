@@ -27,11 +27,9 @@ async function draw() {
   let busy = false;
   try { busy = !!(await api.runtime.sendMessage({ type: 'status' }) || {}).busy; } catch (e) { /* not busy */ }
   const [k, store, drive] = [await FC.keep(), await api.storage.local.get(['fcStatus', 'fcPause', 'fcToday']), await FC.drive()];
-  let nNew = 0, here = null;
-  try {
-    nNew = await FC.countNew();
-    if (canUse(tab) && /^https?:/.test(tab.url)) here = await FC.siteFinds(RS_SITE.of(tab.url));
-  } catch (e) { /* nothing found yet */ }
+  let here = null;
+  try { if (canUse(tab) && /^https?:/.test(tab.url)) here = await FC.siteFinds(RS_SITE.of(tab.url)); } catch (e) { /* nothing found yet */ }
+  const { nNew, nStolen } = await FC.popNums().catch(() => ({ nNew: 0, nStolen: 0 }));
   const st = store.fcStatus, alive = st && Date.now() - st.beat < 90000;
   const s = !k.on ? 'off' : store.fcPause ? 'paused' : alive ? st.state : st && st.state === 'closed' ? 'closed' : 'waiting';
   const [label, dot] = STATE[s] || ['Starting', ''];
@@ -43,8 +41,6 @@ async function draw() {
   const vidSite = canUse(tab) && /^https?:\/\/([^/]*\.)?(instagram|facebook)\.com\//i.test(tab.url || '');
   const vidOn = !extra.ppVideo || extra.ppVideo.on !== false;
   const needAllow = drive.done && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
-  let nStolen = 0;
-  try { nStolen = (await FC.allCopies()).filter(c => c.status === 'stolen' && !c.packAt).length; } catch (e) { /* none */ }
   const title = tab && tab.title && canUse(tab) ? tab.title : '';
   const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseWords(store.fcPauseUntil) + '.' : alive && st.text ? st.text : label;
   let keys = '';

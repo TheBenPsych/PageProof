@@ -537,8 +537,22 @@ const FC = (() => {
   }
   const tidyClient = s => String(s || '').replace(/[\\/|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
 
+  // Bug and speed check (2026-12-01): every Google Drive question has a time limit. A question
+  // Drive never answers (Drive for desktop stuck, the PC waking from sleep) used to wait forever:
+  // Keep searching froze on "Reading every folder…" or on one photo until the tab was closed,
+  // and preview pictures stopped loading. Now it gives up, says Drive did not answer, and carries on.
+  function driveLate(p, ms, what) {
+    let t;
+    ms = dms(ms);
+    const out = Promise.race([Promise.resolve(p), new Promise((res, rej) => { t = setTimeout(() => { const e = new Error('Google Drive did not answer in ' + Math.round(ms / 1000) + ' seconds (' + what + ')'); e.name = 'TimeoutError'; rej(e); }, ms); })]);
+    return out.finally(() => clearTimeout(t));
+  }
+  // (The checks shorten these with PP_DRIVE_MS so they don't wait minutes.)
+  const dms = ms => globalThis.PP_DRIVE_MS || ms;
+  const DRIVE_FILE_MS = 45000, DRIVE_DIR_MS = 30000, DRIVE_LIST_MS = 120000;
   // Walk a path like "Sample Client/Registered images/2026/Q4/x.jpg" down from its top folder.
-  async function fileFor(photo) {
+  function fileFor(photo) { return driveLate(fileFor1(photo), DRIVE_FILE_MS, 'opening a photo'); }
+  async function fileFor1(photo) {
     const parts = photo.rel.split('/');
     let dir;
     if (photo.extra) { const x = (await extraHandles()).find(e => e.client === photo.client); dir = x && x.h; parts.shift(); }
@@ -581,7 +595,7 @@ const FC = (() => {
   // Client folders are the folders straight inside Photos. Inside each, only "Registered images"
   // is searched (if a client has no such folder, the whole client folder is used).
   // Each photo gets: client, year, quarter, day, and a "newness" number for newest-first.
-  const SCAN = { busy: false };
+  const SCAN = { busy: false, since: 0 };
   // client_info.txt (client_id=…) names the client for a folder and everything inside it.
   // client_info_ignore.txt (ignore_client=true) means: don't search this folder or anything inside it.
   // The same files your other monitoring platform reads.
@@ -596,24 +610,28 @@ const FC = (() => {
   }
   async function readInfo(dir, names) {
     const out = {};
-    const read = async n => { try { return parseInfo(await (await (await dir.getFileHandle(n)).getFile()).text()); } catch (e) { return null; } };
+    const read = async n => { try { return parseInfo(await driveLate((async () => (await (await dir.getFileHandle(n)).getFile()).text())(), DRIVE_DIR_MS, 'reading ' + n)); } catch (e) { return null; } };
     const has = n => (names ? names.find(x => x.toLowerCase() === n) : n);
     const ign = has(IGNORE), inf = has(INFO);
     if (ign) { const o = await read(ign); if (o !== null && !/^(false|no|0)$/i.test(o.ignore_client || '')) { out.ignore = true; out.ignoreId = o.client_id || ''; } }
     if (inf) { const o = await read(inf); if (o && o.client_id) out.id = tidyClient(o.client_id); }
     return out;
   }
-  async function listDirs(dir) {
-    const out = [];
-    for await (const [name, h] of dir.entries()) if (h.kind === 'directory' && !/^[.$~]/.test(name)) out.push([name, h]);
-    return out.sort((a, b) => a[0].localeCompare(b[0]));
+  function listDirs(dir) {
+    return driveLate((async () => {
+      const out = [];
+      for await (const [name, h] of dir.entries()) if (h.kind === 'directory' && !/^[.$~]/.test(name)) out.push([name, h]);
+      return out.sort((a, b) => a[0].localeCompare(b[0]));
+    })(), DRIVE_LIST_MS, 'listing a folder');
   }
   // A folder inside the top folder, by its path ("Group G-H/Sample Client").
-  async function dirAt(rel) {
-    let d = await rootHandle();
-    if (!d) throw new Error('The photos folder is not connected');
-    for (const p of String(rel || '').split('/').filter(Boolean)) d = await d.getDirectoryHandle(p);
-    return d;
+  function dirAt(rel) {
+    return driveLate((async () => {
+      let d = await rootHandle();
+      if (!d) throw new Error('The photos folder is not connected');
+      for (const p of String(rel || '').split('/').filter(Boolean)) d = await d.getDirectoryHandle(p);
+      return d;
+    })(), DRIVE_DIR_MS, 'opening a folder');
   }
   // The folders inside one folder, for the folder tree in setup. [{ name, rel }]
   // Quick: names only. folderInfo() reads the client_info files of one folder (slower on Drive).
@@ -768,13 +786,21 @@ const FC = (() => {
       for (let tries = 0; ; tries++) {
         files = []; dirs = []; txt = [];
         try {
-          for await (const [name, h] of dir.entries()) {
-            if (/^[.$~]/.test(name)) continue;
-            if (h.kind === 'directory') dirs.push([name, h]);
-            else if (IMAGE.test(name)) files.push(name);
-            else if (/^client_info(_ignore)?\.txt$/i.test(name)) txt.push(name);
-            else if (SHEET.test(name)) { const r = regIn(name); if (r) regs[rel] = { ...(regs[rel] || {}), ...r, from: 'File name in this folder: ' + name }; }
-          }
+          // Listed into its own lists first, then used: a listing Drive gives up on (time limit)
+          // can't add half a folder later on.
+          const got = await driveLate((async () => {
+            const g = { files: [], dirs: [], txt: [], sheets: [] };
+            for await (const [name, h] of dir.entries()) {
+              if (/^[.$~]/.test(name)) continue;
+              if (h.kind === 'directory') g.dirs.push([name, h]);
+              else if (IMAGE.test(name)) g.files.push(name);
+              else if (/^client_info(_ignore)?\.txt$/i.test(name)) g.txt.push(name);
+              else if (SHEET.test(name)) g.sheets.push(name);
+            }
+            return g;
+          })(), DRIVE_LIST_MS, 'listing a folder');
+          ({ files, dirs, txt } = got);
+          for (const name of got.sheets) { const r = regIn(name); if (r) regs[rel] = { ...(regs[rel] || {}), ...r, from: 'File name in this folder: ' + name }; }
           break;
         } catch (e) {
           if (tries >= 1) {
@@ -860,10 +886,12 @@ const FC = (() => {
   // folder setup page is open, so Google Drive is free to list folders quickly.
   const setupOpen = async () => { try { return Date.now() - ((await api.storage.local.get('fcSetupAt')).fcSetupAt || 0) < 90000; } catch (e) { return false; } };
   async function scan({ full = true, clients: onlyClients = null, progress, background = false, since = 0 } = {}) {
-    if (SCAN.busy) return { busy: true };
+    // A read that has been "busy" for 3 hours is stuck (every Drive question now has a time
+    // limit, so this is only a safety net): a new read may start.
+    if (SCAN.busy && Date.now() - SCAN.since < 3 * 3600000) return { busy: true };
     if (background && await setupOpen()) return { busy: true };
-    SCAN.busy = true;
-    const scanT0 = Date.now();
+    SCAN.busy = true; SCAN.since = Date.now();
+    const scanT0 = SCAN.since;
     let lastCheck = Date.now();
     const check = !background ? null : async () => {
       if (Date.now() - lastCheck < 3000) return;
@@ -975,7 +1003,7 @@ const FC = (() => {
       touch('photos');
       perf(full ? 'readEveryFolder' : 'readNewFolders', Date.now() - scanT0, total);
       return { clients: folders.length, photos: total, added, removed, moved };
-    } finally { SCAN.busy = false; }
+    } finally { if (SCAN.since === scanT0) SCAN.busy = false; }
   }
   // 4.39 (pick): a photo that disappeared from its old place and turned up in a new one
   // (same file name, one of a kind on both sides) is the same photo moved. The new address is
@@ -1613,13 +1641,19 @@ const FC = (() => {
     }
     if (!file.size) { await noteSkip(p, 'empty'); return { error: SKIP_WHY.empty }; }
     let pic;
-    try { pic = await RS_JOB.prepare(file, { fcId: p.id, folderKey: p.rel }); } catch (e) { pic = { error: String(e && e.message || e) }; }
+    // The photo's bytes come from Drive too: a photo Drive starts handing over and then stalls on
+    // is let go after 3 minutes (tried again later), so Keep searching never waits on it forever.
+    try { pic = await driveLate(RS_JOB.prepare(file, { fcId: p.id, folderKey: p.rel }), 180000, 'reading a photo'); }
+    catch (e) {
+      if (e && e.name === 'TimeoutError') { if (typeof PP_STATS !== 'undefined') PP_STATS.add('drive.openFailed'); return { error: 'Google Drive could not be reached for this photo.', soft: true }; }
+      pic = { error: String(e && e.message || e) };
+    }
     if (pic.error) { const k = raw ? 'type' : 'broken'; await noteSkip(p, k); return { error: SKIP_WHY[k] }; }
     if (p.unreadable || p.skip) { delete p.unreadable; delete p.skip; await DB.put('photos', p); await clearSkip([p.id]); }
     // 4.42: a photo whose folders give no year gets its date from the camera (EXIF), once.
     if (!p.year && !p.exifY && !p.exifTried) {
       p.exifTried = 1;
-      try { const d = exifDate(new Uint8Array(await file.slice(0, 131072).arrayBuffer())); if (d) { p.exifY = d.y; p.exifQ = Math.ceil(d.m / 3); p.order = newness(p); } } catch (e) { /* no date */ }
+      try { const d = exifDate(new Uint8Array(await driveLate(file.slice(0, 131072).arrayBuffer(), DRIVE_DIR_MS, 'reading the camera date'))); if (d) { p.exifY = d.y; p.exifQ = Math.ceil(d.m / 3); p.order = newness(p); } } catch (e) { /* no date */ }
       await DB.put('photos', p); queueDirty(true);
     }
     // 4.42 bursts: a frame that looks almost the same as one from the same folder that was
@@ -2002,6 +2036,31 @@ const FC = (() => {
   try { api.storage.onChanged.addListener(ch => { if (ch.rsHidden) HID = null; }); } catch (e) { /* no storage events here */ }
   // 4.24: also leaves out website copies from countries not shown, and government accounts
   // (unless Show government is on), the same as Copies found.
+  // The two numbers (new copies, stolen copies waiting for a capture). Bug and speed check
+  // (2026-12-01): working them out reads every copy found, which took about a second with 5,000
+  // copies, so the pop-up opened blank for a moment each time. They are kept and used again
+  // until something changes (a copy, a hidden site, a saved pack, a Show switch), like Home does.
+  // The background works them out again 2 seconds after each change (with the toolbar tooltip),
+  // so the pop-up nearly always finds them ready.
+  // "To capture" is now counted the same way as Home's "waiting for a capture" (a page whose pack
+  // was saved from another capture of it is left out); it used to count more than Home.
+  async function popNums() {
+    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
+    const log = got.log || [], hid = got.rsHidden || [];
+    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
+    const c = got.ppPopNums;
+    if (c && c.key === key && Date.now() - c.at < 30 * 60000) return c;
+    let nNew = 0, nStolen = 0;
+    try { nNew = await countNew(); } catch (e) { /* nothing found yet */ }
+    try {
+      const saved = new Set();
+      for (const e of log) if (e.saves && e.saves.some(x => x.at)) saved.add(pageKey(e.url));
+      nStolen = (await allCopies()).filter(c => c.status === 'stolen' && !c.packAt && !hiddenCopy(c, hid) && ![c.url, ...(c.alts || []), c.rp && c.rp.post].filter(Boolean).some(u => saved.has(pageKey(u)))).length;
+    } catch (e) { /* none */ }
+    const out = { key, at: Date.now(), nNew, nStolen };
+    await api.storage.local.set({ ppPopNums: out }).catch(() => {});
+    return out;
+  }
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
@@ -2212,22 +2271,24 @@ const FC = (() => {
     await DB.put('photos', p);
     if (client) { client.lastSearched = now; await DB.put('clients', client); }
     // Keep today's tally for the side panel and Home.
-    const day = new Date().toDateString();
-    const t = (await api.storage.local.get('fcToday')).fcToday || {};
-    const today = t.day === day ? t : { day, searched: 0, found: 0 };
-    if (quick) today.quick = (today.quick || 0) + 1; else if (!opts.shared) today.searched++;
-    today.found += fresh;
-    // Calm look (Keep searching, Now tab): how many photos each search site searched today, and
-    // the last few searches with what they found.
-    if (opts.engines && !opts.shared) { today.eng = today.eng || {}; for (const e of opts.engines) today.eng[e] = (today.eng[e] || 0) + 1; }
-    const set = { fcToday: today, fcLastSearch: Date.now() };
-    if (!opts.shared) try {
-      const th = String(pic.thumb || '');
-      const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
-      rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '' });
-      set.fcRecent = rec.slice(0, 8);
-    } catch (e) { /* the list is only for show */ }
-    await api.storage.local.set(set);
+    await tallyLock(async () => {
+      const day = new Date().toDateString();
+      const t = (await api.storage.local.get('fcToday')).fcToday || {};
+      const today = t.day === day ? t : { day, searched: 0, found: 0 };
+      if (quick) today.quick = (today.quick || 0) + 1; else if (!opts.shared) today.searched++;
+      today.found += fresh;
+      // Calm look (Keep searching, Now tab): how many photos each search site searched today, and
+      // the last few searches with what they found.
+      if (opts.engines && !opts.shared) { today.eng = today.eng || {}; for (const e of opts.engines) today.eng[e] = (today.eng[e] || 0) + 1; }
+      const set = { fcToday: today, fcLastSearch: Date.now() };
+      if (!opts.shared) try {
+        const th = String(pic.thumb || '');
+        const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
+        rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '' });
+        set.fcRecent = rec.slice(0, 8);
+      } catch (e) { /* the list is only for show */ }
+      await api.storage.local.set(set);
+    });
     if (!opts.shared) await dayLog(quick ? { quick: 1, found: fresh } : { full: 1, first: firstTime ? 1 : 0, found: fresh });
     await logWeek({ searched: quick || opts.shared ? 0 : 1, found: fresh, first: firstTime && !quick && !opts.shared ? 1 : 0, client: p.client || '' });
     queueDirty(true); backupCopiesSoon(); touch('copies');
@@ -2564,10 +2625,18 @@ const FC = (() => {
   }
 
   // ---------------------------------------------------------------- the week, for the weekly summary
-  const weekKey = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  // Bug check (2026-12-01): the Monday is written as a local date. toISOString() wrote it in UTC,
+  // which named the Sunday before on a computer east of London (the same date in the US).
+  const weekKey = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   // Speed meter (pick): searches per day for the last 3 weeks. full = searched with
   // Google (or every site switched on), first = of those, first searches, quick = quick looks.
-  async function dayLog(add, d = new Date()) {
+  // Bug check (2026-12-01): the day's and the week's tallies are read, added to and saved by
+  // several pages at once (both Keep searching lanes and a big search). Two saves at the same
+  // moment lost one of the counts, so "searched today" and the Weekly summary came out low. Only
+  // one page at a time adds to them now.
+  const tallyLock = fn => (globalThis.navigator && navigator.locks ? navigator.locks.request('pp-tally', fn) : fn());
+  function dayLog(add, d = new Date()) { return tallyLock(() => dayLog1(add, d)); }
+  async function dayLog1(add, d) {
     const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const all = (await api.storage.local.get('fcDays')).fcDays || {};
     const o = all[key] = all[key] || { full: 0, first: 0, quick: 0 };
@@ -2584,7 +2653,8 @@ const FC = (() => {
     const n = days.length;
     return { days: n, full: n ? sum('full') / n : 0, first: n ? sum('first') / n : 0, quick: n ? sum('quick') / n : 0, today: all[Object.keys(all).sort().pop()] || null };
   }
-  async function logWeek(add) {
+  function logWeek(add) { return tallyLock(() => logWeek1(add)); }
+  async function logWeek1(add) {
     const k = 'week:' + weekKey();
     const w = (await meta.get(k)) || { searched: 0, found: 0, stolen: 0, licensed: 0, removed: 0, wentOffline: 0, backOnline: 0, clients: {}, offline: [], back: [] };
     for (const f of ['searched', 'found', 'first', 'stolen', 'licensed', 'removed', 'wentOffline', 'backOnline']) if (add[f]) w[f] = Math.max(0, (w[f] || 0) + add[f]);
@@ -2994,7 +3064,7 @@ const FC = (() => {
     }
   }
 
-  return { shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,

@@ -47,8 +47,12 @@ async function wkAll(key) {
   const prevKey = FC.weekKey(new Date(w.start.getTime() - WK_DAY)), nextKey = FC.weekKey(new Date(w.start.getTime() + 8 * WK_DAY));
   const pw = await weekData(prevKey);
   const allR = (await api.storage.local.get('fcReports')).fcReports || [];
-  const reps = allR.filter(r => r.at >= key && r.at < nextKey).sort((a, b) => a.at < b.at ? 1 : -1);
-  const prevR = allR.filter(r => r.at >= prevKey && r.at < key).length;
+  // Bug check (2026-12-01): a report's time is saved in UTC ("…T01:30Z"), the week in local days.
+  // A report made on Sunday evening (US time) is already Monday in UTC, so it was counted in the
+  // next week. Each report's local day is compared now.
+  const lday = at => { const d = new Date(at); return isNaN(d) ? String(at || '').slice(0, 10) : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const reps = allR.filter(r => { const d = lday(r.at); return d >= key && d < nextKey; }).sort((a, b) => a.at < b.at ? 1 : -1);
+  const prevR = allR.filter(r => { const d = lday(r.at); return d >= prevKey && d < key; }).length;
   const weeks = []; let s = new Date(w.start);
   for (let i = 0; i < 8; i++) { const k = FC.weekKey(s); weeks.unshift({ key: k, start: new Date(k + 'T00:00:00'), w: (await FC.week(k)) || {} }); s = new Date(s.getTime() - 7 * WK_DAY); }
   const names = (await FC.DB.all('clients').catch(() => [])).map(c => c.name), none = names.filter(n => !w.clients[n]).sort((a, b) => a.localeCompare(b));

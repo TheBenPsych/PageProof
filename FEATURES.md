@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.14** (30 Nov 2026).
+Last updated: version **4.96.15** (1 Dec 2026).
 
 ---
 
@@ -143,6 +143,7 @@ Last updated: version **4.96.14** (30 Nov 2026).
 - **Lighter search pages.** PageProof's own search tabs skip videos, web fonts and ads, and search sites open a few seconds apart. A site that stops answering gets normal pages for a day. (4.93)
 - **Hidden post dates found.** LinkedIn, X and TikTok dates are read from the post number in the link; Facebook dates from the post in a quiet signed-in tab (Find the hidden date), with the reel's video page as a backup. Facebook posts marked Stolen get their date read straight away. (4.94)
 - **Which photos, explained.** The Today's batch choice "Usual order" or "Never searched first" now has a short explanation under it. (4.96.6)
+- **Google Drive can't freeze Keep searching.** Every question to Google Drive has a time limit, so a stuck Drive only skips that folder or photo for now and the rest carries on. (4.96.15)
 
 ## 5. Review the copies found
 
@@ -257,6 +258,7 @@ Last updated: version **4.96.14** (30 Nov 2026).
 - **Same page title everywhere.** New search, All searches and the tool pages have the usual title and status tiles. (4.92)
 - **Counts that add up.** Client headings name weak Maybes apart, quick filter numbers follow the search and filters, and evidence reports are never cut at 2,000. (4.95)
 - **Keyboard folds.** "More from" rows, client headings, Settings switches and the live page in One at a time all work with Tab, Enter and the arrow keys. (4.95)
+- **The pop-up opens at once.** Its numbers are kept until something changes, and To capture counts the same copies as Home. (4.96.15)
 
 ## 9. Safety nets
 
@@ -305,6 +307,7 @@ Last updated: version **4.96.14** (30 Nov 2026).
 - **Paused searches say so.** A big search held by Keep searching's Pause shows a yellow "Searching is paused" bar with a Resume button. (4.96.9)
 - **Searches fully saved before closing.** A Keep searching or Daily batch page waits until every photo's copies, "searched" mark and stats are saved before it closes; page crashes in the stats name the file and line. (4.96.10)
 - **Folders Drive can't open.** Home names any folder inside a client that Google Drive can't open, with the reason (name ends in a dot or space, or address too long for Windows). (4.96.12)
+- **Stuck Drive time limits.** Reading the folders, opening a photo and the folder tree each give up on a Drive that never answers and try again later, instead of waiting forever. (4.96.15)
 
 ---
 
@@ -488,3 +491,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.12 | 30 Nov | Fix: Approved accounts kept, Drive folders that can't open shown on Home |
 | 4.96.13 | 30 Nov | Fix: Sites and owners start open |
 | 4.96.14 | 30 Nov | Fix: Stolen before filter shows page and site matches, number matches the tab |
+| 4.96.15 | 1 Dec | Fix: Drive can't freeze Keep searching, faster pop-up, exact daily and weekly counts |
