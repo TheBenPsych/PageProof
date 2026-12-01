@@ -72,6 +72,10 @@
     .kn{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.55);transform:translateX(-50%)}
     .tip{position:absolute;top:18px;transform:translateX(-50%);background:rgba(0,0,0,.85);border-radius:4px;padding:3px 6px;font-size:12px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
     .seek:hover .tip,.seek.drag .tip{display:block}
+    .fb .bar{top:auto;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+    .fb .seek{order:-1}
+    .fb .tip{top:auto;bottom:18px}
+    .fb .menu{top:auto;bottom:76px}
     .row{display:flex;align-items:center;gap:2px;min-width:0}
     button{all:unset;box-sizing:border-box;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;flex:none;cursor:pointer;color:#fff}
     button:hover,button:focus-visible{background:rgba(255,255,255,.16)}
@@ -111,6 +115,9 @@
   </div>`;
   const $ = s => root.querySelector(s);
   const box = $('.box'), seek = $('.seek'), tip = $('.tip');
+  // Where the bar sits: each site keeps its own mute button free. Instagram's is bottom right, so
+  // the bar goes along the top; Facebook's is top left, so the bar goes along the bottom (Ben, 2026-12-01).
+  box.classList.toggle('fb', FB);
 
   const fmt = (s, exact) => {
     if (!isFinite(s)) return '0:00';

@@ -130,6 +130,36 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   const draft = await app.evaluate(() => { const f = document.querySelector('#view iframe.tool'); try { return (f.contentDocument.body.innerText.match(/instagram_reel_TESTCODE1[^\n]*/g) || []).length; } catch (e) { return 'no frame: ' + e.message; } });
   ok(draft >= 1, 'Search this frame opens New search with the frame in it: ' + JSON.stringify(draft));
 
+  // ---- Facebook Reels: Facebook's mute button is top left, so the bar sits along the bottom there,
+  // and our play button goes through Facebook's own player like on Instagram (Ben, 2026-12-01).
+  await ctx.route('https://www.facebook.com/**', r => {
+    const u = r.request().url();
+    if (u.endsWith('/clip.webm')) return r.fulfill({ status: 200, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: CLIP });
+    r.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:#fff">
+      <div style="height:80px">header</div>
+      <div style="position:relative;width:468px;height:585px;margin-left:100px">
+        <video id="v" src="https://www.facebook.com/clip.webm" muted playsinline style="width:468px;height:585px;object-fit:cover;display:block"></video>
+        <div id="cover" style="position:absolute;inset:0"></div>
+        <button id="fbmute" style="position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:50%">M</button></div>
+      <script>
+        window.fbClicks = 0; window.fbWantsPlay = false;
+        cover.onclick = () => { fbClicks++; fbWantsPlay = v.paused; if (fbWantsPlay) v.play(); else v.pause(); };
+        v.addEventListener('play', () => { if (!fbWantsPlay && fbClicks) setTimeout(() => v.pause(), 50); });
+      </script></body></html>` });
+  });
+  const fb = await ctx.newPage();
+  await fb.goto('https://www.facebook.com/reel/123456/');
+  await fb.waitForTimeout(1500);
+  await fb.mouse.move(330, 300); await fb.waitForTimeout(400);
+  const fhit = await fb.evaluate(() => { const b = fbmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
+  ok(fhit === 'fbmute', 'Facebook\'s own mute button (top left) is not covered by the bar: ' + fhit);
+  const fbot = await fb.evaluate(() => document.elementFromPoint(330, 80 + 585 - 20).tagName);
+  ok(fbot === 'PAGEPROOF-VIDBAR', 'on Facebook the bar sits along the bottom of the video: ' + fbot);
+  await fb.keyboard.press(' '); await fb.waitForTimeout(900);
+  const fp = await fb.evaluate(() => ({ paused: v.paused, clicks: fbClicks }));
+  ok(!fp.paused && fp.clicks === 1, 'on a Facebook Reel, play goes through Facebook\'s own player and keeps playing: ' + JSON.stringify(fp));
+  await fb.close();
+
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close();
   process.exit(fails ? 1 : 0);
