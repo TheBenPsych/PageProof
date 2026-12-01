@@ -38,7 +38,16 @@ const PP_SOCIAL = (() => {
   try { api.storage.onChanged.addListener(ch => { if (ch.ppSocialSites) mine = ch.ppSocialSites.newValue || {}; }); } catch (e) { /* no storage here */ }
 
   // The listed site a host belongs to ('m.facebook.com' -> 'facebook.com'), or ''.
+  // Speed check (2026-12-01): asked for every copy each time Copies found draws (thousands of
+  // times), so each site's answer is kept.
+  const LISTED = new Map();
   function listed(site) {
+    const k = String(site || '');
+    let v = LISTED.get(k);
+    if (v === undefined) { v = listed1(k); if (LISTED.size > 20000) LISTED.clear(); LISTED.set(k, v); }
+    return v;
+  }
+  function listed1(site) {
     site = String(site || '').toLowerCase().replace(/^(www\d?|m|mobile|mbasic|web|touch|old|new|np|vm|vt)\./, '');
     const labels = site.split('.');
     for (let i = 0; i < labels.length - 1; i++) { const d = labels.slice(i).join('.'); if (SITES[d]) return d; }

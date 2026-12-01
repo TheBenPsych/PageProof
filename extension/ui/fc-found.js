@@ -25,7 +25,20 @@ const FLAG_ICON = {
 };
 // 4.94: when the copy's post went up (postdate.js), or null.
 const pdOf = c => typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE.ofCopy(c) : null;
-const shortDate = iso => { if (!iso) return ''; const d = new Date(iso); const t = new Date(); if (d.toDateString() === t.toDateString()) return 'Today'; const y = new Date(t - 86400000); if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' }); };
+// Speed check (2026-12-01): called for every row on every redraw. The date formats are made once
+// and today/yesterday worked out once a minute (toLocaleDateString made a new format every call).
+const SD = { at: 0, today: '', yest: '', year: 0, md: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }), mdy: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) };
+const shortDate = iso => {
+  if (!iso) return '';
+  const now = Date.now();
+  if (now - SD.at > 60000) { const t = new Date(now); SD.at = now; SD.today = t.toDateString(); SD.yest = new Date(now - 86400000).toDateString(); SD.year = t.getFullYear(); }
+  const d = new Date(iso);
+  if (isNaN(d)) return 'Invalid Date';
+  const ds = d.toDateString();
+  if (ds === SD.today) return 'Today';
+  if (ds === SD.yest) return 'Yesterday';
+  return (d.getFullYear() === SD.year ? SD.md : SD.mdy).format(d);
+};
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
 // The nearest folder with a VA or 1-… number, like FC.regFor, from numbers already read.
