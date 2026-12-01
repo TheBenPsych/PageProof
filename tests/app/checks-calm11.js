@@ -48,8 +48,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(h1 <= 520, 'the pop-up is ' + h1 + ' px tall (the browser allows 600)');
 
   // Buttons work: Pause / Resume, the switch, light/dark, a tool, Open full.
-  await sp.click('#pause'); await sp.waitForTimeout(900);
-  ok(await sp.evaluate(async () => !!(await chrome.storage.local.get('fcPause')).fcPause && document.getElementById('pause').textContent === 'Resume' && /Paused by you/.test(document.getElementById('klive').textContent)), 'Pause pauses and turns into Resume');
+  // Big batch #3: Pause first asks how long.
+  await sp.click('#pause'); await sp.waitForTimeout(300); await sp.click('[data-pfor="0"]'); await sp.waitForTimeout(900);
+  ok(await sp.evaluate(async () => !!(await chrome.storage.local.get('fcPause')).fcPause && document.getElementById('pause').textContent === 'Resume' && /Paused until you press Resume/.test(document.getElementById('klive').textContent)), 'Pause asks how long, pauses and turns into Resume');
   await sp.click('#pause'); await sp.waitForTimeout(900);
   ok(await sp.evaluate(async () => !(await chrome.storage.local.get('fcPause')).fcPause), 'Resume carries on');
   await sp.click('.krow .switch'); await sp.waitForTimeout(900);

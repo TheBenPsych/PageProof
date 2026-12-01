@@ -310,6 +310,59 @@ const FC = (() => {
     if (k.weekdays !== false && (day === 0 || day === 6)) return false;
     return hr >= (k.from ?? 8) && hr < (k.to ?? 18);
   }
+  // Pause for a while (big batch #3, 2026-12-01): Pause asks how long. fcPauseUntil holds when
+  // searching starts again by itself (0 or missing = until Resume is pressed). The background's
+  // one-minute alarm and the Keep searching page both call pauseCheck(), so a missed alarm
+  // never leaves it paused for good.
+  function pauseEnd(choice, k = {}, now = new Date()) {
+    if (choice === 'tomorrow') {
+      const d = new Date(now); d.setDate(d.getDate() + 1);
+      if (k.weekdays !== false && k.hours !== 'all') while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      const from = k.hours === 'all' ? 9 : (k.from ?? 9);
+      d.setHours(Math.floor(from), Math.round((from % 1) * 60), 0, 0);
+      return d.getTime();
+    }
+    const m = +choice;
+    return m > 0 ? now.getTime() + m * 60000 : 0;
+  }
+  async function pauseFor(choice) {
+    const until = pauseEnd(choice, await keep());
+    await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: until });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.pauseFor.' + (choice === 'tomorrow' ? 'tomorrow' : +choice > 0 ? choice + 'm' : 'resume'));
+    return until;
+  }
+  async function resume() {
+    // The search window hears the change and carries on (the background checks it every minute).
+    await api.storage.local.remove(['fcPause', 'fcPauseUntil']);
+  }
+  // Adds more time to a timed pause (from now when it already ran out).
+  async function pauseMore(min) {
+    const s = await api.storage.local.get(['fcPause', 'fcPauseUntil']);
+    if (!s.fcPause || !s.fcPauseUntil) return 0;
+    const until = Math.max(Date.now(), s.fcPauseUntil) + min * 60000;
+    await api.storage.local.set({ fcPauseUntil: until });
+    return until;
+  }
+  async function pauseCheck() {
+    const s = await api.storage.local.get(['fcPause', 'fcPauseUntil']);
+    if (s.fcPause && s.fcPauseUntil && Date.now() >= s.fcPauseUntil) {
+      await api.storage.local.remove(['fcPause', 'fcPauseUntil']);
+      if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.pauseFor.ended');
+      return true;
+    }
+    return false;
+  }
+  // "until 3:40 PM", "until tomorrow 9:00 AM", "until you press Resume".
+  function pauseWords(until, now = new Date()) {
+    if (!until) return 'until you press Resume';
+    const d = new Date(until), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return 'until ' + t;
+    const tm = new Date(now); tm.setDate(tm.getDate() + 1);
+    if (d.toDateString() === tm.toDateString()) return 'until tomorrow ' + t;
+    return 'until ' + d.toLocaleDateString([], { weekday: 'long' }) + ' ' + t;
+  }
+  const PAUSE_CHOICES = [['15', '15 minutes'], ['60', '1 hour'], ['tomorrow', 'Until tomorrow morning'], ['0', 'Until I press Resume']];
+
   // 4.30.2 : may PageProof do quiet work by itself (read account details, open pinned tabs)?
   // Only while Keep searching is on, not paused, and inside its hours.
   async function quietOK() {
@@ -1143,6 +1196,9 @@ const FC = (() => {
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const photos = await DB.all('photos');
     const out = [], fresh = new Map(), waitBurst = [], quicked = new Set();
+    // Every shoot gets a first look (big batch #1): how many photos of each shoot had a search.
+    const shotIn = new Map();
+    for (const p of photos) if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); }
     for (const p of photos) {
       if (p.gone || p.doubleOf) continue;
       const c = clients.get(p.client);
@@ -1163,8 +1219,15 @@ const FC = (() => {
     // Inside each tier: never searched first, then newest folders, then searched longest ago.
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
     QUEUE = out; QUEUE_AT = Date.now();
-    FIRST = firstLine(fresh, clients).concat(waitBurst.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id));
+    FIRST = firstLine(fresh, clients, shotIn).concat(waitBurst.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id));
     QUICKED = quicked;
+    // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
+    // least one photo searched once.
+    try {
+      const all = new Set(), looked = new Set();
+      for (const p of photos) { if (p.gone || p.doubleOf || cantSearch(p)) continue; const c = clients.get(p.client); if (!c || c.searching !== true) continue; const k = shootKey(p); all.add(k); if (searchedOnce(p)) looked.add(k); }
+      api.storage.local.set({ fcShoots: { at: Date.now(), total: all.size, looked: looked.size } }).catch(() => {});
+    } catch (e) { /* counted next time */ }
     perf('searchLine', Date.now() - t0, photos.length);
     return out;
   }
@@ -1235,9 +1298,24 @@ const FC = (() => {
     }
     return out.concat(rest);
   }
-  function firstLine(fresh, clients) {
+  // Every shoot gets a first look (big batch #1, 2026-12-01). A shoot = one folder (and one day
+  // in the file name when a folder holds several days). Copies usually come from a few shoots, so
+  // inside each client the never-searched line first takes SHOOT_LOOK photos of every shoot that
+  // has had fewer searches than that, newest shoots first, then the rest. A first search that
+  // finds the same photo heats its shoot (heatShoot), so the rest of that shoot goes next.
+  const SHOOT_LOOK = 2;
+  function shootKey(p) { const d = p.day ? '' : dayInName(p.name); return folderOf(p.id) + '|' + (p.day || d || ''); }
+  function shootFirst(list, shotIn = new Map()) {
+    const seen = new Map(), first = [], rest = [];
+    for (const p of list) {
+      const k = shootKey(p), had = (shotIn.get(k) || 0) + (seen.get(k) || 0);
+      if (had < SHOOT_LOOK) { first.push(p); seen.set(k, (seen.get(k) || 0) + 1); } else rest.push(p);
+    }
+    return first.concat(rest);
+  }
+  function firstLine(fresh, clients, shotIn) {
     const turns = names => {
-      const lists = names.map(n => fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)));
+      const lists = names.map(n => shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn));
       const ps = [];
       for (let i = 0, any = true; any; i++) { any = false; for (const l of lists) if (i < l.length) { ps.push(l[i]); any = true; } }
       return mixLine(ps).map(p => p.id);
@@ -2115,6 +2193,10 @@ const FC = (() => {
       if (fresh > 0) { p.hot = now; await wakeBurst(p).catch(() => {}); }
     } else {
       if (firstTime) p.firstAt = now;            // its first search ever (the "every photo once" count)
+      // Big batch #1: a first search that finds the same photo heats its shoot (the rest goes next).
+      if (firstTime && out.some(c => c.match === 'same' && c.times === 1 && c.status === 'new')) {
+        try { const hm = await heatShoot([p.id]); if (hm.length && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.shootHeat'); } catch (e) { /* the shoot waits its turn */ }
+      }
       p.searches = (p.searches || 0) + 1;
       p.lastSearched = now;
       delete p.retry;
@@ -2912,7 +2994,7 @@ const FC = (() => {
     }
   }
 
-  return { skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,

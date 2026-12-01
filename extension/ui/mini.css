@@ -74,3 +74,4 @@
 .nfoot .ico { display: grid; place-items: center; }
 /* Second check-up (pick 9): the "Off" sentence wraps instead of being cut off. Live status lines stay one line. */
 .popup #klive.kwrap{white-space:normal;overflow:visible;text-overflow:clip}
+.krow .kt .pfor { white-space: normal; display: flex; flex-wrap: wrap; gap: 2px 10px; overflow: visible; text-overflow: clip; }

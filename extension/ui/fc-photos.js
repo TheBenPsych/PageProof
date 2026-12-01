@@ -633,12 +633,14 @@ Object.assign(ACTS, {
   },
   keepon: async (v, el) => {
     await FC.setKeep({ on: el.checked });
-    if (el.checked) { await api.storage.local.remove('fcPause'); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
+    if (el.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
     else api.runtime.sendMessage({ type: 'fcKeepStop' }).catch(() => {});
     toast(el.checked ? 'Keep searching is on. It runs in the background.' : 'Keep searching is off.');
     render(true);
   },
-  keeppause: async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await api.storage.local.remove('fcPause'); else await api.storage.local.set({ fcPause: Date.now() }); render(true); },
+  keeppause: async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await FC.resume(); else await FC.pauseFor('0'); render(true); },
+  keeppausefor: async (v, el) => { el && el.closest('details') && el.closest('details').removeAttribute('open'); const until = await FC.pauseFor(v); toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
+  keeppausemore: async v => { const until = await FC.pauseMore(+v || 60); if (until) toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
   keepshow: async () => { await api.runtime.sendMessage({ type: 'fcKeepWake', show: true }).catch(() => {}); setTimeout(() => render(true), 1500); },
   keepset: async v => { const [f, x] = v.split('|'); await FC.setKeep({ [f]: x }); render(true); },
   keepgoal: async (v, el) => { const d = el.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { await FC.setKeep({ goal: d }); toast('Goal set. PageProof works out the pace from now on.'); render(true); } },

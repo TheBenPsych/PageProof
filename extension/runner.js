@@ -108,10 +108,12 @@ async function bgHold() {
   S.held = { id, text };
   await api.storage.local.set({ fcFifty: { id, beat: 0, running: false } }).catch(() => {});
 }
-async function pausedText(tally) {
+async function pausedText(tally, until) {
   const waiting = (await bgList()).length;
   const big = S.held && S.held.text ? ' The big search stopped at ' + S.held.text + ' and carries on from there.' : waiting ? ' ' + waiting + (waiting === 1 ? ' big search waits' : ' big searches wait') + ' too.' : '';
-  return 'Paused. Nothing is searched or checked, and no tabs open, until you press Resume. Then it picks up where it stopped.' + big + ' ' + tally + '.';
+  const when = until ? 'Paused ' + FC.pauseWords(until) + '. Nothing is searched or checked, and no tabs open, until then (or until you press Resume). Then it picks up where it stopped.'
+    : 'Paused. Nothing is searched or checked, and no tabs open, until you press Resume. Then it picks up where it stopped.';
+  return when + big + ' ' + tally + '.';
 }
 
 // Stops one running photo search (only), or all of them.
@@ -194,10 +196,11 @@ async function tick() {
 }
 async function step() {
   const k = await FC.keep();
-  const st = await api.storage.local.get(['fcPause', 'fcFifty', 'fcToday']);
+  await FC.pauseCheck();
+  const st = await api.storage.local.get(['fcPause', 'fcPauseUntil', 'fcFifty', 'fcToday']);
   const today = st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday : { searched: 0, found: 0 };
   const tally = today.searched + ' photos searched today' + (today.found ? ', ' + today.found + ' new copies' : '');
-  if (st.fcPause) { await pauseAll(); return status('paused', await pausedText(tally)); }
+  if (st.fcPause) { await pauseAll(); return status('paused', await pausedText(tally, st.fcPauseUntil)); }
   S.held = null;
   if (!k.on) {
     await stopJob();
@@ -455,7 +458,7 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcBgJobs || ch.fcFiftyWant) bgNext();
   // Pause: stop at once (even in the middle of a step). Resume: carry on straight away.
   if (ch.fcPause) {
-    if (ch.fcPause.newValue) pauseAll().then(async () => { const t = (await api.storage.local.get('fcToday')).fcToday; const n = t && t.day === new Date().toDateString() ? t.searched : 0; status('paused', await pausedText(n + ' photos searched today')); });
+    if (ch.fcPause.newValue) pauseAll().then(async () => { const g = await api.storage.local.get(['fcToday', 'fcPauseUntil']), t = g.fcToday; const n = t && t.day === new Date().toDateString() ? t.searched : 0; status('paused', await pausedText(n + ' photos searched today', g.fcPauseUntil)); });
     // Resume: say so at once. Before, the tab still said Paused for the few seconds the first
     // photo took to start, so Resume looked like it had done nothing.
     else { S.held = null; status('waiting', 'Carrying on where it stopped…'); bgNext(); }
@@ -468,7 +471,7 @@ api.storage.onChanged.addListener(ch => {
 setInterval(() => { FC.resetQueue(); S.skip = new Set(S.jobs.map(j => j.photoId)); FC.coverage().catch(() => {}); }, 3600000);
 $('pause').onclick = async () => {
   const p = (await api.storage.local.get('fcPause')).fcPause;
-  await api.storage.local.set({ fcPause: p ? 0 : Date.now() });
+  if (p) await FC.resume(); else await api.storage.local.set({ fcPause: Date.now(), fcPauseUntil: 0 });
 };
 $('open').onclick = e => { e.preventDefault(); api.tabs.create({ url: api.runtime.getURL('app.html#keep') }); };
 

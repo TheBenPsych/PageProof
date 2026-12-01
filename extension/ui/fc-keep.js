@@ -108,7 +108,7 @@ V.keep = async () => {
   if (routeArg('clients')) history.replaceState(null, '', '#keep?tab=clients');
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
+  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
   const alive = !!(st && Date.now() - st.beat < 90000);
   const s = !k.on ? 'off' : store.fcPause ? 'paused' : alive ? st.state : st && st.state === 'closed' ? 'closed' : 'waiting';
@@ -134,10 +134,12 @@ V.keep = async () => {
   const tabs = [['now', 'Now'], ['progress', 'Progress'], ['clients', 'Clients', rows.length], ['settings', 'Settings']];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Keep searching">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="keeptab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
     <div class="konoff"><label class="switch"><input type="checkbox" data-act="keepon" aria-label="Keep searching" ${k.on ? 'checked' : ''}><span></span></label><span class="wswl" id="keepState">${k.on ? 'On' : 'Off'}</span></div>
-    ${k.on ? `<button class="btn kbtn" data-act="keeppause">${store.fcPause ? KI.play + 'Resume' : KI.pause + 'Pause'}</button><button class="btn kbtn" data-act="keepshow">${KI.win}Show search window</button>` : ''}</div>`;
+    ${k.on ? `${store.fcPause ? `<button class="btn kbtn" data-act="keeppause">${KI.play}Resume</button>` : kPauseMenu()}<button class="btn kbtn" data-act="keepshow">${KI.win}Show search window</button>` : ''}</div>`;
 
   // ---- info bars (the old banners)
   let bars = await driveBanner();
+  // Pause for a while (big batch #3): a timed pause says when it starts again by itself.
+  if (k.on && store.fcPause) bars += `<div class="kbar warn" role="status" id="keepPausedBar">${kSq(KC.amber, KI.pause, 28)}<div><b>Paused ${esc(FC.pauseWords(store.fcPauseUntil))}</b><span>${store.fcPauseUntil ? 'Searching starts again by itself then. Nothing is lost while it waits.' : 'Nothing is searched until you press Resume. Next time, pick how long, and it starts again by itself.'}</span></div><span class="sp"></span>${store.fcPauseUntil ? '<button class="btn" data-act="keeppausemore" data-v="60">Add 1 hour</button>' : ''}<button class="btn primary" data-act="keeppause">${KI.play}Resume now</button></div>`;
   if (k.on && !store.fcPause && st && st.state === 'closed') bars += `<div class="kbar warn" role="alert">${kSq(KC.amber, KI.warn, 28)}<div><b>Keep searching is stopped</b><span>Its search window was closed, so no new photos are being searched.</span></div><span class="sp"></span><button class="btn primary" data-act="keepshow">${KI.play}Start it again</button></div>`;
   const ro = store.fcReopened;
   if (ro && ro.at && !ro.seen && Date.now() - ro.at <= 3 * 3600000) bars += `<div class="kbar info" role="status" id="keepReopened">${kSq(KC.blue, KI.info, 28)}<div><b>The search window was closed, so PageProof opened it again</b><span>It carried on where it was at ${kClock(ro.at)}. Nothing was lost.</span></div><span class="sp"></span><button class="btn" data-act="reopenpause">${KI.pause}Pause searching</button><button class="btn" data-act="reopenok">OK</button></div>`;
@@ -243,6 +245,7 @@ V.keep = async () => {
         <div class="kbigline"><b class="num">${F.done.toLocaleString()}</b><span class="num">of ${F.total.toLocaleString()} photos searched at least once</span></div>
         <div class="klane"><span class="kll">Google</span><span class="kbar2"><i style="width:${F.total ? F.done / F.total * 100 : 100}%"></i></span><span class="kfaint num">${pct}%${by && by !== 'Done' ? ' · done about ' + esc(bare(by)) : ''}</span></div>
         <div class="klane" id="quickRow"><span class="kll">Quick look ${kInfo('Yandex and Bing give every photo a quick look first, in their own lane, so nothing waits months for a first check. A photo counts as searched once when Google has searched it too. A copy found in a quick look sends the photo to Google next.')}</span><span class="kbar2 q"><i style="width:${F.total ? q / F.total * 100 : 100}%"></i></span><span class="kfaint num">${q.toLocaleString()} of ${F.total.toLocaleString()} · ${qpct}% · Yandex + Bing${qby && qby !== 'Done' ? ' · all by ' + esc(bare(qby)) : ''}</span></div>
+        ${store.fcShoots && store.fcShoots.total ? `<div class="klane" id="shootRow"><span class="kll">Shoots ${kInfo('Every shoot gets a first look: 2 photos of every shoot (one folder, one day) are searched before the rest of that shoot. A first search that finds the same photo sends the rest of its shoot next.')}</span><span class="kbar2 s"><i style="width:${store.fcShoots.looked / store.fcShoots.total * 100}%"></i></span><span class="kfaint num">${store.fcShoots.looked.toLocaleString()} of ${store.fcShoots.total.toLocaleString()} shoots looked at · ${Math.floor(store.fcShoots.looked / store.fcShoots.total * 100)}%</span></div>` : ''}
         ${goalLine}
       </div>
       <div class="kfr">
@@ -381,3 +384,8 @@ Object.assign(ACTS, {
     render(true);
   },
 });
+
+// Pause for a while (big batch #3): Pause opens a short menu of how long.
+function kPauseMenu(cls = 'btn kbtn') {
+  return `<details class="ddw kpausew"><summary class="${cls} ddb" aria-label="Pause searching">${KI.pause}Pause <span class="caret">▾</span></summary><div class="ddm" role="menu"><div class="kpm-h">Pause searching for</div>${FC.PAUSE_CHOICES.map(([v, l]) => `<button role="menuitem" data-act="keeppausefor" data-v="${v}">${l}${v === 'tomorrow' ? '' : ''}</button>`).join('')}</div></details>`;
+}

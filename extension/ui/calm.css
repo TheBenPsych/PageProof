@@ -2318,3 +2318,8 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .pdt-res{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);font-size:13.5px;min-width:0;overflow-wrap:anywhere}
 .pdt-big{font-size:19px;font-weight:700}
 .pdt-how{font-size:12px}
+/* Pause for a while (big batch #3) */
+.kpausew>.ddm{left:auto;right:0;min-width:240px}
+.kpausew .kpm-h{padding:8px 12px 4px;font-weight:600;font-size:13px;color:var(--muted)}
+.kpausew>summary .caret{margin-left:2px;font-size:11px;color:var(--muted)}
+.kbar2.s i{background:#0E7090}
