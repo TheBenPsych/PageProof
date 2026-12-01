@@ -1,7 +1,0 @@
-type: fix
-title: Google Drive can't freeze PageProof any more, and a faster pop-up
-news: From the big bug and speed check. When Google Drive stops answering (Drive for desktop stuck, or the computer just woke up), Keep searching no longer freezes on "Reading every folder" or on one photo until the tab is closed: each Drive question now has a time limit, the folder or photo is tried again later, and the rest carries on. Preview pictures keep loading too. The toolbar pop-up opens straight away instead of after about a second, and its "To capture" number now matches Home. The Weekly summary now counts an evidence report made on a Sunday evening in its own week (it went into the next week), and searches that finish at the same moment in two tabs both count in "searched today" and the week (one was sometimes lost).
-timeline: Drive can't freeze Keep searching, faster pop-up, exact daily and weekly counts
-feature 4: **Google Drive can't freeze Keep searching.** Every question to Google Drive has a time limit, so a stuck Drive only skips that folder or photo for now and the rest carries on.
-feature 9: **Stuck Drive time limits.** Reading the folders, opening a photo and the folder tree each give up on a Drive that never answers and try again later, instead of waiting forever.
-feature 8: **The pop-up opens at once.** Its numbers are kept until something changes, and To capture counts the same copies as Home.
