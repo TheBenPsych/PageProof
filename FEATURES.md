@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.99.5** (1 Dec 2026).
+Last updated: version **4.100.0** (1 Dec 2026).
 
 ---
 
@@ -209,6 +209,7 @@ Last updated: version **4.99.5** (1 Dec 2026).
 - **Stolen before filter covers sites too.** The quick filter shows exact pages on your list and copies on sites stolen from before; its number matches the tab you are on. (4.96.14)
 - **Claim strength on every row.** 1 to 5 dots with the reasons in words; the sort "Best claims first" uses them. (4.99)
 - **Maybe pile as a picture grid.** One at a time › Maybe pile shows 18 Maybes at once: click the real copies, one button removes the rest (Undo works). (4.99)
+- **Export all lists.** One spreadsheet of every Hidden, Approved, Stolen, Licensed and Stolen before site or account (Settings › Site lists), and a Stolen copies spreadsheet with claim details (All copies › Download). (4.100)
 
 ## 6. Social media accounts
 
@@ -516,3 +517,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.99.3 | 1 Dec | Fix: Copies found reads its list a third faster |
 | 4.99.4 | 1 Dec | Fix: Video controls: one play button, bar on top, Instagram's own sound |
 | 4.99.5 | 1 Dec | Fix: Damages tag only shows what is sure; registration dates read from folder names |
+| 4.100 | 1 Dec | Export all lists + Stolen copies spreadsheets |
