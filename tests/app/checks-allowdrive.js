@@ -45,7 +45,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/every PageProof tab was closed/.test(t), 'Reconnect says why: every PageProof tab was closed');
   await page.evaluate(n => chrome.storage.local.set({ fcAllowKept: { at: n, after: 'restart' } }), now);
   await page.reload(); await page.waitForTimeout(500); await rcReady();
-  ok(/remembered it by itself after the last restart/.test(await page.evaluate(() => document.getElementById('view').textContent)), 'after a restart with no click: "remembered it by itself"');
+  const kt = await page.evaluate(() => document.getElementById('view').textContent.replace(/\s+/g, ' '));
+  ok(/remembered it by itself after the last restart/.test(kt), 'after a restart with no click: "remembered it by itself"' + (/remembered it by itself after the last restart/.test(kt) ? '' : ' (page says: ' + kt.slice(-260) + ' · kept ' + JSON.stringify(await page.evaluate(async () => (await chrome.storage.local.get('fcAllowKept')).fcAllowKept)) + ')'));
 
   // Drive not answering: Try again first, Pick the folder again second.
   await page.evaluate(() => { FC.driveStateSoft = async () => 'offline'; state.rc = null; V.reconnect.after(); });
