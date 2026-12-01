@@ -64,29 +64,28 @@
     :host{all:initial}
     .box{position:absolute;inset:0;font:13px/1 system-ui,"Segoe UI",Arial,sans-serif;color:#fff;opacity:1;transition:opacity .25s}
     .box.fade{opacity:0}
-    .bar{position:absolute;left:0;right:0;top:0;padding:8px 10px 22px;background:linear-gradient(rgba(0,0,0,.72),transparent);display:grid;gap:7px;pointer-events:auto}
+    /* The panel sits in the empty space LEFT of the video, so it never covers anything of
+       Instagram's or Facebook's (Ben's pick 1, 2026-12-01). With no room there, just inside the
+       video's left edge. */
+    .bar{position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);width:236px;box-sizing:border-box;padding:12px 14px 14px;border-radius:14px;background:rgba(24,26,32,.96);border:1.5px solid #2563EB;box-shadow:0 6px 24px rgba(0,0,0,.45);display:grid;gap:10px;pointer-events:auto}
+    .in .bar{right:auto;left:10px}
+    .hd{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
     .seek{position:relative;height:16px;display:flex;align-items:center;cursor:pointer;touch-action:none}
     .tr{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
     .bf{position:absolute;left:0;height:4px;border-radius:2px;background:rgba(255,255,255,.45)}
     .pl{position:absolute;left:0;height:4px;border-radius:2px;background:#2563EB}
     .kn{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.55);transform:translateX(-50%)}
-    .tip{position:absolute;top:18px;transform:translateX(-50%);background:rgba(0,0,0,.85);border-radius:4px;padding:3px 6px;font-size:12px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
+    .tip{position:absolute;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.85);border-radius:4px;padding:3px 6px;font-size:12px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
     .seek:hover .tip,.seek.drag .tip{display:block}
-    .fb .bar{top:auto;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
-    .fb .seek{order:-1}
-    .fb .tip{top:auto;bottom:18px}
-    .fb .menu{top:auto;bottom:76px}
-    .row{display:flex;align-items:center;gap:2px;min-width:0}
+    .row{display:flex;align-items:center;justify-content:space-between;min-width:0}
     button{all:unset;box-sizing:border-box;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;flex:none;cursor:pointer;color:#fff}
     button:hover,button:focus-visible{background:rgba(255,255,255,.16)}
     button:focus-visible{outline:2px solid #60A5FA}
     button svg{width:18px;height:18px;fill:#fff}
     .spd{width:auto;padding:0 7px;font-weight:600;font-size:13px}
-    .t{font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap;flex:none}
-    .sp{flex:1;min-width:0}
-    .sh{width:16px;height:16px;margin:0 4px 0 2px;flex:none}
-    .narrow .sh,.tiny .cp,.tiny .ld{display:none}
-    .menu{position:absolute;right:10px;top:76px;background:rgba(20,22,28,.95);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:96px;pointer-events:auto}
+    .t{font:15px/1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .sh{width:20px;height:20px;flex:none}
+    .menu{position:absolute;right:14px;top:calc(100% + 6px);background:rgba(20,22,28,.95);border-radius:8px;padding:6px;display:grid;gap:2px;min-width:96px;pointer-events:auto}
     .menu button{width:100%;justify-content:start;padding:6px 10px;height:auto;display:block;font-size:13px}
     .menu button.on{background:#2563EB}
     .keys{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(20,22,28,.94);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;width:280px;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:auto;line-height:1.3}
@@ -96,28 +95,27 @@
   </style>
   <div class="box">
     <div class="keys" hidden><b>Video keys (mouse over the video)</b><span>Space / K</span><span>Play or pause</span><span>← →</span><span>Back / on 5 seconds</span><span>, .</span><span>One frame back / on</span><span>0 – 9</span><span>Jump to 0% – 90%</span><span>?</span><span>Show or hide this card</span></div>
-    <div class="menu" hidden>${[2, 1.5, 1, 0.5, 0.25].map(r => `<button data-rate="${r}">${r}×</button>`).join('')}</div>
     <div class="bar">
+      <div class="hd"><svg class="sh" viewBox="0 0 64 64" aria-label="PageProof"><path d="M32 .5 61 10.5v20C61 48.5 48.5 59 32 63.5 15.5 59 3 48.5 3 30.5v-20z" fill="#3B82F6"/><path d="M14 44 26 30l7 8 5-5 12 11z" fill="#fff"/></svg>Video controls</div>
+      <span class="t"></span>
+      <div class="seek" title="Drag or click to go to a moment"><div class="tr"></div><div class="bf"></div><div class="pl"></div><div class="kn"></div><div class="tip"></div></div>
       <div class="row">
-        <svg class="sh" viewBox="0 0 64 64" aria-label="PageProof"><path d="M32 .5 61 10.5v20C61 48.5 48.5 59 32 63.5 15.5 59 3 48.5 3 30.5v-20z" fill="#3B82F6"/><path d="M14 44 26 30l7 8 5-5 12 11z" fill="#fff"/></svg>
         <button data-a="play" class="pp" title="Play or pause (Space)">${svg('play')}</button>
         <button data-a="back" title="One frame back (,)">${svg('fb')}</button>
         <button data-a="on" title="One frame on (.)">${svg('ff')}</button>
-        <span class="t"></span><span class="sp"></span>
         <button data-a="copy" class="cp" title="Copy the time and the link">${svg('clock')}</button>
+      </div>
+      <div class="row">
         <button data-a="frame" title="Save this frame as a JPG">${svg('cam')}</button>
         <button data-a="loop" class="ld" title=""></button>
         <button data-a="speed" class="spd" title="Speed"></button>
         <button data-a="keys" class="ld" title="Keyboard keys (?)">${svg('key')}</button>
       </div>
-      <div class="seek" title="Drag or click to go to a moment"><div class="tr"></div><div class="bf"></div><div class="pl"></div><div class="kn"></div><div class="tip"></div></div>
+      <div class="menu" hidden>${[2, 1.5, 1, 0.5, 0.25].map(r => `<button data-rate="${r}">${r}×</button>`).join('')}</div>
     </div>
   </div>`;
   const $ = s => root.querySelector(s);
   const box = $('.box'), seek = $('.seek'), tip = $('.tip');
-  // Where the bar sits: each site keeps its own mute button free. Instagram's is bottom right, so
-  // the bar goes along the top; Facebook's is top left, so the bar goes along the bottom (Ben, 2026-12-01).
-  box.classList.toggle('fb', FB);
 
   const fmt = (s, exact) => {
     if (!isFinite(s)) return '0:00';
@@ -129,8 +127,8 @@
     if (!cur) return;
     const r = cur.getBoundingClientRect();
     el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
-    box.classList.toggle('narrow', r.width < 540);
-    box.classList.toggle('tiny', r.width < 400);
+    // Room for the panel left of the video? If not, it sits just inside the video's left edge.
+    box.classList.toggle('in', r.left < 236 + 12 + 8);
   }
   function draw() {
     if (!cur) return;
@@ -157,6 +155,12 @@
     place(); draw();
     if (!raf) raf = requestAnimationFrame(loop);
   }
+  // The mouse is on the panel (or the small gap between it and the video): keep it open.
+  function overPanel() {
+    if (!cur || el.style.display !== 'block') return false;
+    const b = $('.bar').getBoundingClientRect();
+    return mx >= b.left && mx <= b.right + 14 && my >= b.top && my <= b.bottom;
+  }
   function hide() {
     el.style.display = 'none';
     cur = null; menuOpen = false; keysOpen = false;
@@ -169,7 +173,7 @@
     if (!cur) return;
     if (capturing() || !cur.isConnected) return hide();
     const r = cur.getBoundingClientRect();
-    const inside = mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom;
+    const inside = (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) || overPanel();
     if (!inside && !dragging && !menuOpen && !keysOpen) return hide();
     place(); draw();
     const idle = Date.now() - lastMove > 2000 && !cur.paused && !dragging && !menuOpen && !keysOpen;
@@ -198,6 +202,7 @@
       moveQueued = false;
       if (dragging) return;
       const v = videoAt(mx, my);
+      if (cur && overPanel()) return;
       if (v) show(v); else if (cur && !menuOpen && !keysOpen) hide();
     });
   }, { capture: true, passive: true });
