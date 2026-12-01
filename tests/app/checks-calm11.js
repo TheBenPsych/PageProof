@@ -77,11 +77,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // One warning is two lines; two warnings fold to one line each and stay under 600 px.
   // (the background page clears the flag when Drive is fine, so it is set right before drawing)
   // (and the test names the website tab itself: which tab is in front is not steady here)
-  sp = await pop(false, () => { window.activeTab = async () => ({ id: 1, url: 'https://www.example-news.com/story', title: 'An example story' }); return chrome.storage.local.set({ fcNeedsAllow: Date.now() }); });
+  sp = await pop(false, () => { window.activeTab = async () => ({ id: 1, url: 'https://www.example-news.com/story', title: 'An example story' }); return chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcDriveOk: 0 }); });
   const w1 = await sp.evaluate(() => ({ n: document.querySelectorAll('.ibar').length, two: document.querySelectorAll('.ibar.two').length, txt: document.querySelector('.ibar').textContent.replace(/\s+/g, ' '), allow: !!document.querySelector('.ibar #allow') }));
   ok(w1.n === 1 && !w1.two && /Drive needs one click\s*to start searching/.test(w1.txt) && w1.allow, 'Drive needs its click: one slim bar with Allow');
   await sp.close();
-  sp = await pop(false, () => { window.activeTab = async () => ({ id: 1, url: 'https://www.example-news.com/story', title: 'An example story' }); FC.siteFinds = async () => ({ n: 3, stolen: 1, first: 'x' }); return chrome.storage.local.set({ fcNeedsAllow: Date.now() }); });
+  sp = await pop(false, () => { window.activeTab = async () => ({ id: 1, url: 'https://www.example-news.com/story', title: 'An example story' }); FC.siteFinds = async () => ({ n: 3, stolen: 1, first: 'x' }); return chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcDriveOk: 0 }); });
   const w2 = await sp.evaluate(() => ({ n: document.querySelectorAll('.ibar.two').length, txt: [...document.querySelectorAll('.ibar .it')].map(x => x.textContent.trim()), cut: [...document.querySelectorAll('.ibar .it')].some(x => x.scrollWidth > x.clientWidth + 1), go: (document.querySelector('.ibar.bad [data-go]') || {}).dataset }));
   const h2 = await tall(sp);
   ok(w2.n === 2 && w2.txt.join('|') === 'Drive needs one click|3 stolen copies here' && !w2.cut && w2.go && /^found\?open=/.test(w2.go.go), 'two warnings are one line each, nothing cut off: ' + w2.txt.join(' | '));
