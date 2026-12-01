@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.101.2** (1 Dec 2026).
+Last updated: version **4.101.3** (1 Dec 2026).
 
 ---
 
@@ -525,3 +525,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.101 | 1 Dec | Quick PDF button for simple full-page PDFs |
 | 4.101.1 | 1 Dec | Fix: Stale "Drive needs one click" note clears itself |
 | 4.101.2 | 1 Dec | Fix: Team folder pick fixed, folder shown with Change folder, PageProof Team shared drive |
+| 4.101.3 | 1 Dec | Fix: Picture slider keeps hold and moves smoothly |
