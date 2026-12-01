@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.13** (30 Nov 2026).
+Last updated: version **4.96.14** (30 Nov 2026).
 
 ---
 
@@ -198,6 +198,7 @@ Last updated: version **4.96.13** (30 Nov 2026).
 - **Posted column and their post date in the damages check.** The Social media tab shows when each post went up; the damages box and Date of Infringement use it. (4.94)
 - **3-year time limit.** A Stolen copy not sent to legal gets a red "3-year limit" tag in its last 6 months (counted from the day PageProof found it), and Home warns. (4.95)
 - **Sites start open.** Grouped by site or owner, every group starts open; click a heading to fold it. (4.96.13)
+- **Stolen before filter covers sites too.** The quick filter shows exact pages on your list and copies on sites stolen from before; its number matches the tab you are on. (4.96.14)
 
 ## 6. Social media accounts
 
@@ -486,3 +487,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.11 | 30 Nov | Fix: Social media accounts start open |
 | 4.96.12 | 30 Nov | Fix: Approved accounts kept, Drive folders that can't open shown on Home |
 | 4.96.13 | 30 Nov | Fix: Sites and owners start open |
+| 4.96.14 | 30 Nov | Fix: Stolen before filter shows page and site matches, number matches the tab |
