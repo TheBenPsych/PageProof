@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.15** (1 Dec 2026).
+Last updated: version **4.97.0** (1 Dec 2026).
 
 ---
 
@@ -144,6 +144,7 @@ Last updated: version **4.96.15** (1 Dec 2026).
 - **Hidden post dates found.** LinkedIn, X and TikTok dates are read from the post number in the link; Facebook dates from the post in a quiet signed-in tab (Find the hidden date), with the reel's video page as a backup. Facebook posts marked Stolen get their date read straight away. (4.94)
 - **Which photos, explained.** The Today's batch choice "Usual order" or "Never searched first" now has a short explanation under it. (4.96.6)
 - **Google Drive can't freeze Keep searching.** Every question to Google Drive has a time limit, so a stuck Drive only skips that folder or photo for now and the rest carries on. (4.96.15)
+- **Every shoot gets a first look.** Never-searched photos go 2 per shoot (one folder, one day) before the rest of any shoot, and a first search that finds the same photo sends the rest of its shoot next. Progress shows shoots looked at. (4.97)
 
 ## 5. Review the copies found
 
@@ -308,6 +309,7 @@ Last updated: version **4.96.15** (1 Dec 2026).
 - **Searches fully saved before closing.** A Keep searching or Daily batch page waits until every photo's copies, "searched" mark and stats are saved before it closes; page crashes in the stats name the file and line. (4.96.10)
 - **Folders Drive can't open.** Home names any folder inside a client that Google Drive can't open, with the reason (name ends in a dot or space, or address too long for Windows). (4.96.12)
 - **Stuck Drive time limits.** Reading the folders, opening a photo and the folder tree each give up on a Drive that never answers and try again later, instead of waiting forever. (4.96.15)
+- **Pause for a while.** Pause asks how long (15 minutes, 1 hour, until tomorrow morning, or until Resume) and starts again by itself; a yellow bar says when, with Add 1 hour. (4.97)
 
 ---
 
@@ -492,3 +494,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.13 | 30 Nov | Fix: Sites and owners start open |
 | 4.96.14 | 30 Nov | Fix: Stolen before filter shows page and site matches, number matches the tab |
 | 4.96.15 | 1 Dec | Fix: Drive can't freeze Keep searching, faster pop-up, exact daily and weekly counts |
+| 4.97 | 1 Dec | Every shoot gets a first look; Pause for a while; Pause for a while |
