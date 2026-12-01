@@ -1,5 +1,0 @@
-type: new
-title: A new Client folders page
-news: Changing which client folders are searched now has its own calm page (Clients › Client folders, from the ⋯ menu on Clients and photos). Folders sit on the left, the open folder in the middle, and Your clients on the right with the folder check on each line. Every folder says in plain words what gets searched, open a client to switch folders on or off and click years to leave them out, find any client by name or ID, and a ticked folder that was renamed or moved says "Can't find this folder" with Find it. Nothing changes until you press Save changes (Undo changes puts it all back), and Change top folder first shows the 3 clicks to make in the Windows folder window.
-timeline: New Client folders page (find a client, what gets searched, Save changes)
-feature 4: **Client folders page.** Folders on the left, the open folder in the middle, Your clients on the right with the folder check. Says what gets searched, years can be left out, find any client by name or ID, "Can't find this folder" with Find it, nothing changes until Save changes.

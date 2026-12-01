@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.102.0** (1 Dec 2026).
+Last updated: version **4.103.0** (1 Dec 2026).
 
 ---
 
@@ -152,6 +152,7 @@ Last updated: version **4.102.0** (1 Dec 2026).
 - **A Maybe says why.** Each Maybe row says in one line why the check isn't sure (cropped tight, next frame, small picture, few details, preview only, fingerprint only). (4.98)
 - **Where each client sells.** A list of agencies and sites per client: copies there are Licensed by themselves (Undo works) and searches don't download their pictures. (4.98)
 - **Whole library check.** Every photo gets a fingerprint from the small preview inside it (64 KB read, never the whole photo), so every search also spots copies of your other photos ("Found while searching another photo", as a Maybe). On/off in Keep searching › Settings. (4.98)
+- **Client folders page.** Folders on the left, the open folder in the middle, Your clients on the right with the folder check. Says what gets searched, years can be left out, find any client by name or ID, "Can't find this folder" with Find it, nothing changes until Save changes. (4.103)
 
 ## 5. Review the copies found
 
@@ -530,3 +531,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.101.4 | 1 Dec | Fix: Their page stays live instead of turning into a picture |
 | 4.101.5 | 1 Dec | Fix: Setup installs Google Drive first, with a Drive check |
 | 4.102 | 1 Dec | Video controls move to a side panel left of the video |
+| 4.103 | 1 Dec | New Client folders page (find a client, what gets searched, Save changes) |
