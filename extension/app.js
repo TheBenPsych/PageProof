@@ -1150,12 +1150,22 @@ async function act(a, v, el) {
     render(true);
   }
   else if (a === 'hidsave') {
+    // 2026-12-01: each tab downloads its own list (Approved for one client and Rejected links
+    // used to give the Hidden list).
     await RS_LISTS.load();
-    const kind = state.hidTab === 'allowed' ? 'allowed' : state.hidTab === 'stolen' ? 'stolen' : 'hidden';
-    if (kind === 'stolen') await RS_STOLEN.load();
+    const tab = state.hidTab;
+    let text, name;
+    if (tab === 'stolen') { await RS_STOLEN.load(); text = RS_STOLEN.text(); name = RS_STOLEN.FILE; }
+    else if (tab === 'rejected') { await RS_REJECT.load(); text = RS_REJECT.text(); name = RS_REJECT.FILE; }
+    else if (tab === 'client') {
+      const rows = [];
+      for (const c of await FC.DB.all('clients')) for (const x of c.licensed || []) rows.push(x + ' | ' + c.name);
+      text = '# PageProof sites approved for one client, one per line: site | client\n' + rows.sort().join('\n') + '\n'; name = 'approved-for-one-client.txt';
+    }
+    else { const kind = tab === 'allowed' ? 'allowed' : 'hidden'; text = RS_LISTS.text(kind); name = RS_LISTS.FILES[kind]; }
     const a2 = document.createElement('a');
-    a2.href = URL.createObjectURL(new Blob([kind === 'stolen' ? RS_STOLEN.text() : RS_LISTS.text(kind)], { type: 'text/plain' }));
-    a2.download = kind === 'stolen' ? RS_STOLEN.FILE : RS_LISTS.FILES[kind]; a2.click();
+    a2.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a2.download = name; a2.click();
   }
   else if (a === 'hidload') document.getElementById('hidLoad').click();
   else if (a === 'hidunload') document.getElementById('hidUnload').click();
