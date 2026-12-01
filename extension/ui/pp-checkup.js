@@ -97,7 +97,7 @@
       }
       const miss = await FC.missingPicks();
       if (miss.length) out.push({ lvl: 'bad', id: 'jobMissing', title: miss.length === 1 ? 'A photo folder you ticked can\'t be found in Google Drive' : miss.length + ' photo folders you ticked can\'t be found in Google Drive',
-        sub: esc(miss.slice(0, 3).map(m => m.rel.split('/').pop()).join(', ')) + (miss.length > 3 ? ' and more' : '') + '. Renamed or moved? Pick it again so its photos keep being searched.', btn: { href: '#connect', label: 'Pick it again', main: 1 } });
+        sub: esc(miss.slice(0, 3).map(m => m.rel.split('/').pop()).join(', ')) + (miss.length > 3 ? ' and more' : '') + '. Renamed or moved? Pick it again so its photos keep being searched.', btn: { href: '#folders', label: 'Find it', main: 1 } });
       // Full check (2026-11-30): folders inside a ticked client that Google Drive can't open. Their
       // photos are left out of searches until the folder is renamed or moved up.
       const un = FC.unreadFolders ? await FC.unreadFolders() : [];
@@ -111,7 +111,7 @@
       // 4.42: new client folders in Google Drive that nobody ticked yet.
       const nf = await FC.newFolders();
       if (nf.length) out.push({ lvl: 'info', id: 'jobNewFolders', icon: 'files', title: nf.length === 1 ? 'A new folder appeared in Google Drive' : nf.length + ' new folders appeared in Google Drive',
-        sub: esc(nf.slice(0, 3).map(f => f.id || f.rel.split('/').pop()).join(', ')) + (nf.length > 3 ? ' and more' : '') + '. New clients? Tick them so their photos are searched.', btn: { href: '#connect', label: 'Look at them', main: 1 }, btn2: { act: 'newfoldersseen', label: 'Not clients' } });
+        sub: esc(nf.slice(0, 3).map(f => f.id || f.rel.split('/').pop()).join(', ')) + (nf.length > 3 ? ' and more' : '') + '. New clients? Tick them so their photos are searched.', btn: { href: '#folders', label: 'Look at them', main: 1 }, btn2: { act: 'newfoldersseen', label: 'Not clients' } });
       const mv = await FC.movedNote();
       if (mv && !mv.seen && Date.now() - Date.parse(mv.at) < 7 * 864e5) out.push({ lvl: 'info', id: 'jobMoved', icon: 'check', title: mv.n.toLocaleString() + (mv.n === 1 ? ' photo was' : ' photos were') + ' moved or renamed in Google Drive',
         sub: 'PageProof recognised ' + (mv.n === 1 ? 'it' : 'them') + ', so their copies, answers and search dates were kept.', btn2: { act: 'movedseen', label: 'OK' } });

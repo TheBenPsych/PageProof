@@ -22,7 +22,7 @@ async function healthLights() {
   else if (ds === 'granted') L.push(['ok', 'Google Drive photos', 'Connected' + (perf.driveAnswer ? '. Drive answered in ' + msText(perf.driveAnswer.ms) + '.' : '.')]);
   else if (ds === 'prompt') L.push(['warn', 'Google Drive photos', 'Your browser needs one click before PageProof can read the photos (it asks after every restart).', '<button class="btn primary sm" data-act="driveallow">Allow</button>']);
   else if (ds === 'offline') L.push(['bad', 'Google Drive photos', 'Can\'t be reached. Drive for desktop is signed out or not running.', '<button class="btn sm" data-act="driveretry">Try again</button>']);
-  else L.push(['bad', 'Google Drive photos', 'The photos folder is no longer linked.', '<a class="btn sm" href="#connect">Connect again</a>']);
+  else L.push(['bad', 'Google Drive photos', 'The photos folder is no longer linked.', '<a class="btn sm" href="#folders">Connect again</a>']);
   // 4.15: this computer's clock, compared with the trusted timestamp at the last capture.
   const ck = st.ppClockOff;
   if (!ck) L.push(['grey', 'Computer clock', 'Checked at your next capture (against the trusted timestamp).']);

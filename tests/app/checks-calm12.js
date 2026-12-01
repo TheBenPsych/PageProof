@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.fill('#cQ', ''); await wait(900);
   // the ⋯ menu holds Change folder
   await page.click('#clientCmd [data-act="cmenu"]'); await wait(500);
-  ok(/Change folder/.test(await T('#clientMenu')), 'Change folder moved into the ⋯ menu');
+  ok(/Change client folders/.test(await T('#clientMenu')), 'Change client folders sits in the ⋯ menu');
   await page.keyboard.press('Escape'); await wait(500);
   ok(!(await page.$('#clientMenu')), 'Escape closes the menu');
   // switch, priority, picked bar
