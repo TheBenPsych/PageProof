@@ -149,6 +149,7 @@ async function render1(keep, me, auto) {
     state.draw = { auto, keep: !!keep };   // read by the page as it starts drawing
     const html = await V[r]();
     if (old()) return RENDER_P;
+    if (typeof ppParkLive === 'function') ppParkLive(view);   // their page stays live while the panel is redrawn
     view.innerHTML = html;
     if (typeof ppLoadPics === 'function') ppLoadPics(view);
     if (keep) {
