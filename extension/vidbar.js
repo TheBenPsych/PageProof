@@ -226,15 +226,51 @@
     }
     return null;
   }
+  // A real press, the way a mouse makes one: Instagram and Facebook listen for the pointer going
+  // down and up on their player, not only for a click, so a lone click did nothing there (4.99.4,
+  // Ben 2026-12-01: our play/pause did nothing on Instagram, pause did nothing on Facebook).
+  function press(n, v) {
+    const r = v.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const o = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, detail: 1 };
+    const pe = (t, buttons) => { try { n.dispatchEvent(new PointerEvent(t, { ...o, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true })); } catch (e) { /* old browser */ } };
+    const me = (t, buttons) => n.dispatchEvent(new MouseEvent(t, { ...o, buttons }));
+    pe('pointerover', 0); pe('pointerenter', 0); me('mouseover', 0);
+    pe('pointerdown', 1); me('mousedown', 1);
+    pe('pointerup', 0); me('mouseup', 0);
+    me('click', 0);
+  }
+  // What you asked for sticks: if the page undoes it straight away (plays a video you paused, or
+  // pauses one you played), PageProof puts it back, a few times at most, until you touch the video.
+  function want(v, play) { v.__ppWant = { play, t: Date.now(), n: 0 }; }
+  function keep(v) {
+    const w = v.__ppWant; if (!w) return;
+    if (v.ended || Date.now() - w.t > 2500 || touch.t > w.t || w.n >= 4) { v.__ppWant = null; return; }
+    const playing = !v.paused && !v.ended;
+    if (playing === w.play) return;
+    w.n++;
+    setTimeout(() => { if (v.__ppWant !== w) return; if (w.play) play(v); else v.pause(); if (cur === v) draw(); }, 0);
+  }
+  document.addEventListener('play', e => { if (e.target instanceof HTMLVideoElement) keep(e.target); }, true);
+  document.addEventListener('pause', e => { if (e.target instanceof HTMLVideoElement) keep(e.target); }, true);
   function toggle(v) {
-    const want = v.paused || v.ended;
-    if (want && (v.ended || (set.end && v.duration - v.currentTime < 0.1))) v.currentTime = 0;
-    if (want) { v.__ppGo = Date.now(); v.__ppOk = true; v.__ppEnded = 0; }
-    const n = /^\/(reel|reels)\//.test(location.pathname) ? pageCover(v) : null;
-    if (!n || n === v) return want ? play(v) : v.pause();
-    const r = v.getBoundingClientRect();
-    n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
-    setTimeout(() => { if ((v.paused || v.ended) === want) { if (want) play(v); else v.pause(); } if (cur === v) draw(); }, 400);
+    const wantPlay = v.paused || v.ended;
+    if (wantPlay && (v.ended || (set.end && v.duration - v.currentTime < 0.1))) v.currentTime = 0;
+    if (wantPlay) { v.__ppGo = Date.now(); v.__ppOk = true; v.__ppEnded = 0; }
+    const done = () => (v.paused || v.ended) !== wantPlay;
+    const finish = () => { if (!done()) { if (wantPlay) play(v); else v.pause(); } want(v, wantPlay); if (cur === v) draw(); };
+    // Try the site's own player first (its cover over the video, then the video itself), so the
+    // site's play button agrees with ours; if neither reacts, PageProof plays or pauses it.
+    const reel = /^\/(reel|reels)\//.test(location.pathname);
+    const n = reel || IG ? pageCover(v) : null;
+    const tries = (reel || IG ? [n, v] : []).filter((x, i, a) => x && a.indexOf(x) === i);
+    const next = i => {
+      if (done()) { want(v, wantPlay); if (cur === v) draw(); return; }
+      if (i >= tries.length) return finish();
+      if (wantPlay) v.__ppGo = Date.now();
+      press(tries[i], v);
+      setTimeout(() => next(i + 1), 450);
+    };
+    next(0);
   }
   const sizable = v => v.getBoundingClientRect().width >= 160;
 
@@ -247,7 +283,7 @@
     const asked = youAsked(v);
     if (asked) { v.__ppOk = true; v.__ppEnded = 0; }
     // Stopped at the end: the page starting it again by itself is stopped again.
-    if (set.end && v.__ppEnded && !asked && Date.now() - v.__ppEnded < 4000) { v.pause(); if (isFinite(v.duration)) v.currentTime = Math.max(0, v.duration - 0.05); return; }
+    if (set.end && v.__ppEnded && !asked && Date.now() - v.__ppEnded < 4000) { v.__ppWant = null; v.pause(); if (isFinite(v.duration)) v.currentTime = Math.max(0, v.duration - 0.05); return; }
     if (set.wait && !asked && !v.__ppOk && sizable(v)) { v.pause(); return; }
     // Your sound and speed, carried from the last video.
     if (mem) {
@@ -265,7 +301,7 @@
       if (v.loop) v.loop = false;
       const d = v.duration, last = v.__ppLast || 0;
       if (isFinite(d) && d > 1 && last > d - 0.6 && v.currentTime < 0.6 && !v.__ppSeek && !youAsked(v)) {
-        v.pause(); v.currentTime = Math.max(0, d - 0.05); v.__ppEnded = Date.now();
+        v.__ppWant = null; v.pause(); v.currentTime = Math.max(0, d - 0.05); v.__ppEnded = Date.now();
       }
     }
     v.__ppLast = v.currentTime; v.__ppSeek = false;
