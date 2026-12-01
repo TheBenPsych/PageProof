@@ -990,8 +990,10 @@ function freshStart() {
 // A searching window the browser brought back from last time ("continue where you left off"):
 // close it. A fresh minimized one opens when a search needs it.
 async function swCloseRestored() { try { const tabs = await api.tabs.query({ url: SW_PAGE + '*' }); for (const w of new Set(tabs.map(t => t.windowId))) await api.windows.remove(w).catch(() => {}); await swRemember(null); } catch (e) { /* none */ } }
+// Saved items by the start of their name (FC.storedLike when fc-store.js loaded, else read all).
+const bgLike = async prefix => { if (typeof FC !== 'undefined' && FC.storedLike) return FC.storedLike(prefix); const all = await api.storage.local.get(null), out = {}; for (const k of Object.keys(all)) if (k.startsWith(prefix)) out[k] = all[k]; return out; };
 async function forgetSearchTabs() {
-  try { const all = await api.storage.local.get(null); const marks = Object.keys(all).filter(k => k.startsWith('rsTabL:')); if (marks.length) await api.storage.local.remove(marks); } catch (e) { /* nothing saved */ }
+  try { const all = await bgLike('rsTabL:'); const marks = Object.keys(all); if (marks.length) await api.storage.local.remove(marks); } catch (e) { /* nothing saved */ }
 }
 
 // ---------- 4.64 : everything that was running carries on after an update ----------
@@ -1010,8 +1012,8 @@ async function forgetSearchTabs() {
 // forgotten 3 seconds later; tabs the browser closes for the update are not (the background
 // stops first), so they are the ones opened again.
 async function reopenPages() {
-  const all = await api.storage.local.get(null).catch(() => ({}));
-  const keys = Object.keys(all).filter(k => k.startsWith('ppPage:'));
+  const all = await bgLike('ppPage:').catch(() => ({}));
+  const keys = Object.keys(all);
   if (!keys.length) return 0;
   await api.storage.local.remove(keys).catch(() => {});
   const now = Date.now();
@@ -1035,7 +1037,7 @@ async function reopenPages() {
 // (Pages the browser brings back by itself note themselves again after this started: kept.)
 const PAGES_T0 = Date.now();
 api.runtime.onStartup.addListener(async () => {
-  try { const all = await api.storage.local.get(null); const k = Object.keys(all).filter(x => x.startsWith('ppPage:') && !((all[x] || {}).beat >= PAGES_T0)); if (k.length) await api.storage.local.remove(k); } catch (e) { /* nothing saved */ }
+  try { const all = await bgLike('ppPage:'); const k = Object.keys(all).filter(x => x.startsWith('ppPage:') && !((all[x] || {}).beat >= PAGES_T0)); if (k.length) await api.storage.local.remove(k); } catch (e) { /* nothing saved */ }
 });
 // A PageProof page you closed yourself: forgotten, so it never comes back after an update. Done a
 // moment later, so the tabs the browser closes while PageProof itself restarts are kept.

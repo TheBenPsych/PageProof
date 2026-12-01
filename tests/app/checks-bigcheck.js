@@ -10,6 +10,7 @@
 //  4. Searches finishing at the same moment in several pages all count in the day's and the
 //     week's tallies (two saves at once used to lose one).
 //  6. Third speed round: remembered hidden-site, page and site answers match, and redraws use short picture addresses.
+//  7. Fourth speed round: the library's looks are kept for every search page, and saved items are read by name.
 process.env.NP = process.env.NP || '300'; process.env.NC = process.env.NC || '60';
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -134,6 +135,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(r3.h.join() === 'true,true,true,false,true', 'The hidden-site check gives the same answers when remembered, and sees a site added to the list (' + r3.h.join() + ')');
   ok(r3.pk[0] === r3.pk[1] && r3.pk[0] === r3.pk[2] && r3.base.join() === 'bbc.co.uk,bbc.co.uk,example.com', 'Page and site names read the same when remembered (' + r3.pk[0] + ', ' + r3.base.join() + ')');
   ok(r3.short && r3.full, 'A redraw uses a short picture address, and the picture itself is unchanged');
+  // 7. Fourth round (speed): the library's looks are kept for every page, and saved items are read by name.
+  const r4 = await page.evaluate(async () => {
+    const ps = (await FC.DB.all('photos')).slice(0, 3);
+    ps.forEach((p, i) => { p.look = ['a5a5a5a5f0f0f0f0', '3c3c3c3c0ff00ff0', '123456789abcdef0'][i]; p.lookV = 9; });
+    await FC.DB.putMany('photos', ps);
+    await FC.meta.set('libLooks', { have: 3, at: Date.now() });
+    const a = await FC.libMatch('a5a5a5a5f0f0f0f0', 'nobody');
+    const kept = await FC.meta.get('libLookList');
+    await chrome.storage.local.set({ 'rsTabL:991': 'job-x', 'rsTabL:992': 'job-y' });
+    const like = await FC.storedLike('rsTabL:');
+    await chrome.storage.local.remove(['rsTabL:991', 'rsTabL:992']);
+    return { hit: a && a.photo === ps[0].id, kept: !!(kept && kept.a instanceof Uint32Array && kept.ids.length >= 1 && kept.have === 3), like: Object.keys(like).sort().join(',') };
+  });
+  ok(r4.hit && r4.kept, 'The library\'s looks are found and kept for every search page (' + JSON.stringify(r4) + ')');
+  ok(r4.like === 'rsTabL:991,rsTabL:992', 'Saved items are read by the start of their name (' + r4.like + ')');
   // 4. Tallies from several pages at once.
   const p2 = await ctx.newPage(); await p2.goto(url('app.html#help')); await p2.waitForTimeout(800);
   const k = 'week:' + await page.evaluate(() => FC.weekKey());

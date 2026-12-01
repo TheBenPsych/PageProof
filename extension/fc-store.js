@@ -84,6 +84,17 @@ const FC = (() => {
     },
   };
   const meta = { get: k => DB.get('meta', k), set: (k, v) => DB.put('meta', v, k) };
+  // Speed check round 4: the saved items whose names start with `prefix`, without reading every
+  // saved item (the capture log and reports can be megabytes). Older browsers read everything.
+  async function storedLike(prefix) {
+    const L = api.storage.local;
+    if (typeof L.getKeys === 'function') {
+      try { const keys = (await L.getKeys()).filter(k => k.startsWith(prefix)); return keys.length ? await L.get(keys) : {}; } catch (e) { /* read everything below */ }
+    }
+    const all = await L.get(null), out = {};
+    for (const k of Object.keys(all)) if (k.startsWith(prefix)) out[k] = all[k];
+    return out;
+  }
 
   // ---------------------------------------------------------------- small preview pictures
   // Preview pictures are kept in their own small database ("pageproof-fc-pics"), one per copy or
@@ -1314,12 +1325,22 @@ const FC = (() => {
   }
   // Every look in the library as two 32-bit numbers (fast to compare), with its shoot.
   let LIB_LIST = null;
+  // Speed check round 4: every photo search page read EVERY photo once to build this list (about a
+  // second and a lot of memory per photo searched on a big library). The list is now kept in the
+  // library itself and shared by every page, made again when new looks were added or after an hour.
   async function libLooks() {
     if (LIB_LIST && Date.now() - LIB_LIST.at < 15 * 60000) return LIB_LIST;
+    const have = ((await meta.get('libLooks').catch(() => null)) || {}).have || 0;
+    const kept = await meta.get('libLookList').catch(() => null);
+    if (kept && kept.v === 1 && kept.have === have && Date.now() - kept.at < 3600000 && kept.a instanceof Uint32Array) {
+      LIB_LIST = { at: Date.now(), a: kept.a, b: kept.b, ids: kept.ids, shoot: kept.shoot };
+      return LIB_LIST;
+    }
     const ps = (await DB.all('photos')).filter(p => p.look && p.look.length === 16 && !p.gone && !plainLook(p.look));
     const a = new Uint32Array(ps.length), b = new Uint32Array(ps.length);
     ps.forEach((p, i) => { a[i] = parseInt(p.look.slice(0, 8), 16) >>> 0; b[i] = parseInt(p.look.slice(8), 16) >>> 0; });
     LIB_LIST = { at: Date.now(), a, b, ids: ps.map(p => p.id), shoot: ps.map(p => shootKey(p)) };
+    meta.set('libLookList', { v: 1, at: LIB_LIST.at, have, a, b, ids: LIB_LIST.ids, shoot: LIB_LIST.shoot }).catch(() => {});
     return LIB_LIST;
   }
   const bitsOf = v => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; };
@@ -3327,6 +3348,7 @@ const FC = (() => {
   }
 
   return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+    storedLike,
     regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,

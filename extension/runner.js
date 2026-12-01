@@ -118,7 +118,7 @@ async function bgHold() {
   Object.assign(BG, { id: null, frame: null, text: '' });
   $('big').hidden = true;
   try {
-    const all = await api.storage.local.get(null);
+    const all = await FC.storedLike('rsTabL:');
     for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === id) { await api.tabs.remove(+k.slice(7)).catch(() => {}); await api.storage.local.remove(k); }
   } catch (e) { /* nothing marked */ }
   S.held = { id, text };
@@ -140,7 +140,7 @@ async function stopJob(why, only) {
     if (j.tab) { try { await api.tabs.remove(j.tab); } catch (e) { /* closed */ } }
     // Its search site tabs too (closing the photo's page does not close them).
     try {
-      const all = await api.storage.local.get(null);
+      const all = await FC.storedLike('rsTabL:');
       for (const [k, v] of Object.entries(all)) if (k.startsWith('rsTabL:') && v === j.id) { await api.tabs.remove(+k.slice(7)).catch(() => {}); await api.storage.local.remove(k); }
     } catch (e) { /* nothing marked */ }
   }
@@ -268,7 +268,10 @@ async function step() {
   let gapMin = FC.PACE[pace], why = pace + ' pace';
   if (k.goal) {
     try {
-      const cov = await FC.coverage();
+      // Speed check round 4: every finished search made this read every photo again (about a
+      // second on a big library). The pace for a goal only needs numbers up to 10 minutes old.
+      if (!S.goalCov || Date.now() - S.goalCov.at > 600000) S.goalCov = { at: Date.now(), v: await FC.coverage() };
+      const cov = S.goalCov.v;
       const g = FC.goalPlan(k, cov.first.never, hw.limits.pace);
       if (g && !g.done) { gapMin = g.gap; why = 'pace for your goal'; }
     } catch (e) { console.warn('PageProof Keep searching goal:', e); }
