@@ -267,18 +267,38 @@ const PP_CHECKS = (() => {
     r.their = td;
     // Their copy went up before the photo was published: one of the two dates is wrong.
     if (ms < pub.date.getTime() - DAY) return { lvl: 'warn', title: 'Check the dates: their post came first', end: r.end, their: td, text: 'Their post went up ' + say + ', before the client\'s publish date (' + fmt(pub.date) + '). One of the two dates is wrong.' };
-    if (r.lvl === 'ok') r.text = (reg.va ? 'Registered (' + reg.va + ')' : 'Applied (' + reg.app + ')') + '. Their post went up ' + say + '. Statutory damages apply if the certificate\'s effective date is on or before ' + say + (ms > r.end.getTime() ? '' : ', or if it was filed by ' + fmt(r.end)) + '. Check the date on the certificate.';
-    else if (r.lvl === 'warn' || r.lvl === 'bad') r.text += ' Their post went up ' + say + '.';
+    // Registered late: their post's own date settles it.
+    if (r.late) {
+      if (ms > r.eff.getTime() + DAY) return { ...r, lvl: 'ok', title: 'Statutory: their copy went up after registration', short: 'Registered before their copy', text: r.text.replace(/, so statutory.*$/, '. Their post went up ' + say + ', after the registration, so statutory damages apply.') };
+      if (ms < r.eff.getTime() - DAY) return { ...r, lvl: 'bad', title: 'Actual damages only', short: 'Actual damages only', text: r.text.replace(/, so statutory.*$/, '. Their post went up ' + say + ', before the registration, so only actual damages apply.') };
+      r.text += ' Their post went up ' + say + ', about the same day. Check the dates.';
+      return r;
+    }
+    if (r.lvl === 'unk' && (reg && (reg.va || reg.app)) && !r.eff) r.text = regName(reg) + ', but no registration date was found. Their post went up ' + say + '. Statutory damages apply if the certificate\'s effective date is on or before ' + say + (ms > r.end.getTime() ? '' : ', or if it was filed by ' + fmt(r.end)) + '. Check the date on the certificate.';
+    else if (r.lvl === 'ok') r.text += ' Their post went up ' + say + '.';
+    else r.text += ' Their post went up ' + say + '.';
     return r;
   }
+  // The registration's effective date, when PageProof found one ("reg 11.3.20" in the folder name,
+  // or typed in). Kept as "2020-11-03".
+  const regDay = reg => { const m = reg && /^(\d{4})-(\d{2})-(\d{2})$/.exec(reg.date || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const regName = reg => reg.va ? 'Registered (' + reg.va + ')' : reg.app ? 'Applied (' + reg.app + ')' : 'Registered';
+  // 2026-12-01 (Ben: "We only want to put what we are sure of"): lvl 'unk' = PageProof can't be
+  // sure which damages apply (no registration found, or no registration date). It never says
+  // "Actual only" unless the dates prove it.
+  // 17 U.S.C. 412: statutory damages need registration within 3 months of first publication, or
+  // before the infringement began.
   function damagesBase(pub, reg, now) {
     if (!pub) return { lvl: '', title: 'Publish date not known', text: 'Files named Month.Day.Year_Subject_Lastname (like 6.26.21_Concert_Smith.jpg) show the dates here.' };
     const end = addMonths(pub.date, 3);
-    if (!reg || !(reg.va || reg.app)) {
-      if (now <= end) return { lvl: 'warn', title: 'Register by ' + fmt(end), end, text: 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.' };
-      return { lvl: 'bad', title: 'Likely actual damages only', end, text: 'No registration number found, and the 3-month window closed on ' + fmt(end) + '.' };
+    const eff = regDay(reg);
+    if (!reg || !(reg.va || reg.app || eff)) {
+      if (now <= end) return { lvl: 'warn', title: 'Not registered yet, still time', short: 'Not registered yet, still time', end, text: 'No registration number found yet. Filing within 3 months of publishing keeps statutory damages.' };
+      return { lvl: 'unk', title: 'Damages: unknown, registration not found', short: 'Damages unknown: registration not found', end, text: 'PageProof found no registration number or date for this photo, so it can\'t say which damages apply. Put the number and the registration date in the folder name (like "1-12345678901 reg 11.3.20"), or add them here.' };
     }
-    return { lvl: 'ok', title: 'Statutory, if filed in time', end, text: (reg.va ? 'Registered (' + reg.va + ')' : 'Applied (' + reg.app + ')') + '. Statutory damages apply if it was filed by ' + fmt(end) + ', or before their copy went up. Check the date on the certificate.' };
+    if (eff && eff.getTime() <= end.getTime() + DAY) return { lvl: 'ok', title: 'Statutory: registered in time', short: 'Registered in time', end, eff, text: regName(reg) + ', registered ' + fmt(eff) + ': within 3 months of publishing (' + fmt(pub.date) + ').' };
+    if (eff) return { lvl: 'unk', title: 'Statutory only if their copy went up after ' + fmt(eff), short: 'Damages unknown: when did their copy go up?', end, eff, late: true, text: regName(reg) + ', registered ' + fmt(eff) + '. That is more than 3 months after publishing (' + fmt(pub.date) + ', 3 months ended ' + fmt(end) + '), so statutory damages apply only if their copy went up after ' + fmt(eff) + '.' };
+    return { lvl: 'unk', title: 'Damages: unknown, registration date not found', short: 'Damages unknown: no registration date', end, text: regName(reg) + ', but no registration date was found. Statutory damages apply if the certificate\'s effective date is on or before ' + fmt(end) + ', or before their copy went up. Add the date to the folder name (like "reg 11.3.20") to get an answer.' };
   }
 
   // ---------------------------------------------------------------- Ready for legal?

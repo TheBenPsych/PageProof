@@ -624,7 +624,23 @@ const FC = (() => {
     }
     const app = /(?:^|[^\d])(1-\d{9,12})(?:[^\d]|$)/.exec(s);
     if (app) out.app = app[1];
-    return out.va || out.app ? out : null;
+    // 2026-12-01: the registration date, written after "reg" ("... 1-9708272378 - 69 pics- reg 11.3.20").
+    // Only a date right after the word counts: "2nd quarter reg - 3.28.20-7.9.20" is the shoot
+    // dates, not the registration, so a dash between them (or a date range) is not taken.
+    const rd = regDateIn(s);
+    if (rd) out.date = rd;
+    return out.va || out.app || out.date ? out : null;
+  }
+  const iso = (y, mo, d) => y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  function dateOk(mo, d, y) { y = String(y).length === 2 ? 2000 + +y : +y; const dt = new Date(y, mo - 1, d); return mo >= 1 && mo <= 12 && dt.getMonth() === mo - 1 && y >= 1990 && dt <= new Date(Date.now() + 864e5) ? iso(y, +mo, +d) : ''; }
+  function regDateIn(s, loose) {
+    const re = /(?:^|[^a-z])reg(?:istered|istration|'d|d)?\.?(?:\s+(?:date|on|eff(?:ective)?(?:\s+date)?))?\s*:?\s*(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?![\d./-])/ig;
+    let m, last = '';
+    while ((m = re.exec(String(s || '')))) last = dateOk(+m[1], +m[2], m[3]) || last;
+    if (last || !loose) return last;
+    // Typed in by hand: any one date counts ("1-12345678901 11.3.20").
+    m = /(?:^|[^\d])(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?![\d./-])/.exec(String(s || ''));
+    return m ? dateOk(+m[1], +m[2], m[3]) : '';
   }
 
   // ---------------------------------------------------------------- scanning the folders
@@ -861,8 +877,9 @@ const FC = (() => {
         if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, true); return; }
         if (info.id) ctx = { ...ctx, client: info.id };
       }
+      // 2026-12-01: also the top folder that was read (a ticked folder named with its number).
       const own = regIn(dir.name);
-      if (own && depth > 0) regs[rel] = { ...own, ...(regs[rel] || {}), from: regs[rel] ? regs[rel].from : 'Folder name: ' + dir.name };
+      if (own) regs[rel] = { ...own, ...(regs[rel] || {}), from: regs[rel] ? regs[rel].from : 'Folder name: ' + dir.name };
       if (onDir) onDir(rel, files.length);
       for (const f of files) {
         onFile({ rel: rel + '/' + f, name: f, folder: rel, year: ctx.year || yearOf(f), quarter: ctx.quarter || 0, day: dayOf(f) || ctx.day || 0, client: ctx.client || '' });
@@ -1008,6 +1025,10 @@ const FC = (() => {
         if (old && old.scanned && newOnes.length && newOnes.length <= FRESH_MAX) for (const np of newOnes) np.fresh = gen;
         client.ignored = skipped;
         for (const [k, v] of Object.entries(r)) regs[k] = { ...v, ...(regs[k] && regs[k].manual ? regs[k] : {}) };
+        // 2026-12-01: saved after every client. Before, they were only saved when the whole read
+        // finished, so a weekly check that was cut off (and then carried on, skipping the clients
+        // it had already read) lost those clients' registration numbers.
+        await meta.set('regs', regs);
         await DB.putMany('photos', batch);
         if (fullC) {
           // Photos no longer in the folder are kept (their copies matter) but marked gone.
@@ -1142,17 +1163,20 @@ const FC = (() => {
       if (r) {
         if (r.va && !found.va) { found.va = r.va; found.vaFrom = r.from; }
         if (r.app && !found.app) { found.app = r.app; found.appFrom = r.from; }
-        if (found.va && found.app) break;
+        if (r.date && !found.date) found.date = r.date;
+        if (found.va && found.app && found.date) break;
       }
       rel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
     }
-    return found.va || found.app ? { va: found.va, app: found.app, from: found.vaFrom || found.appFrom, manual: false } : null;
+    return found.va || found.app || found.date ? { va: found.va, app: found.app, date: found.date, from: found.vaFrom || found.appFrom || 'Folder name', manual: false } : null;
   }
   // "Add the number": typed once, it sticks for the whole folder.
   async function setReg(folder, text) {
     const regs = (await meta.get('regs')) || {};
     const r = regIn(text) || {};
     if (!r.va && !r.app) return false;
+    const d = regDateIn(text, true);
+    if (d) r.date = d; else if (regs[folder] && regs[folder].date) r.date = regs[folder].date; else delete r.date;
     regs[folder] = { ...r, from: 'Typed in by you for this folder', manual: true };
     await meta.set('regs', regs);
     backupSoon(); touch('regs');
@@ -3329,7 +3353,7 @@ const FC = (() => {
       await meta.set('pendingHist', j.hist.filter(h => Array.isArray(h) && typeof h[0] === 'string' && iso(h[1])).map(h => [h[0].slice(0, 2000), iso(h[1]), n(h[2]), n(h[3]), iso(h[4])]));
     }
     if (j.alias && typeof j.alias === 'object') { const a = (await meta.get('photoAlias')) || {}; for (const [k, v] of Object.entries(j.alias)) if (typeof k === 'string' && typeof v === 'string') a[k.slice(0, 2000)] = v.slice(0, 2000); await meta.set('photoAlias', a); }
-    if (j.regs && typeof j.regs === 'object') { const regs = (await meta.get('regs')) || {}; for (const [k, v] of Object.entries(j.regs)) if (v && typeof v === 'object') regs[str(k)] = { va: str(v.va), app: str(v.app), from: 'Typed in by you for this folder', manual: true }; await meta.set('regs', regs); }
+    if (j.regs && typeof j.regs === 'object') { const regs = (await meta.get('regs')) || {}; for (const [k, v] of Object.entries(j.regs)) if (v && typeof v === 'object') regs[str(k)] = { va: str(v.va), app: str(v.app), ...(v.date ? { date: str(v.date) } : {}), from: 'Typed in by you for this folder', manual: true }; await meta.set('regs', regs); }
     await restoreCopies();
     await applyPendingFlags().catch(() => {});
   }
@@ -3365,7 +3389,7 @@ const FC = (() => {
 
   return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
