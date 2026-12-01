@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.100.1** (1 Dec 2026).
+Last updated: version **4.101.0** (1 Dec 2026).
 
 ---
 
@@ -35,6 +35,7 @@ Last updated: version **4.100.1** (1 Dec 2026).
 - **Fit the window or Real size.** The capture page preview fits the window or shows the capture at its real size, with the size in pixels. (4.91)
 - **Post date on the capture banner.** When the page holds its post's date (even one Facebook or LinkedIn hides), the banner gets a line saying when it was posted and where the date was read. (4.94)
 - **Capture them one by one.** Tick the Stolen copies waiting for a capture, add case numbers, press Start: each page is captured and its pack saved by itself. It stops and asks when a page looks wrong (log-in wall, page gone, your photo not on it). Only runs when you press Start. (4.95)
+- **Quick PDF.** A small button inside the pop-up's Capture this page card saves the whole page (with the banner and scroll boxes) as a plain PDF in Downloads › PageProof › Quick PDFs. No evidence pack, fingerprints, timestamps or capture log line, and nothing is kept in the browser after. (4.101)
 
 ## 2. Prove it (the evidence pack)
 
@@ -519,3 +520,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.99.5 | 1 Dec | Fix: Damages tag only shows what is sure; registration dates read from folder names |
 | 4.100 | 1 Dec | Export all lists + Stolen copies spreadsheets |
 | 4.100.1 | 1 Dec | Fix: Video bar play / pause really works on Instagram and Facebook |
+| 4.101 | 1 Dec | Quick PDF button for simple full-page PDFs |
