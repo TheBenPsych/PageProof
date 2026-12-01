@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.103.1** (1 Dec 2026).
+Last updated: version **4.103.2** (1 Dec 2026).
 
 ---
 
@@ -212,6 +212,7 @@ Last updated: version **4.103.1** (1 Dec 2026).
 - **Claim strength on every row.** 1 to 5 dots with the reasons in words; the sort "Best claims first" uses them. (4.99)
 - **Maybe pile as a picture grid.** One at a time › Maybe pile shows 18 Maybes at once: click the real copies, one button removes the rest (Undo works). (4.99)
 - **Export all lists.** One spreadsheet of every Hidden, Approved, Stolen, Licensed and Stolen before site or account (Settings › Site lists), and a Stolen copies spreadsheet with claim details (All copies › Download). (4.100)
+- **Nothing folds by itself.** Copies from one site all show, with a bar to fold them or answer them together. (4.103.2)
 
 ## 6. Social media accounts
 
@@ -533,3 +534,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.102 | 1 Dec | Video controls move to a side panel left of the video |
 | 4.103 | 1 Dec | New Client folders page (find a client, what gets searched, Save changes) |
 | 4.103.1 | 1 Dec | Fix: Video play / pause works first time |
+| 4.103.2 | 1 Dec | Fix: Copies from one site all show |
