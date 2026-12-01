@@ -1,4 +1,4 @@
-/* Clients › Client folders (Ben's picks 1, 2, 4, 6, 7, 8, 9, 11, 12, 13, 2026-12-01).
+/* Clients › Client folders (calm look; Ben's picks 1, 2, 4, 6, 7, 8, 9, 11, 12, 13, 2026-12-01).
    Folders on the left, the open folder in the middle, Your clients on the right. */
 .fdp{display:flex;flex-direction:column;gap:14px;padding-bottom:96px}
 .fdp *{box-sizing:border-box}
