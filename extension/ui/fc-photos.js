@@ -132,7 +132,7 @@ V.connect.noAutoRedraw = true;
 // a few at a time. The page is redrawn as things arrive.
 let csDrawT = null, csHoldAt = 0;
 // Is the folder-ticking step on screen (on Connect your photos, or inside first-time setup)?
-const csPickOn = () => (state.shown === 'connect' && state.cs === 2) || (state.shown === 'setup' && !!(SETUP[state.setup] || {}).pick);
+const csPickOn = () => state.shown === 'folders' || (state.shown === 'connect' && state.cs === 2) || (state.shown === 'setup' && !!(SETUP[state.setup] || {}).pick);
 // Keep saying "setup is open" while someone sits on the folder step.
 setInterval(() => { if (csPickOn() && !document.hidden) { csHoldAt = Date.now(); ppApi.storage.local.set({ fcSetupAt: csHoldAt }).catch(() => {}); } }, 30000);
 // Redraw at most every 300 ms. (It must not keep pushing the redraw back while tags are still

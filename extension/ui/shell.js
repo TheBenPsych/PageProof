@@ -22,7 +22,7 @@ const PP_MENU = [
 // item it now lives under.
 const PP_ROUTES = {
   home: ['home'], search: ['find', 'search'], searches: ['find', 'searches'], results: ['find', 'searches'], found: ['find', 'found'], review: ['find', 'review'], keep: ['find', 'keep'], connect: ['find', 'found'], credit: ['find', 'credit'], watching: ['find', 'watching'],
-  clients: ['clients', 'clients'], photos: ['clients', 'clients'], owners: ['find', 'owners'], who: ['find', 'owners'], skipped: ['clients', 'skipped'], regs: ['clients', 'clients'],
+  clients: ['clients', 'clients'], photos: ['clients', 'clients'], owners: ['find', 'owners'], who: ['find', 'owners'], skipped: ['clients', 'skipped'], folders: ['clients', 'clients'], regs: ['clients', 'clients'],
   library: ['library', 'library'], tocapture: ['library', 'library'], capture: ['library', 'capture'], verify: ['tools', 'verify'], weekly: ['library', 'weekly'],
   tools: ['tools', 'tools'], inspect: ['tools', 'inspect'], compare: ['tools', 'compare'], markup: ['tools', 'markup'], training: ['tools', 'tools'], files: ['tools', 'files'], openfiles: ['tools', 'files'],
   settings: ['settings', 'settings'], health: ['settings', 'health'], stats: ['settings', 'stats'], hidden: ['settings', 'hidden'], browser: ['settings', 'browser'], setup: ['settings', 'browser'], help: ['settings', 'help'],
@@ -31,7 +31,7 @@ const PP_ROUTES = {
 const PP_CRUMBS = {
   results: 'Search results', credit: 'Credit search', watching: 'Watching', regs: 'Registrations',
   home: 'Home', tools: 'Tools', capture: 'Evidence › Overview', search: 'New search', searches: 'All searches', found: 'All copies found',
-  review: 'One at a time', clients: 'Clients and photos', photos: 'Clients and photos', owners: 'Site owners',
+  review: 'One at a time', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
   who: 'Who\'s behind this site', keep: 'Keep searching', connect: 'Connect your photos', weekly: 'Evidence › Weekly summary', tocapture: 'Evidence › All evidence',
   inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', files: 'Tools › Convert files',
   openfiles: 'Tools › Open odd files', library: 'Evidence › All evidence', verify: 'Tools › Verify a pack', browser: 'Toolbar', settings: 'Settings',

@@ -346,7 +346,7 @@ V.backups = async () => {
   const ds = d.done ? await soon(FC.driveStateSoft(true), 4000, 'offline') : 'none';
   const docs = await soon(RS_DOCS.state(), 4000, 'none');
   const photos = row('drive', 'Your photos', esc(d.done ? d.label : 'Not connected yet') + ' · read only',
-    ds === 'granted' ? tag('Connected', 'ok') + '<button class="btn kbtn" data-act="drivepick">Pick again</button>'
+    ds === 'granted' ? tag('Connected', 'ok') + '<a class="btn kbtn" href="#folders">Client folders</a><button class="btn kbtn" data-act="drivepick">Pick again</button>'
     : ds === 'prompt' ? tag('Needs one click', 'warn') + '<button class="btn primary kbtn" data-act="driveallow">Allow</button>'
     : ds === 'offline' ? tag('Isn’t answering', 'bad') + '<button class="btn kbtn" data-act="driveretry">Try again</button><button class="btn kbtn" data-act="drivepick">Pick again</button>'
     : tag('Not set up', 'grey') + '<a class="btn primary kbtn" href="#connect">Connect</a>', { id: 'sxPhotos' });
