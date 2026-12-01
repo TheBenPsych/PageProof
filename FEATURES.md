@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.11** (30 Nov 2026).
+Last updated: version **4.96.12** (30 Nov 2026).
 
 ---
 
@@ -302,6 +302,7 @@ Last updated: version **4.96.11** (30 Nov 2026).
 - **Year folders join their client.** A ticked year folder ("…/Client/2025") is read as part of the client folder above it, and clients saved as "2025" / "2026" are joined into that client. (4.96.7)
 - **Paused searches say so.** A big search held by Keep searching's Pause shows a yellow "Searching is paused" bar with a Resume button. (4.96.9)
 - **Searches fully saved before closing.** A Keep searching or Daily batch page waits until every photo's copies, "searched" mark and stats are saved before it closes; page crashes in the stats name the file and line. (4.96.10)
+- **Folders Drive can't open.** Home names any folder inside a client that Google Drive can't open, with the reason (name ends in a dot or space, or address too long for Windows). (4.96.12)
 
 ---
 
@@ -482,3 +483,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.9 | 30 Nov | Fix: Paused searches say so, with Resume |
 | 4.96.10 | 30 Nov | Fix: Daily batch (was Today's 50); searches fully saved before their page closes |
 | 4.96.11 | 30 Nov | Fix: Social media accounts start open |
+| 4.96.12 | 30 Nov | Fix: Approved accounts kept, Drive folders that can't open shown on Home |
