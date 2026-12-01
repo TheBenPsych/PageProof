@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.97.1** (1 Dec 2026).
+Last updated: version **4.98.0** (1 Dec 2026).
 
 ---
 
@@ -145,6 +145,10 @@ Last updated: version **4.97.1** (1 Dec 2026).
 - **Which photos, explained.** The Today's batch choice "Usual order" or "Never searched first" now has a short explanation under it. (4.96.6)
 - **Google Drive can't freeze Keep searching.** Every question to Google Drive has a time limit, so a stuck Drive only skips that folder or photo for now and the rest carries on. (4.96.15)
 - **Every shoot gets a first look.** Never-searched photos go 2 per shoot (one folder, one day) before the rest of any shoot, and a first search that finds the same photo sends the rest of its shoot next. Progress shows shoots looked at. (4.97)
+- **Credit search full check.** A credited page whose pictures missed the quick look gets the full photo check against that client's photos from the 2 weeks before the article. (4.98)
+- **A Maybe says why.** Each Maybe row says in one line why the check isn't sure (cropped tight, next frame, small picture, few details, preview only, fingerprint only). (4.98)
+- **Where each client sells.** A list of agencies and sites per client: copies there are Licensed by themselves (Undo works) and searches don't download their pictures. (4.98)
+- **Whole library check.** Every photo gets a fingerprint from the small preview inside it (64 KB read, never the whole photo), so every search also spots copies of your other photos ("Found while searching another photo", as a Maybe). On/off in Keep searching › Settings. (4.98)
 
 ## 5. Review the copies found
 
@@ -497,3 +501,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.15 | 1 Dec | Fix: Drive can't freeze Keep searching, faster pop-up, exact daily and weekly counts |
 | 4.97 | 1 Dec | Every shoot gets a first look; Pause for a while; Pause for a while |
 | 4.97.1 | 1 Dec | Fix: Faster Copies found redraws, finished searches free memory |
+| 4.98 | 1 Dec | Credit search full check; A Maybe says why; Where each client sells; Whole library check; Credit search full check |
