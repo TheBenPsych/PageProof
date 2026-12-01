@@ -152,10 +152,23 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(pn.frame && !pn.cover, 'Their page shows inside the panel, even though the site refuses to be framed');
   ok(pn.saved && /^data:image\/jpeg/.test(pn.saved.pic || ''), 'A small picture of their page is kept (' + (pn.saved ? Math.round(pn.saved.pic.length * 0.75 / 1024) + ' KB' : 'none') + ')');
   const frameOk = await page.frames().find(f => f.url().startsWith(base)); ok(!!frameOk, 'The small window really loaded their page');
+  // Ben (2026-12-01): their page stays live. A redraw of the panel keeps the very same live window
+  // (no reload, no swap to the kept picture).
+  const kept = await page.evaluate(async () => {
+    const f = document.querySelector('#pgframe'); f.dataset.mark = 'same';
+    for (let i = 0; i < 3; i++) { await render(true, true); await new Promise(r => setTimeout(r, 400)); }
+    const g = document.querySelector('#pgframe');
+    return { same: !!g && g.dataset.mark === 'same', pic: !!document.querySelector('#pgbox .pgshot'), open: !!document.querySelector('#pgbox a[href][target="_blank"]'), parked: !!document.querySelector('#pgpark .pglive') };
+  });
+  ok(kept.same && !kept.pic && !kept.parked, 'Their page stays live while the panel is redrawn: same window, never swapped for the picture (' + JSON.stringify(kept) + ')');
+  ok(kept.open, 'Their page has Open in a new tab');
   await page.evaluate(() => { state.open = ''; render(true); }); await page.waitForTimeout(300);
   await page.evaluate(id => { state.open = id; render(true); }, one); await page.waitForTimeout(1200);
-  ok(await page.evaluate(() => !!document.querySelector('#pgbox .pgshot img') && !document.querySelector('#pgframe')), 'Next time the saved picture shows straight away, no reload of their page');
+  ok(await page.evaluate(() => !!document.querySelector('#pgframe') && !document.querySelector('#pgbox .pgshot')), 'Opened again, their page shows live again (the kept picture is only a record)');
+  await page.click('[data-act="pagesaved"]'); await page.waitForTimeout(600);
+  ok(await page.evaluate(() => !!document.querySelector('#pgbox .pgshot img') && /not live/.test(document.querySelector('#pgbox').textContent)), 'Saved picture shows the kept record when asked, marked not live');
   await shot('panel-saved');
+  await page.click('[data-act="pageagain"]'); await page.waitForTimeout(800);
   await page.click('[data-act="keptnow"]'); await page.waitForTimeout(1500);
   const kp = await page.evaluate(async id => { const k = await FC.kept.get(id); return k ? { size: k.size, sha: k.sha.length, type: k.type, line: document.getElementById('keptline').textContent } : null; }, one);
   ok(kp && kp.size > 0 && kp.sha === 64 && /kept/i.test(kp.line), 'Keep it now saves their copy with its fingerprint');

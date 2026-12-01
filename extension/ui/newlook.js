@@ -103,9 +103,8 @@ document.addEventListener('scroll', e => {
 }, true);
 
 // ---------------------------------------------------------------- a picture of their page
-// The copy details panel shows their page in a small window (a live view, about 3 times
-// smaller), then keeps one small picture of it (about 30 KB) so it is there next time even if
-// the page changes. Websites normally refuse to be shown inside another page; for the PageProof
+// The copy details panel shows their page live in a small window (about 3 times smaller), and
+// keeps one small picture of it (about 30 KB) as a record in case the page changes later. Websites normally refuse to be shown inside another page; for the PageProof
 // tab only, that refusal is taken off, and the small window can't open pop-ups or leave.
 const PAGE_RULE = 9142;
 let pageRuleOn = false;
@@ -128,40 +127,90 @@ function pageBoxHtml(c) {
   return `<section class="dsec"><div class="dsh">Their page</div><div class="pgbox" id="pgbox" data-id="${esc(c.id)}"><div class="pgwait">Looking for a saved picture…</div></div></section>`;
 }
 let pageBusy = '';
-async function ppPagePic(force) {
+// Ben (2026-12-01): their page must stay a live page while you look at it. It used to show live
+// once, keep a small picture, and then every redraw of the panel (which happens every few seconds
+// while PageProof works) swapped the live page for that still picture. Now:
+//  - the live page is always what shows (the kept picture is only a record, and a fallback);
+//  - when the panel is drawn again, the same live window is lifted out and put back, so it does
+//    not reload or lose where you scrolled (Chrome 133 and newer; elsewhere it reloads, still live);
+//  - if a site will not show here, it says so plainly with Open in a new tab.
+let PG_PARK = null;            // { id, el } the live window, kept while the panel is redrawn
+let PG_PARK_T = null;
+const canMove = () => typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
+function pgHolder() {
+  let h = document.getElementById('pgpark');
+  if (!h) { h = document.createElement('div'); h.id = 'pgpark'; h.setAttribute('aria-hidden', 'true'); h.style.cssText = 'position:fixed;left:-20000px;top:0;width:600px;height:400px;overflow:hidden;visibility:hidden;pointer-events:none'; document.body.appendChild(h); }
+  return h;
+}
+// Called just before a page is drawn again: keep the live window aside.
+function ppParkLive(view) {
+  try {
+    const box = view && view.querySelector('#pgbox'), live = box && box.querySelector('.pglive');
+    if (!live || !canMove()) return;
+    const h = pgHolder();
+    h.moveBefore(live, null);
+    PG_PARK = { id: box.dataset.id, el: live, foot: box.querySelector('.pgfoot') ? box.querySelector('.pgfoot').outerHTML : '' };
+    clearTimeout(PG_PARK_T);
+    // Not wanted back (the panel closed or moved to another copy): let it go.
+    PG_PARK_T = setTimeout(() => { if (PG_PARK && PG_PARK.el.parentNode === h) { PG_PARK.el.remove(); PG_PARK = null; } }, 1500);
+  } catch (e) { PG_PARK = null; }
+}
+function pgOpenLink(c, label) { return `<a class="btn sm" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">${ic('ext', 14)} ${label || 'Open in a new tab'}</a>`; }
+async function ppPagePic(force, showSaved) {
   const box = $id('pgbox');
   if (!box || typeof FCD === 'undefined' || !FCD) return;
   const id = box.dataset.id, c = FCD.copies.find(x => x.id === id);
   if (!c) return;
-  const saved = force ? null : await FC.pages.get(id).catch(() => null);
+  // The same live page as a moment ago: put it straight back (no reload, same scroll).
+  if (!force && !showSaved && PG_PARK && PG_PARK.id === id && PG_PARK.el.isConnected) {
+    try { box.textContent = ''; box.moveBefore(PG_PARK.el, null); box.insertAdjacentHTML('beforeend', PG_PARK.foot); PG_PARK = null; return; }
+    catch (e) { PG_PARK = null; }
+  }
+  if (PG_PARK && PG_PARK.id !== id) { PG_PARK.el.remove(); PG_PARK = null; }
+  const saved = await FC.pages.get(id).catch(() => null);
   if ($id('pgbox') !== box) return;                       // the panel moved on while we looked
   const auto = await pageAuto();
   const foot = more => `<div class="pgfoot"><span class="faint">${more}</span><label class="pgauto"><input type="checkbox" data-act="pageauto" ${auto ? 'checked' : ''}> Show pages by themselves</label></div>`;
-  if (saved && saved.pic) {
-    box.innerHTML = `<a class="pgshot" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" title="Open the page"><img src="${safeImg(saved.pic)}" alt="A picture of their page"></a>${foot('Picture taken ' + shortDate(saved.at) + ' · <button class="linkbtn" data-act="pageagain">Take again</button>')}`;
+  const hasLink = /^https?:/i.test(c.url || '');
+  // The kept picture: only when asked for, or when the live page is switched off.
+  if (saved && saved.pic && (showSaved || (!auto && !force))) {
+    box.innerHTML = `<a class="pgshot" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" title="Open the page"><img src="${safeImg(saved.pic)}" alt="A picture of their page"></a>${foot('Saved picture from ' + shortDate(saved.at) + ', not live · <button class="linkbtn" data-act="pageagain">Show the live page</button>')}`;
     return;
   }
-  if (!auto && !force) { box.innerHTML = `<button class="btn" data-act="pageagain" style="align-self:flex-start">${ic('eye', 16)} Show their page</button>${foot('Loads the page in a small window here and keeps a small picture of it.')}`; return; }
-  if (!/^https?:/i.test(c.url || '')) { box.innerHTML = '<div class="pgwait">This copy has no page link.</div>'; return; }
-  if (!(await allowFraming())) { box.innerHTML = `<div class="pgwait">Your browser can't show pages here. <a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">Open the page</a> instead.</div>`; return; }
+  if (!auto && !force) { box.innerHTML = `<button class="btn" data-act="pageagain" style="align-self:flex-start">${ic('eye', 16)} Show their page</button>${foot('Loads their live page in a small window here.')}`; return; }
+  if (!hasLink) { box.innerHTML = '<div class="pgwait">This copy has no page link.</div>'; return; }
+  if (!(await allowFraming())) { box.innerHTML = `<div class="pgwait">Your browser won't show their page inside PageProof. ${pgOpenLink(c)}</div>`; return; }
   if ($id('pgbox') !== box) return;
   pageBusy = id;
-  box.innerHTML = `<div class="pglive" tabindex="0" aria-label="Their page, scroll with the arrow keys"><iframe id="pgframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" loading="eager" title="Their page, live" src="${safeUrl(c.url)}"></iframe><div class="pgcover" id="pgcover">Loading their page…</div></div>${foot('This is their page, live. Scroll inside it to look around.')}`;
+  const savedNote = saved && saved.pic ? ` · <button class="linkbtn" data-act="pagesaved">Saved picture (${shortDate(saved.at)})</button>` : '';
+  box.innerHTML = `<div class="pglive" tabindex="0" aria-label="Their page, scroll with the arrow keys"><iframe id="pgframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" loading="eager" title="Their page, live" src="${safeUrl(c.url)}"></iframe><div class="pgcover" id="pgcover">Loading their page…</div></div>${foot(`Their page, live. Scroll inside it to look around. · <a class="linkbtn" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">Open in a new tab</a>${savedNote}`)}`;
   const f = $id('pgframe'), live = box.querySelector('.pglive');
   const scale = live.clientWidth / 1280;
   f.style.transform = `scale(${scale})`; live.style.height = Math.round(800 * scale) + 'px';
   let done = false;
-  const giveUp = setTimeout(() => { if (!done && $id('pgframe') === f) { $id('pgcover').innerHTML = 'Still loading. Some sites are slow, or will not show here.'; } }, 20000);
+  // Slow or refusing sites: say so plainly, with a way to open the page itself.
+  const giveUp = setTimeout(() => {
+    const cover = live.querySelector('.pgcover');
+    if (!done && f.isConnected && cover) cover.innerHTML = `<div>This site is slow, or won't show inside PageProof.<br><br>${pgOpenLink(c)}</div>`;
+  }, 20000);
   f.addEventListener('load', () => {
-    if ($id('pgframe') !== f) return;
-    const cover = $id('pgcover'); if (cover) cover.remove();
-    // Give pictures on their page a moment, then keep one small picture of it.
+    if (!f.isConnected) return;
+    clearTimeout(giveUp);
+    const cover = live.querySelector('.pgcover'); if (cover) cover.remove();
+    if (saved && saved.pic && !force) { done = true; return; }   // a record is already kept
+    // Give pictures on their page a moment, then keep one small picture of it as a record.
+    // The live page stays where it is.
     setTimeout(async () => {
-      if (done || $id('pgframe') !== f || document.hidden) return;
-      done = true; clearTimeout(giveUp);
+      if (done || !f.isConnected || document.hidden) return;
+      done = true;
       try {
         const pic = await snapFrame(f);
-        if (pic) await FC.pages.put(id, { pic, at: new Date().toISOString() });
+        const at = new Date().toISOString();
+        if (pic) {
+          await FC.pages.put(id, { pic, at });
+          const sp = live.parentNode && live.parentNode.querySelector('.pgfoot .faint');
+          if (sp && !sp.querySelector('[data-act="pagesaved"]')) sp.insertAdjacentHTML('beforeend', ` · <button class="linkbtn" data-act="pagesaved">Saved picture (${shortDate(at)})</button>`);
+        }
       } catch (e) { /* the live view is still there */ }
       if (pageBusy === id) pageBusy = '';
     }, 2500);
@@ -183,6 +232,7 @@ async function snapFrame(f) {
 }
 Object.assign(ACTS, {
   pageagain: () => ppPagePic(true),
+  pagesaved: () => ppPagePic(false, true),
   pageauto: async (v, el) => { await api.storage.local.set({ fcPageAuto: !!el.checked }); if (el.checked) ppPagePic(); },
 });
 
