@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/Site lists$/.test(s.h1) && s.find, 'Site lists: the title says Settings › Site lists, with Find a setting');
   ok(s.dl.join('|') === 'Site popularity list|Known bad site lists' && s.dlBtns === 2, 'The two lists PageProof downloads sit on top, each with Download now');
   ok(s.tabs.length === 6 && /^Hidden 4$/.test(s.tabs[0]) && /^Approved for every client 1$/.test(s.tabs[1]) && /^Social sites \d+$/.test(s.tabs[5]) && s.on === 'hidden', 'Six tabs in one line, each with its count: ' + s.tabs.join(' · '));
-  ok(s.cmd.join('|') === 'Hide a site|Add from a file|Download list|Take out a file’s sites' && s.main === 1 && s.kinds.join('|') === 'All kinds|Whole site|Sub-site|Account or part|Ending', 'One command line: Hide a site (the one blue button), Add from a file, Download list, Take out a file’s sites, and a kinds list');
+  ok(s.cmd.join('|') === 'Hide a site|Add from a file|Download list|Export all lists|Take out a file’s sites' && s.main === 1 && s.kinds.join('|') === 'All kinds|Whole site|Sub-site|Account or part|Ending', 'One command line: Hide a site (the one blue button), Add from a file, Download list, Export all lists, Take out a file’s sites, and a kinds list');
   ok(s.head.join('|') === 'Site or account|What it covers|Added' && s.rows.join(' ; ') === '.gov / Ending / You ; news.bigsite.com / Sub-site / You ; x.com/examplenews / Account or part / You ; patch.com / Whole site / You', 'The list: newest first, each with what it covers and who added it');
   ok(/Showing 4 of 4/.test(s.foot) && s.old === 0, 'The foot says Showing 4 of 4; the old table is gone');
   // hide a site from the box
