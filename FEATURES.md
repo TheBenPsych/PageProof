@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.98.0** (1 Dec 2026).
+Last updated: version **4.99.0** (1 Dec 2026).
 
 ---
 
@@ -72,6 +72,8 @@ Last updated: version **4.98.0** (1 Dec 2026).
 - **Register in time.** Home lists photos with copies, no registration number yet, whose 3-month window closes in the next 14 days, by client. (4.92)
 - **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
 - **Case binder (PDF).** In All evidence › Group: Case number, one button makes an exhibit list for the lawyer: every pack as Exhibit A, B, C… with address, capture time, Capture ID, zip fingerprint and timestamps, then one page per exhibit with the first screen and both photos. (4.95)
+- **The picture's own page in the pack.** A capture from a copy also saves image-url.pdf and the picture itself, fingerprinted and timestamped. (4.99)
+- **Evidence reports get trusted timestamps.** A "_timestamps.zip" next to each report holds the report, its fingerprints and the trusted timestamps. (4.99)
 
 ## 3. Look closer at pictures
 
@@ -205,6 +207,8 @@ Last updated: version **4.98.0** (1 Dec 2026).
 - **3-year time limit.** A Stolen copy not sent to legal gets a red "3-year limit" tag in its last 6 months (counted from the day PageProof found it), and Home warns. (4.95)
 - **Sites start open.** Grouped by site or owner, every group starts open; click a heading to fold it. (4.96.13)
 - **Stolen before filter covers sites too.** The quick filter shows exact pages on your list and copies on sites stolen from before; its number matches the tab you are on. (4.96.14)
+- **Claim strength on every row.** 1 to 5 dots with the reasons in words; the sort "Best claims first" uses them. (4.99)
+- **Maybe pile as a picture grid.** One at a time › Maybe pile shows 18 Maybes at once: click the real copies, one button removes the rest (Undo works). (4.99)
 
 ## 6. Social media accounts
 
@@ -264,6 +268,7 @@ Last updated: version **4.98.0** (1 Dec 2026).
 - **Counts that add up.** Client headings name weak Maybes apart, quick filter numbers follow the search and filters, and evidence reports are never cut at 2,000. (4.95)
 - **Keyboard folds.** "More from" rows, client headings, Settings switches and the live page in One at a time all work with Tab, Enter and the arrow keys. (4.95)
 - **The pop-up opens at once.** Its numbers are kept until something changes, and To capture counts the same copies as Home. (4.96.15)
+- **Training round.** 20 made-up copies to practise on, then where you differ from the trainer and why. On/off in Settings › Backups and team. (4.99)
 
 ## 9. Safety nets
 
@@ -502,3 +507,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.97 | 1 Dec | Every shoot gets a first look; Pause for a while; Pause for a while |
 | 4.97.1 | 1 Dec | Fix: Faster Copies found redraws, finished searches free memory |
 | 4.98 | 1 Dec | Credit search full check; A Maybe says why; Where each client sells; Whole library check; Credit search full check |
+| 4.99 | 1 Dec | Claim strength on every row; Maybe pile as a picture grid; The picture's own page in the pack, and timestamped reports; Training round |
