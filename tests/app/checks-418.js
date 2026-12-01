@@ -111,8 +111,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(() => /Backup to Google Drive/.test(document.body.textContent) && /Team lists/.test(document.body.textContent)), 'Is everything working shows backup and team lights');
   await page.goto(url('app.html#moving')); await page.waitForTimeout(1000);
   ok(await page.evaluate(() => location.hash === '#backups' && document.getElementById('sxMoving').open && document.querySelectorAll('#sxMoving .sx-steps > li').length === 3), 'Moving to a new computer opens as a fold on Backups and team, with 3 steps');
-  await page.evaluate(() => { state.setup = 2; location.hash = 'setup'; }); await page.waitForTimeout(1500);
-  ok(await page.evaluate(() => /Step 3 of \d+/.test(document.body.textContent) && /Back up and share/.test(document.body.textContent) && !!document.querySelector('[data-act="teamcopy"]') && document.querySelectorAll('.dmenu').length >= 2), 'setup step 3 is Back up and share with the team guide and pictures');
+  await page.evaluate(() => { state.setup = SETUP.findIndex(x => x.drive) + 1; location.hash = 'setup'; }); await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => /Step 4 of \d+/.test(document.body.textContent) && /Back up and share/.test(document.body.textContent) && !!document.querySelector('[data-act="teamcopy"]') && document.querySelectorAll('.dmenu').length >= 2), 'setup step 4 is Back up and share with the team guide and pictures');
 
   // Google Drive stops answering
   await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); const my = await root.getDirectoryHandle('My Drive'); await my.removeEntry('PageProof Team', { recursive: true }); await PP_SYNC.sync(); });

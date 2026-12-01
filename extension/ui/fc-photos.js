@@ -35,7 +35,7 @@ async function csBody(s, nav) {
     <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
       <li>Download it from <a href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">google.com/drive/download</a> and run the installer.</li>
       <li>Sign in with your work Google account.</li>
-      <li>Open File Explorer. You should see a new drive called <b>Google Drive (G:)</b> with <b>Shared drives</b> inside it.</li>
+      <li>Open File Explorer. You should see a new drive called <b>Google Drive</b> (usually <b>G:</b> or <b>H:</b>) with <b>My Drive</b> and <b>Shared drives</b> inside it.</li>
     </ol>
     <div class="banner info" style="padding:10px 12px;font-size:14px"><span>Already have it? Click Next.</span></div>${nav(false, 'csgo')}`;
   else if (s === 1) body = `<h2>2. Set Drive to stream files</h2>

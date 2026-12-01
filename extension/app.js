@@ -1020,6 +1020,26 @@ const SETUP = [
   async () => { const s = await RS_DOCS.state(); return `<h2 style="font-size:24px">Where should PageProof keep its lists?</h2>
     <p class="muted" style="margin:0">Your hidden sites, copies found and settings are kept as small text files in Documents › PageProof, so they survive updates and reinstalls.</p>
     ${s === 'granted' ? `<span class="tag ok" style="align-self:flex-start">${ic('check', 13, 3)} Folder ready</span>${(state.backup = await FC.readBackup()) ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Found your PageProof settings from ${fmtDate(state.backup.saved)}</b><br><span class="muted">Your name, clients, flags, countries shown and copies found. Bring them back?</span></span><button class="btn primary" data-act="surestore">Bring them back</button></div>` : ''}` : s === 'prompt' ? `<button class="btn primary" style="align-self:flex-start" data-act="docsallow">Allow PageProof to use it</button>` : `<button class="btn primary" style="align-self:flex-start" data-act="docschoose">Pick Documents</button><span class="faint" style="font-size:13px">In the window that opens, click Documents, then Select Folder. If Chrome says it can't use Documents, make a new folder called PageProof inside it and pick that.</span>`}`; },
+  // 4.101.x (Ben): Google Drive for desktop comes right after Documents, before any step that
+  // picks a Google Drive folder (Back up and share, Pick your clients): without it, Google Drive
+  // and Shared drives aren't in the folder window at all. The browser can't look at drive letters
+  // by itself, so "Check that Drive is installed" opens the folder window once: picking Google
+  // Drive (or My Drive / Shared drives) passes; anything else says "Install Google Drive first".
+  Object.assign(async () => {
+    const ok = await suDriveSeen();
+    return `<h2 style="font-size:24px">Install Google Drive for desktop</h2>
+    <p class="muted" style="margin:0">Do this first. The next steps pick folders in Google Drive (your backup and your clients' photos), and those folders only show up on this computer once Drive for desktop is installed and signed in.</p>
+    ${(await csBody(0, () => '')).replace(/<h2>1\. Install Google Drive for desktop<\/h2>\s*<p[^]*?<\/p>/, '<b>1. Install it</b>').replace(/<div class="banner info"[^]*?<\/div>/, '')}
+    ${(await csBody(1, () => '')).replace(/<h2>2\. Set Drive to stream files<\/h2>/, '<b style="margin-top:6px">2. Set it to stream files</b>')}
+    <div class="ppchk" id="suDrive"><div class="row"><b>3. Check that Drive is installed</b>${ok ? `<span class="tag ok" style="margin-left:auto">${ic('check', 13, 3)} Google Drive found${ok.label ? ' (' + esc(ok.label) + ')' : ''}</span>` : ''}</div>
+      ${ok ? '<span class="muted" style="font-size:13.5px">All set. Click Next.</span>' : `<span class="muted" style="font-size:13.5px">Press the button. In the window that opens, click <b>Google Drive</b> on the left (it has a drive letter, usually <b>G:</b> or <b>H:</b>), then <b>Select Folder</b>. PageProof only looks at the folder names, nothing is read or changed. If the browser asks, press <b>View files</b> (or Allow).</span>
+      <div class="row" style="gap:8px"><button class="btn primary" data-act="sudrive">${ic('files', 16)} Check that Drive is installed</button></div>`}
+      ${state.suDriveErr ? `<div class="banner bad" role="alert" style="padding:10px 12px;margin:0;font-size:14px"><span>${state.suDriveErr}</span></div>` : ''}</div>`;
+  }, { wide: true, drive: true, extra: '<button class="btn ghost" data-act="setup" data-v="skipdrive" title="Backups and your clients\' photos need Google Drive. You can connect them later from Home.">Skip Google Drive for now</button>', next: async () => {
+    if (await suDriveSeen()) return true;
+    state.suDriveErr = '<b>Install Google Drive first.</b> Follow steps 1 and 2 above, then press Check that Drive is installed. Only capturing pages? Press Skip Google Drive for now.';
+    return false;
+  } }),
   Object.assign(async () => {
     const h = await ppHardware(), L = h.limits, me = h.level;
     const card = lv => { const x = ppHwLimits(lv, 8, 16), y = lv === me ? L : x;
@@ -1044,9 +1064,6 @@ const SETUP = [
   Object.assign(async () => `<h2 style="font-size:24px">How your photo folders should look</h2>
     <p class="muted" style="margin:0">PageProof works out each client, the year and the registration number from the folder names in the shared Google Drive. Set them up like this and it all works by itself. Other layouts still work; this is just the easiest.</p>
     ${ppFolderGuide()}`, { wide: true, photos: true, nextLabel: 'Got it' }),
-  Object.assign(async () => `<h2 style="font-size:24px">Google Drive for desktop</h2>
-    ${(await csBody(0, () => '')).replace(/<h2>1\. Install Google Drive for desktop<\/h2>/, '<b>1. Install it</b>')}
-    ${(await csBody(1, () => '')).replace(/<h2>2\. Set Drive to stream files<\/h2>/, '<b style="margin-top:6px">2. Set it to stream files</b>')}`, { wide: true, photos: true }),
   Object.assign(async () => (await csBody(2, () => '')).replace(/<h2>3\. Pick your clients<\/h2>/, '<h2 style="font-size:24px">Pick your clients</h2>'),
     { wide: true, photos: true, pick: true, next: async () => {
       if (!(state.csPick || new Set()).size && !(await FC.extraHandles()).length) { toast('Tick at least one client folder, or press Skip photos for now.'); return false; }
@@ -1064,6 +1081,37 @@ const SETUP = [
     </div>
     ${(await FC.drive()).done ? '' : '<p class="faint" style="margin:0;font-size:13px;text-align:center">Photos not connected yet. Home has a Connect them button whenever you\'re ready.</p>'}`
 ];
+// Has Google Drive for desktop been seen on this computer? Yes once the check above passed, or
+// when a Google Drive folder (photos or backup) is already linked, for example after a reinstall.
+async function suDriveSeen() {
+  const s = (await api.storage.local.get('ppDriveSeen')).ppDriveSeen;
+  if (s) return s;
+  try { if ((await FC.drive()).done || await FC.rootHandle()) return { label: '' }; } catch (e) { /* not linked */ }
+  return null;
+}
+// Does a picked folder look like Google Drive for desktop? Its drive (holds My Drive or Shared
+// drives), or one of those two folders, or a folder inside a shared drive's own list.
+const SU_DRIVE_NAMES = /^(my drive|shared drives|google drive|other computers)$/i;
+async function suLooksLikeDrive(dir) {
+  if (SU_DRIVE_NAMES.test(dir.name)) return true;
+  try {
+    const seen = await RS_LATE((async () => { let n = 0; for await (const [name, h] of dir.entries()) { if (h.kind === 'directory' && /^(my drive|shared drives)$/i.test(name)) return true; if (++n > 400) break; } return false; })().catch(() => false), 8000, false);
+    return !!seen;
+  } catch (e) { return false; }
+}
+ACTS.sudrive = async () => {
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'pageproof-drivecheck', mode: 'read' }); }
+  catch (e) { if (e && e.name === 'AbortError') { state.suDriveErr = 'No folder picked. Don\'t see <b>Google Drive</b> on the left of the folder window? Then it isn\'t installed yet: <b>install Google Drive first</b> (step 1), sign in, and try again.'; return render(true); } state.suDriveErr = 'The browser didn\'t open that folder (' + esc(e && e.message || e) + '). Pick <b>Google Drive</b> itself, the drive with My Drive and Shared drives inside.'; return render(true); }
+  if (await suLooksLikeDrive(dir)) {
+    state.suDriveErr = '';
+    await api.storage.local.set({ ppDriveSeen: { at: Date.now(), label: /^google drive$/i.test(dir.name) ? '' : dir.name } });
+    toast('Google Drive for desktop is installed');
+  } else {
+    state.suDriveErr = `<b>Install Google Drive first.</b> "${esc(dir.name)}" isn't Google Drive: it has no My Drive or Shared drives inside. If there is no <b>Google Drive</b> in the folder window, Drive for desktop isn't installed or signed in yet (steps 1 and 2).`;
+  }
+  render(true);
+};
 V.setup = async () => {
   const step = SETUP[state.setup], n = SETUP.length, last = state.setup === n - 1;
   const body = await step();
@@ -1072,7 +1120,7 @@ V.setup = async () => {
     <div class="wdots" aria-hidden="true">${SETUP.map((_, i) => `<i class="${i <= state.setup ? 'on' : ''}"></i>`).join('')}</div>
     ${last ? '' : `<div class="eyebrow" style="margin:0">Step ${state.setup + 1} of ${n}${step.photos ? ' · Your clients\' photos' : ''}</div>`}
     ${body}
-    <div class="row" style="gap:8px;margin-top:6px">${state.setup > 0 ? '<button class="btn" data-act="setup" data-v="-1">Back</button>' : ''}${step.photos ? '<button class="btn ghost" data-act="setup" data-v="skipphotos" title="Only capturing pages? You can connect the photos later from Home.">Skip photos for now</button>' : ''}<button class="btn primary" style="margin-left:auto" data-act="setup" data-v="${last ? 'done' : '1'}">${state.setup === 0 ? 'Start' : last ? 'Open PageProof' : step.nextLabel || 'Next'}</button></div>
+    <div class="row" style="gap:8px;margin-top:6px">${state.setup > 0 ? '<button class="btn" data-act="setup" data-v="-1">Back</button>' : ''}${step.photos ? '<button class="btn ghost" data-act="setup" data-v="skipphotos" title="Only capturing pages? You can connect the photos later from Home.">Skip photos for now</button>' : ''}${step.extra || ''}<button class="btn primary" style="margin-left:auto" data-act="setup" data-v="${last ? 'done' : '1'}">${state.setup === 0 ? 'Start' : last ? 'Open PageProof' : step.nextLabel || 'Next'}</button></div>
   </section></div>`;
 };
 V.setup.noAutoRedraw = true;
@@ -1208,6 +1256,8 @@ async function act(a, v, el) {
     if (n) await setName(n.value.trim());
     if (v === 'done') { await api.storage.local.set({ ppSetupDone: true, ppSeenVersion: VERSION, ppReconnectVer: VERSION }); state.setup = 0; location.hash = 'home'; if (!(await api.storage.local.get('ppTourDone')).ppTourDone) setTimeout(() => act('tour'), 300); return; }
     if (v === 'skipphotos') { state.setup = SETUP.length - 1; return render(true); }
+    // No Google Drive yet: skip Back up and share too (it needs Drive), on to the computer step.
+    if (v === 'skipdrive') { state.suDriveErr = ''; state.setup = Math.min(SETUP.length - 1, SETUP.findIndex(x => x.drive) + 2); return render(true); }
     const step = SETUP[state.setup];
     if (v === '1' && step.next) {
       if (el) el.disabled = true;

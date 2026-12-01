@@ -27,7 +27,30 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const n = await page.evaluate(() => SETUP.length);
   ok(n === 9, 'setup has 9 steps (' + n + ')');
   ok(/Step 1 of 9/.test(await page.textContent('.wiz')), 'each step says Step N of 9');
-  await next(); await next(); await next();
+  await next(); await next();
+  // 4.101.x: Google Drive for desktop comes right after Documents, before any step that picks a
+  // Google Drive folder (Back up and share, Pick your clients).
+  ok(/Install Google Drive for desktop/.test(await h2()) && /Stream files/.test(await page.textContent('.wiz')) && /Step 3 of 9/.test(await page.textContent('.wiz')), 'step 3 is Install Google Drive for desktop (install, stream, check)');
+  const order = await page.evaluate(() => { const d = SETUP.findIndex(x => x.drive), b = SETUP.findIndex(x => x.pick); return { d, b, n: SETUP.length }; });
+  ok(order.d === 2 && order.b > order.d, 'the Drive step comes before Back up and share and Pick your clients ' + JSON.stringify(order));
+  await next();
+  ok(/Install Google Drive for desktop/.test(await h2()) && /Install Google Drive first/.test(await page.textContent('#suDrive')), 'Next before the Drive check stays and says Install Google Drive first');
+  // Picking a folder that isn't Google Drive (no My Drive / Shared drives inside) is refused.
+  await page.evaluate(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Not drive', { create: true }); });
+  await page.click('[data-act="sudrive"]'); await page.waitForTimeout(800);
+  ok(/Install Google Drive first/.test(await page.textContent('#suDrive')) && /"Not drive" isn't Google Drive/.test(await page.textContent('#suDrive')), 'a folder that is not Google Drive says Install Google Drive first');
+  // Cancelling the window (no Google Drive to click) says the same.
+  await page.evaluate(() => { window.showDirectoryPicker = async () => { const e = new Error('cancel'); e.name = 'AbortError'; throw e; }; });
+  await page.click('[data-act="sudrive"]'); await page.waitForTimeout(800);
+  ok(/install Google Drive first/i.test(await page.textContent('#suDrive')), 'closing the folder window says install Google Drive first');
+  // The drive itself (holds Shared drives) passes.
+  await page.evaluate(() => { window.showDirectoryPicker = async () => navigator.storage.getDirectory(); });
+  await page.click('[data-act="sudrive"]'); await page.waitForTimeout(800);
+  ok(/Google Drive found/.test(await page.textContent('#suDrive')) && !/Install Google Drive first/.test(await page.textContent('#suDrive')), 'picking Google Drive passes the check');
+  await page.evaluate(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Shared drives'); });
+  await next();
+  ok(/Back up and share/.test(await h2()), 'Back up and share comes after the Drive step');
+  await next();
   const comp = await page.textContent('.wiz');
   ok(/What this computer can do/.test(await h2()) && /photo checks? at once/.test(comp) && /search tabs? at once/.test(comp) && /for the daily batch/.test(comp), 'computer step says what this computer can do');
   ok(await page.evaluate(() => document.querySelectorAll('.hwlv').length === 3 && document.querySelectorAll('.hwlv.me').length === 1), 'Light / Normal / Strong side by side, this computer marked');
@@ -37,9 +60,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await next();
   ok(/How your photo folders should look/.test(await h2()) && /VA 2-123-456/.test(await page.textContent('.fltree')) && /client_info_ignore\.txt/.test(await page.textContent('.wiz')), 'folder guide step shows the layout, the number and what is skipped');
   await next();
-  ok(/Google Drive for desktop/.test(await h2()) && /Stream files/.test(await page.textContent('.wiz')), 'Drive install and streaming in one step');
-  await next();
-  ok(/Pick your clients/.test(await h2()), 'folder-ticking step is inside setup');
+  ok(/Pick your clients/.test(await h2()), 'folder-ticking step is inside setup, right after the folder guide');
   await next();
   ok(/Pick your clients/.test(await h2()), 'Next with nothing ticked stays on the step');
   await page.click('[data-act="cspick"]'); await page.waitForTimeout(1500);
@@ -55,9 +76,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await next(); await page.waitForTimeout(800);
   ok(/Two things to keep it handy/.test(await h2()) && await page.evaluate(async () => (await FC.drive()).done === true && location.hash === '#setup'), 'Start searching connects the photos and stays in setup for the last step');
   // Skip photos for now jumps to the end.
-  await page.evaluate(() => { state.setup = 4; render(true); }); await page.waitForTimeout(800);
+  await page.evaluate(() => { state.setup = SETUP.findIndex(x => x.photos); render(true); }); await page.waitForTimeout(800);
   await page.click('[data-v="skipphotos"]'); await page.waitForTimeout(800);
   ok(/Two things to keep it handy/.test(await h2()), 'Skip photos for now goes to the last step');
+  // Skip Google Drive for now: past Back up and share (it needs Drive) to the computer step.
+  await page.evaluate(() => { state.setup = 2; render(true); }); await page.waitForTimeout(800);
+  await page.click('[data-v="skipdrive"]'); await page.waitForTimeout(800);
+  ok(/What this computer can do/.test(await h2()), 'Skip Google Drive for now goes to the computer step');
   // Connect your photos (outside setup) uses the same folder check.
   await page.evaluate(() => { state.cs = 3; state.csCheck = null; state.csClients = [{ name: 'Client C', searching: true }]; location.hash = 'connect'; }); await page.waitForTimeout(2500);
   ok(/Check your folders and start/.test(await page.textContent('.wiz')) && /No year folders/.test(await page.textContent('.ckbox')), 'Connect your photos step 4 shows the folder check');
