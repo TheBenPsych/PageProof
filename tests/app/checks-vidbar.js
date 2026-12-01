@@ -22,7 +22,7 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
     }
     r.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:#fff">
       <div style="height:80px">header</div>
-      <article><div style="position:relative;width:468px;height:585px;margin-left:100px">
+      <article><div style="position:relative;width:468px;height:585px;margin-left:300px">
         <video id="v" src="https://www.instagram.com/clip.webm" muted autoplay loop playsinline style="width:468px;height:585px;object-fit:cover;display:block"></video>
         <div id="cover" style="position:absolute;inset:0"></div>
         <button id="igmute" style="position:absolute;right:12px;bottom:12px;width:28px;height:28px;border-radius:50%">M</button></div></article>
@@ -43,6 +43,9 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   page.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
   const V = fn => page.evaluate(fn);
   const shown = () => V(() => { const b = document.querySelector('pageproof-vidbar'); return !!b && b.style.display === 'block'; });
+  // Where the panel's parts are: 236 px wide, 12 px left of the video, centred on it (180 px tall);
+  // seek line 76 px from its top, first button row 109 px, play button 30 px from its left.
+  const P = { left: 300 - 12 - 236, top: 80 + 585 / 2 - 90 };
   await page.goto('https://www.instagram.com/reel/TESTCODE1/');
   await page.waitForTimeout(2000);
 
@@ -52,11 +55,11 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
 
   // ---- 2. the bar shows only while the mouse is over the video
   ok(!(await shown()), 'no bar before the mouse is over the video');
-  await page.mouse.move(330, 300); await page.waitForTimeout(300);
+  await page.mouse.move(530, 300); await page.waitForTimeout(300);
   ok(await shown(), 'the bar shows with the mouse over the video (under a see-through cover)');
   const pos = await V(() => { const r = document.querySelector('pageproof-vidbar').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); });
-  ok(pos === '100,80,468,585', 'the bar sits exactly on the video: ' + pos);
-  await page.screenshot({ path: path.join(require('os').tmpdir(), 'vidbar.png'), clip: { x: 100, y: 80, width: 468, height: 585 } });
+  ok(pos === '300,80,468,585', 'the bar sits exactly on the video: ' + pos);
+  await page.screenshot({ path: path.join(require('os').tmpdir(), 'vidbar.png'), clip: { x: 0, y: 80, width: 800, height: 585 } });
 
   // ---- 3. keys: Space plays, a full stop steps one frame (and pauses), 5 jumps to 50%
   await page.keyboard.press(' '); await page.waitForTimeout(900);
@@ -66,15 +69,18 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   ok(ig.clicks === 1 && ig.muted, 'on a Reel, play goes through Instagram\'s own player (so its play button agrees), and the sound is left to Instagram: ' + JSON.stringify(ig));
   const hit = await V(() => { const b = igmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
   ok(hit === 'igmute', 'Instagram\'s own mute button is not covered by the bar: ' + hit);
+  // The panel sits in the empty space left of the video (Ben's pick, 2026-12-01): nothing of the video is covered.
+  const side = await V(() => ({ out: document.elementFromPoint(150, 80 + 292).tagName, top: document.elementFromPoint(320, 100).id, mid: document.elementFromPoint(320, 80 + 292).id }));
+  ok(side.out === 'PAGEPROOF-VIDBAR' && side.top === 'cover' && side.mid === 'cover', 'the panel sits left of the video and covers none of it: ' + JSON.stringify(side));
   // Our bar's own play / pause button (Ben 2026-12-01: it did nothing on Instagram).
-  const igBtn = await V(() => { const r = v.getBoundingClientRect(); return { x: r.left + 10 + 15, y: r.top + 8 + 15 }; });
+  const igBtn = { x: P.left + 30, y: P.top + 109 };
   await page.mouse.move(igBtn.x, igBtn.y); await page.mouse.click(igBtn.x, igBtn.y); await page.waitForTimeout(1200);
   const ipa = await V(() => ({ paused: v.paused, wants: igWantsPlay }));
   ok(ipa.paused && !ipa.wants, 'on Instagram our bar\'s pause button pauses through Instagram\'s player: ' + JSON.stringify(ipa));
   await page.mouse.click(igBtn.x, igBtn.y); await page.waitForTimeout(1200);
   const ipl = await V(() => ({ paused: v.paused, wants: igWantsPlay }));
   ok(!ipl.paused && ipl.wants, 'on Instagram our bar\'s play button plays, and it keeps playing: ' + JSON.stringify(ipl));
-  await page.mouse.move(330, 300);
+  await page.mouse.move(530, 300);
   await page.keyboard.press('5'); await page.keyboard.press('.'); await page.waitForTimeout(400);
   const k2 = await V(() => ({ paused: v.paused, t: v.currentTime }));
   ok(k2.paused && k2.t > 2.95 && k2.t < 3.2, '5 jumps to the middle, a full stop pauses one frame on: ' + JSON.stringify(k2));
@@ -84,29 +90,29 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(200);
   ok((await V(() => v.currentTime)) < 0.05, '← goes back 5 seconds (stops at 0)');
   // keys are left alone while typing a comment
-  await page.click('#comment'); await page.mouse.move(330, 300); await page.keyboard.press('5'); await page.waitForTimeout(200);
+  await page.click('#comment'); await page.mouse.move(530, 300); await page.keyboard.press('5'); await page.waitForTimeout(200);
   const typed = await V(() => ({ val: document.getElementById('comment').value, t: v.currentTime }));
   ok(typed.val === '5' && typed.t < 0.05, 'typing a comment is never taken as a video key: ' + JSON.stringify(typed));
   await page.mouse.click(30, 30);
 
   // ---- 4. the seek bar: a click in the middle of the line goes to the middle
-  await page.mouse.move(330, 300); await page.waitForTimeout(200);
-  await page.mouse.click(100 + 234, 80 + 53); await page.waitForTimeout(300);
+  await page.mouse.move(530, 300); await page.waitForTimeout(200);
+  await page.mouse.click(P.left + 118, P.top + 76); await page.waitForTimeout(300);
   const sk = await V(() => v.currentTime);
   ok(sk > 2.6 && sk < 3.4, 'clicking the middle of the seek bar goes to the middle: ' + sk.toFixed(2));
 
   // ---- 5. stop at the end: a looping video stops on its last frame
   await V(() => { v.currentTime = v.duration - 0.8; });
-  await page.mouse.move(331, 300); await page.keyboard.press('k'); await page.waitForTimeout(2200);
+  await page.mouse.move(531, 300); await page.keyboard.press('k'); await page.waitForTimeout(2200);
   const e = await V(() => ({ paused: v.paused, t: v.currentTime, d: v.duration, loop: v.loop }));
   ok(e.paused && e.t > e.d - 0.4 && !e.loop, 'the video stops at the end instead of starting again: ' + JSON.stringify(e));
 
   // ---- 6. a capture is running: the bar is hidden, and it is never in the HTML backup
   await V(() => document.documentElement.appendChild(document.createElement('pageproof-progress')));
-  await page.mouse.move(335, 310); await page.waitForTimeout(300);
+  await page.mouse.move(535, 310); await page.waitForTimeout(300);
   ok(!(await shown()), 'while PageProof captures, the bar is hidden');
   await V(() => document.querySelector('pageproof-progress').remove());
-  await page.mouse.move(330, 300); await page.waitForTimeout(300);
+  await page.mouse.move(530, 300); await page.waitForTimeout(300);
   ok(await shown(), 'after the capture the bar comes back');
   const src = fs.readFileSync(path.join(__dirname, '../../extension/content.js'), 'utf8');
   ok(/querySelectorAll\('pageproof-vidbar/.test(src) && /__ppVid\.hold\(true\)/.test(src), 'the capture holds the bar and takes it out of the HTML copy');
@@ -118,7 +124,7 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   ok(rows.join() === 'true,true,true,true', 'Settings › General has the four video switches, all on: ' + rows.join());
   await app.evaluate(() => { const e = document.getElementById('sVid'); e.checked = false; e.dispatchEvent(new Event('change')); });
   await app.waitForTimeout(400);
-  await page.bringToFront(); await page.mouse.move(10, 10); await page.mouse.move(330, 300); await page.waitForTimeout(400);
+  await page.bringToFront(); await page.mouse.move(10, 10); await page.mouse.move(530, 300); await page.waitForTimeout(400);
   ok(!(await shown()), 'with Video controls off, no bar shows');
   await app.evaluate(() => chrome.storage.local.set({ ppVideo: { on: true, end: true, wait: true, keys: true } }));
 
@@ -142,8 +148,8 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   const draft = await app.evaluate(() => { const f = document.querySelector('#view iframe.tool'); try { return (f.contentDocument.body.innerText.match(/instagram_reel_TESTCODE1[^\n]*/g) || []).length; } catch (e) { return 'no frame: ' + e.message; } });
   ok(draft >= 1, 'Search this frame opens New search with the frame in it: ' + JSON.stringify(draft));
 
-  // ---- Facebook Reels: Facebook's mute button is top left, so the bar sits along the bottom there,
-  // and our play button goes through Facebook's own player like on Instagram (Ben, 2026-12-01).
+  // ---- Facebook Reels, in a window with no room left of the video: the panel sits just inside the
+  // video's left edge, clear of Facebook's top-left mute; play goes through Facebook's own player.
   await ctx.route('https://www.facebook.com/**', r => {
     const u = r.request().url();
     if (u.endsWith('/clip.webm')) return r.fulfill({ status: 200, contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: CLIP });
@@ -170,13 +176,13 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   await fb.mouse.move(330, 300); await fb.waitForTimeout(400);
   const fhit = await fb.evaluate(() => { const b = fbmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
   ok(fhit === 'fbmute', 'Facebook\'s own mute button (top left) is not covered by the bar: ' + fhit);
-  const fbot = await fb.evaluate(() => document.elementFromPoint(330, 80 + 585 - 20).tagName);
-  ok(fbot === 'PAGEPROOF-VIDBAR', 'on Facebook the bar sits along the bottom of the video: ' + fbot);
+  const fin = await fb.evaluate(() => ({ edge: document.elementFromPoint(130, 80 + 292).tagName, bottom: document.elementFromPoint(330, 80 + 585 - 20).id }));
+  ok(fin.edge === 'PAGEPROOF-VIDBAR' && fin.bottom === 'cover', 'with no room beside it, the panel sits just inside the video\'s left edge: ' + JSON.stringify(fin));
   await fb.keyboard.press(' '); await fb.waitForTimeout(900);
   const fp = await fb.evaluate(() => ({ paused: v.paused, clicks: fbClicks }));
   ok(!fp.paused && fp.clicks === 1, 'on a Facebook Reel, play goes through Facebook\'s own player and keeps playing: ' + JSON.stringify(fp));
   // Our bar's own buttons (Ben: play and pause on the bar did nothing / pause did nothing).
-  const fbBtn = () => fb.evaluate(() => { const r = v.getBoundingClientRect(); return { x: r.left + 10 + 15, y: r.bottom - 8 - 15 }; });
+  const fbBtn = async () => ({ x: 100 + 10 + 30, y: 80 + 585 / 2 - 90 + 109 });
   let bp = await fbBtn(); await fb.mouse.move(bp.x, bp.y); await fb.mouse.click(bp.x, bp.y); await fb.waitForTimeout(1200);
   const fpa = await fb.evaluate(() => ({ paused: v.paused, wants: fbWantsPlay }));
   ok(fpa.paused && !fpa.wants, 'on Facebook our bar\'s pause button pauses, and it stays paused: ' + JSON.stringify(fpa));
