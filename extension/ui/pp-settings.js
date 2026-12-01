@@ -326,13 +326,15 @@ V.backups = async () => {
   // Team lists
   let team = '';
   if (can) {
-    const ts = await PP_SYNC.state('team'), t = (await api.storage.local.get('ppTeam')).ppTeam || {};
+    const ts = await PP_SYNC.state('team'), tg = await api.storage.local.get(['ppTeam', 'ppTeamWhere']), t = tg.ppTeam || {};
     const n = (t.people || []).length;
+    const tdir = ts === 'none' ? '' : await PP_SYNC.handle('team');
+    const where = tdir ? `<br><span class="sx-faint">Folder: ${esc(tg.ppTeamWhere || tdir.name)}</span>` : '';
     team = group('Team lists',
-      row('team', ts === 'granted' ? (n > 1 ? 'Sharing with ' + n + ' people' : 'Sharing is on') : 'Share lists with your team', ts === 'granted' ? teamPeopleText(t) + (t.nDisagree ? ` <b class="sx-warn">The team disagrees on ${t.nDisagree}.</b>` : '') : 'Hidden and approved sites and accounts, the same for everyone',
-        tag(ts === 'granted' ? 'Sharing' : ts === 'offline' ? 'Drive isn’t answering' : ts === 'prompt' ? 'Needs one click' : 'Not set up', ts === 'granted' ? 'ok' : ts === 'offline' ? 'bad' : ts === 'prompt' ? 'warn' : 'grey') + `<a class="btn kbtn" href="#team">${ts === 'none' ? 'Set it up' : 'Open'}</a>`, { id: 'sxTeam' }) +
+      row('team', ts === 'granted' ? (n > 1 ? 'Sharing with ' + n + ' people' : 'Sharing is on') : 'Share lists with your team', (ts === 'granted' ? teamPeopleText(t) + (t.nDisagree ? ` <b class="sx-warn">The team disagrees on ${t.nDisagree}.</b>` : '') : 'Hidden and approved sites and accounts, the same for everyone') + where,
+        tag(ts === 'granted' ? 'Sharing' : ts === 'offline' ? 'Drive isn’t answering' : ts === 'prompt' ? 'Needs one click' : 'Not set up', ts === 'granted' ? 'ok' : ts === 'offline' ? 'bad' : ts === 'prompt' ? 'warn' : 'grey') + (ts === 'none' ? '' : '<button class="btn kbtn" data-act="teampick">Change folder</button>') + `<a class="btn kbtn" href="#team">${ts === 'none' ? 'Set it up' : 'Open'}</a>`, { id: 'sxTeam' }) +
       fold('sxTeamHow', 'info', 'How team lists work', 'One PageProof Team folder on Google Drive. Each person saves only their own file',
-        '<ul><li>The trainer makes a <b>PageProof Team</b> folder in My Drive and shares it with everyone.</li><li>Each person picks that folder once. PageProof then saves that person\'s hidden and approved sites as one small file with their name.</li><li>Nobody\'s file is ever changed by someone else. PageProof reads all the files and puts the lists together.</li><li>When two people disagree about a site, PageProof asks instead of choosing.</li></ul>', false));
+        '<ul><li><b>Best:</b> the trainer makes a <b>Shared drive</b> called <b>PageProof Team</b> on drive.google.com and adds the team as <b>Content managers</b>. It shows up by itself on everyone\'s computer under Google Drive › Shared drives, with no shortcut to add. (It is its own drive, never one of the photos drives.)</li><li>If you can\'t make Shared drives: a <b>PageProof Team</b> folder in the trainer\'s My Drive, shared as Editor. Each teammate adds a shortcut to it in their My Drive and waits a minute for it to reach their computer.</li><li>You share the whole folder, not a file. Each person picks that folder once, with <b>Change folder</b> above. PageProof then saves that person\'s hidden and approved sites as one small file with their name.</li><li>Nobody\'s file is ever changed by someone else. PageProof reads all the files and puts the lists together.</li><li>When two people disagree about a site, PageProof asks instead of choosing.</li></ul>', false));
   }
 
   // Training round (big batch #32): off unless turned on here.
