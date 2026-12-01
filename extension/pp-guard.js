@@ -112,9 +112,14 @@ const PP_GUARD = (() => {
     } catch (e) { /* console locked */ }
   }
   try {
-    // Where it crashed (file and line only, e.g. "fc-keep.js:219"), so a crash in the stats can be found.
-    globalThis.addEventListener('error', e => { const at = e.filename ? ' (' + String(e.filename).split(/[\\/]/).pop().split('?')[0] + ':' + (e.lineno || 0) + ')' : ''; note('Page crash', ((e.error && e.error.message) || e.message || 'error') + at, 'error'); });
-    globalThis.addEventListener('unhandledrejection', e => { const r = e.reason; note('Unfinished task', (r && r.message) || String(r), 'error'); });
+    // Full check (2026-11-30): two "Cannot set properties of null" crashes could not be traced, as
+    // the diary kept no place. Now the PageProof file and line go with it ("fc-found.js:812"):
+    // only the file's own name, never a link or a website's address.
+    const own = /^(chrome|moz)-extension:/;
+    const fileAt = (f, l) => (f && own.test(f) ? String(f).split(/[?#]/)[0].split('/').pop() + (l ? ':' + l : '') : '');
+    const stackAt = st => { const m = /((?:chrome|moz)-extension:\/\/[^\s)]+?):(\d+):\d+/.exec(String(st || '')); return m ? fileAt(m[1], m[2]) : ''; };
+    globalThis.addEventListener('error', e => { const at = fileAt(e.filename, e.lineno) || stackAt(e.error && e.error.stack); note('Page crash' + (at ? ' in ' + at : ''), (e.error && e.error.message) || e.message || 'error', 'error'); });
+    globalThis.addEventListener('unhandledrejection', e => { const r = e.reason, at = stackAt(r && r.stack); note('Unfinished task' + (at ? ' in ' + at : ''), (r && r.message) || String(r), 'error'); });
   } catch (e) { /* not a page */ }
 
   // ---------------------------------------------------------------- saves that fail

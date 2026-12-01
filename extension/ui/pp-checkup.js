@@ -32,8 +32,15 @@
       try {
         if ((await FC.drive()).done && (await FC.driveState(false)) === 'granted') {
           const ps = (await FC.DB.all('photos')).filter(p => !p.gone && !p.unreadable && !/\.(tiff?|heic|heif)$/i.test(p.name || ''));
-          const p = ps[Math.floor(Math.random() * ps.length)];
-          if (p) { const f = await late(FC.fileFor(p).catch(e => ({ err: e })), 20000, { err: { message: 'Drive took over 20 seconds' } }); add('Opening a photo from Google Drive', f && !f.err && f.size > 0, f && f.err ? PP_GUARD.clean(f.err.message || f.err) : ''); }
+          // Full check (2026-11-30): a photo moved or deleted in Drive since the last folder read
+          // ("could not be found") is normal, not a broken Drive: up to 3 other photos are tried.
+          let f = null;
+          for (let k = 0; k < 3 && ps.length; k++) {
+            const p = ps.splice(Math.floor(Math.random() * ps.length), 1)[0];
+            f = await late(FC.fileFor(p).catch(e => ({ err: e })), 20000, { err: { message: 'Drive took over 20 seconds' } });
+            if (!(f && f.err && (f.err.name === 'NotFoundError' || /could not be found/i.test(f.err.message || '')))) break;
+          }
+          if (f) add('Opening a photo from Google Drive', !f.err && f.size > 0, f.err ? PP_GUARD.clean(f.err.message || f.err) : '');
         }
       } catch (e) { add('Opening a photo from Google Drive', false, PP_GUARD.clean(e.message || e)); }
       // Trusted timestamps (only a random fingerprint is sent, as for every capture).
@@ -91,6 +98,16 @@
       const miss = await FC.missingPicks();
       if (miss.length) out.push({ lvl: 'bad', id: 'jobMissing', title: miss.length === 1 ? 'A photo folder you ticked can\'t be found in Google Drive' : miss.length + ' photo folders you ticked can\'t be found in Google Drive',
         sub: esc(miss.slice(0, 3).map(m => m.rel.split('/').pop()).join(', ')) + (miss.length > 3 ? ' and more' : '') + '. Renamed or moved? Pick it again so its photos keep being searched.', btn: { href: '#connect', label: 'Pick it again', main: 1 } });
+      // Full check (2026-11-30): folders inside a ticked client that Google Drive can't open. Their
+      // photos are left out of searches until the folder is renamed or moved up.
+      const un = FC.unreadFolders ? await FC.unreadFolders() : [];
+      if (un.length) {
+        const WHY = { dot: 'its name ends in a dot or a space, which Windows can\'t open', long: 'its address is longer than Windows allows (260 letters)', gone: 'it was moved or deleted while PageProof read it', other: 'Google Drive did not answer' };
+        const whyAll = [...new Set(un.map(u => u.why))];
+        out.push({ lvl: 'warn', id: 'jobUnread', icon: 'files', title: un.length === 1 ? 'Google Drive can\'t open one folder' : 'Google Drive can\'t open ' + un.length + ' folders',
+          sub: esc(un.slice(0, 3).map(u => u.rel.split('/').slice(-2).join(' › ')).join(', ')) + (un.length > 3 ? ' and more' : '') + '. ' + (whyAll.length === 1 ? 'Why: ' + WHY[whyAll[0]] : 'Why: ' + whyAll.map(w => WHY[w]).join('; or ')) + '. Its photos are not searched. Shorten or rename the folder in Google Drive; the next folder check picks it up.',
+          btn: { href: '#clients', label: 'Clients and photos' } });
+      }
       // 4.42: new client folders in Google Drive that nobody ticked yet.
       const nf = await FC.newFolders();
       if (nf.length) out.push({ lvl: 'info', id: 'jobNewFolders', icon: 'files', title: nf.length === 1 ? 'A new folder appeared in Google Drive' : nf.length + ' new folders appeared in Google Drive',
