@@ -19,7 +19,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const sp = await ctx.newPage(); await sp.setViewportSize({ width: 340, height: 500 });
     sp.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
     await sp.goto(url('popup.html')); await sp.waitForSelector('#tools');
-    await sp.evaluate(w => { window.activeTab = async () => ({ id: 1, url: 'about:blank', title: '' }); window.close = () => { window.closedIt = 1; }; FC.allowDrive = async () => { window.askedHere = 1; return true; }; return chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcNeedsAllowWhy: w }); }, why);
+    await sp.evaluate(w => { window.activeTab = async () => ({ id: 1, url: 'about:blank', title: '' }); window.close = () => { window.closedIt = 1; }; FC.allowDrive = async () => { window.askedHere = 1; return true; }; return chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcNeedsAllowWhy: w, fcDriveOk: 0 }); }, why);
     await sp.evaluate(() => draw()); await sp.waitForTimeout(300);
     return sp;
   };
@@ -34,6 +34,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(rp && /app\.html#reconnect$/.test(rp.url()), 'Allow in the pop-up opens the Reconnect page in a tab: ' + (rp && rp.url()));
   ok(!(await sp.evaluate(() => window.askedHere)), 'the pop-up never asks the browser itself (its question could count as No)');
   await sp.close(); if (rp) await rp.close();
+
+  // 2026-12-01 (Ben: "Drive needs one click" stayed in the pop-up after the update while Health
+  // said Connected and searching ran): a page that really reads Drive clears the leftover note,
+  // and the pop-up trusts that. A real loss still shows the bar.
+  sp = await pop('update');
+  ok(!!(await sp.evaluate(() => document.querySelector('.ibar'))), 'real "needs one click" (nothing read Drive lately): the bar shows');
+  const st = await sp.evaluate(async () => { const d = await FC.driveState(true); await new Promise(r => setTimeout(r, 300)); const o = await chrome.storage.local.get(['fcNeedsAllow', 'fcDriveOk']); return { d, need: o.fcNeedsAllow, ok: o.fcDriveOk }; });
+  ok(st.d === 'granted' && !st.need && st.ok > 0, 'Drive read fine: the leftover note is cleared and fcDriveOk is set: ' + JSON.stringify(st));
+  await sp.evaluate(() => chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcStatus: { state: 'allow', text: 'Picked up after the update. Your browser needs one click', beat: Date.now() } }));
+  await sp.evaluate(() => draw()); await sp.waitForTimeout(300);
+  const t2 = await sp.evaluate(() => document.body.textContent.replace(/\s+/g, ' '));
+  ok(!/Drive needs one click/.test(t2) && !/needs one click to let/.test(t2), 'Drive read in the last 2 minutes: no "Drive needs one click" bar, even with an old note and an old Keep searching line');
+  await sp.evaluate(() => chrome.storage.local.set({ fcDriveOk: Date.now() - 5 * 60000 }));
+  await sp.evaluate(() => draw()); await sp.waitForTimeout(300);
+  ok(!!(await sp.evaluate(() => document.querySelector('.ibar'))), 'no Drive read for 5 minutes and the note is set: the bar comes back (the real warning stays)');
+  await sp.evaluate(() => chrome.storage.local.set({ fcNeedsAllow: 0, fcStatus: null }));
+  await sp.close();
 
   // The Reconnect page: the box with "Allow on every visit" marked, and how often it asked.
   const now = Date.now();

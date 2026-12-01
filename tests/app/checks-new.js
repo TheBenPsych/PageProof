@@ -160,7 +160,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   }
   await page.goto(url('app.html#home')); await page.waitForTimeout(900);
   const pop = await ctx.newPage(); await pop.setViewportSize({ width: 380, height: 640 });
-  await page.evaluate(() => chrome.storage.local.set({ fcNeedsAllow: Date.now() }));
+  await page.evaluate(() => chrome.storage.local.set({ fcNeedsAllow: Date.now(), fcDriveOk: 0 }));
   await pop.goto(url('popup.html')); await pop.waitForTimeout(1200);
   ok(await pop.evaluate(() => !!document.getElementById('allow')), 'Toolbar menu shows the Allow button when Drive needs its click');
   // 4.13.1: an old saved "newer version" note shows nothing

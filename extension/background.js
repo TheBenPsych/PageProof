@@ -1105,10 +1105,13 @@ function driveCause(st, now = Date.now()) {
   return recent(st.ppUpdatedAt) ? 'update' : recent(st.ppStartedAt) ? 'restart' : 'closed';
 }
 async function driveNudge(notify) {
-  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow', 'ppUpdatedAt', 'ppStartedAt', 'fcAllowKept', 'fcAllowLog']);
+  const st = await api.storage.local.get(['fcKeep', 'fcDrive', 'fcNeedsAllow', 'fcDriveOk', 'ppUpdatedAt', 'ppStartedAt', 'fcAllowKept', 'fcAllowLog']);
   const wanted = st.fcDrive && st.fcDrive.done && st.fcKeep && (st.fcKeep.on || st.fcKeep.fiftyAuto);
   const ans = wanted ? await driveNeedsClick() : false;
-  const need = ans === true;
+  // A PageProof page read Drive in the last 3 minutes (fcDriveOk): that wins over this
+  // background check, which can say "needs a click" while the pages read the photos fine.
+  const okLately = !!(st.fcDriveOk && Date.now() - st.fcDriveOk < 3 * 60000);
+  const need = ans === true && !okLately;
   const cause = driveCause(st);
   if (ans !== null && !!st.fcNeedsAllow !== need) {   // null = Drive didn't say: leave the note as it is
     const ch = { fcNeedsAllow: need ? Date.now() : 0, fcNeedsAllowWhy: need ? cause : '' };
