@@ -2089,7 +2089,7 @@ const FC = (() => {
   }
   function useOf(c) {
     const site = c.site || '';
-    let ih = ''; try { ih = c.img && /^https?:/.test(c.img) ? new URL(c.img).hostname.replace(/^www\./, '') : ''; } catch (e) { /* none */ }
+    const ix = c.img && /^https?:/.test(c.img) ? urlOf(c.img) : null, ih = ix ? ix.host.replace(/^www\./, '') : '';
     // 4.9: social = the page itself is on a social site. A website showing an Instagram or X post
     // stays a website copy (Websites tab); its embedded post's account is read from its page.
     if (typeof PP_SOCIAL !== 'undefined' ? PP_SOCIAL.isSocial(site) : SOCIAL.test(site)) return 'social';
@@ -2141,13 +2141,22 @@ const FC = (() => {
   // "amphtml" in the address is a mark of one spam network (uqumo2us-amphtml.beauty-glam.makeup,
   // talkcorner.forum/amphtml/...). Real news sites use /amp/, not amphtml.
   const AMPHTML = /(^|[-.])amphtml([-.]|$)/;
-  const ampPath = u => { try { return /(^|\/)amphtml(\/|$)/i.test(new URL(u).pathname); } catch (e) { return false; } };
+  // Speed check round 5: each copy's address was read apart three times on every read of the list
+  // (spam check, home page check, amphtml check). It is read apart once and kept.
+  const URLS = new Map();
+  const urlOf = u => {
+    const k = String(u == null ? '' : u);
+    let x = URLS.get(k);
+    if (x === undefined) { if (URLS.size > 60000) URLS.clear(); try { const v = new URL(k); x = { host: v.hostname, pathname: v.pathname, search: v.search }; } catch (e) { x = null; } URLS.set(k, x); }
+    return x;
+  };
+  const ampPath = u => { const x = urlOf(u); return !!x && /(^|\/)amphtml(\/|$)/i.test(x.pathname); };
   // Keyword-stuffed search pages (radioalacalle.com/kay+proctor+onlyfans+nude): a made-up page per
   // search, named by 3+ words joined with + right in the address. Real articles use - between words.
   // 4+ words on their own, or 3+ words with adult words or a throwaway ending (a shop's red+wedding+dress search stays clear).
   const PLUS_PAGE = /(^|\/)[^/?#.]+(\+[^/?#+.]+){2,}\/?$/, PLUS_LONG = /(^|\/)[^/?#.]+(\+[^/?#+.]+){3,}\/?$/;
   const ADULT = /(^|[^a-z])(onlyfans|nudes?|naked|porn\w*|xxx|nsfw|sex|leaked?|topless|hentai|camgirl|escort)([^a-z]|$)/i;
-  const urlBits = u => { try { const x = new URL(u); return { path: decodeURIComponent(x.pathname), all: decodeURIComponent(x.pathname + ' ' + x.search) }; } catch (e) { return { path: '', all: '' }; } };
+  const urlBits = u => { const x = urlOf(u); if (!x) return { path: '', all: '' }; if (!x.bits) { try { x.bits = { path: decodeURIComponent(x.pathname), all: decodeURIComponent(x.pathname + ' ' + x.search) }; } catch (e) { x.bits = { path: '', all: '' }; } } return x.bits; };
   // Sites that no longer exist (mrtechmi.com: the address leads nowhere). (2026-11-25): check
   // each website once when its copy is found, never again. Asks a public name lookup (Google's DNS)
   // whether the site's name still exists; "no such name" means gone. A failed lookup is tried next time.
@@ -2184,7 +2193,7 @@ const FC = (() => {
     } finally { GONE_BUSY = false; }
   }
   const GONE_WHY = 'Site no longer exists (its address leads nowhere)';
-  const homeOnly = u => { try { const x = new URL(u); return /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; } catch (e) { return false; } };
+  const homeOnly = u => { const x = urlOf(u); return !!x && /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; };
   // Speed check (2026-12-01): worked out once per list of copies (pages ask several times per
   // redraw with the same list), again when the list or the gone-sites answers change.
   const SPAM_MEMO = new WeakMap();
@@ -2972,7 +2981,14 @@ const FC = (() => {
   // Words many unrelated sites put after the © sign. They never count as a company name.
   const GENERIC_NAME = /^(the|all|this|our|copyright|by|blog|news|admin|home|website|web ?site|site|company|inc|llc|team|staff|editor|author|media|press|magazine|daily|online|official|wordpress|blogger|untitled|my (blog|site|website)|all rights reserved)$/i;
   const FOOTER_COMPANIES = ['Townsquare Media', 'iHeartMedia', 'Cumulus Media', 'Audacy', 'Gannett', 'Hearst', 'Advance Local', 'Nexstar', 'Sinclair', 'TEGNA', 'Gray Media', 'Gray Television', 'Patch Media', 'McClatchy', 'Lee Enterprises', 'Alden Global Capital', 'MediaNews Group', 'Tribune Publishing', 'Daily Mail', 'Reach plc', 'News Corp', 'Future plc', 'Dotdash Meredith', 'Vox Media', 'BuzzFeed', 'Bustle Digital Group', 'Penske Media', 'Condé Nast', 'Valnet', 'Salem Media', 'Beasley Media', 'Entercom', 'Graham Media', 'Scripps'];
+  // Speed check round 5: asked for every site each time Copies found reads its list, so each answer is kept.
+  const GROUP_MEMO = new Map();
   function groupOf(site) {
+    if (GROUP_MEMO.has(site)) return GROUP_MEMO.get(site);
+    if (GROUP_MEMO.size > 50000) GROUP_MEMO.clear();
+    const g = groupOf1(site); GROUP_MEMO.set(site, g); return g;
+  }
+  function groupOf1(site) {
     for (const [g, list] of Object.entries(GROUPS)) for (const d of list) if (site === d || site.endsWith('.' + d)) return { name: g, how: site === d ? 'On PageProof\'s list of big media groups' : 'A sub-site of ' + d };
     return null;
   }

@@ -11,6 +11,7 @@
 //     week's tallies (two saves at once used to lose one).
 //  6. Third speed round: remembered hidden-site, page and site answers match, and redraws use short picture addresses.
 //  7. Fourth speed round: the library's looks are kept for every search page, and saved items are read by name.
+//  8. Fifth speed round: kept address answers give the same spam, home-page and use answers.
 process.env.NP = process.env.NP || '300'; process.env.NC = process.env.NC || '60';
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -150,6 +151,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(r4.hit && r4.kept, 'The library\'s looks are found and kept for every search page (' + JSON.stringify(r4) + ')');
   ok(r4.like === 'rsTabL:991,rsTabL:992', 'Saved items are read by the start of their name (' + r4.like + ')');
+  // 8. Fifth round (speed): kept address answers give the same spam, home-page and use answers.
+  const r5 = await page.evaluate(async () => {
+    const mk = (id, site, url, img) => ({ id, site, url, img, status: 'new' });
+    const list = [mk('s1', 'xk7qz.example.click', 'https://xk7qz.example.click/', ''), mk('s2', 'news.example.com', 'https://news.example.com/red+wedding+dress+nude', ''), mk('s3', 'good.com', 'https://good.com/a/story', 'https://cdn.good.com/p.jpg')];
+    const a = FC.spamMarks(list), b = FC.spamMarks(list.slice());
+    return { a: [...a.keys()].sort().join(','), b: [...b.keys()].sort().join(','), use: [FC.useOf(list[2]), FC.useOf(list[2])].join(',') };
+  });
+  ok(r5.a === r5.b && r5.use === 'copied,copied', 'Spam and use answers read the same with kept addresses (' + JSON.stringify(r5) + ')');
   // 4. Tallies from several pages at once.
   const p2 = await ctx.newPage(); await p2.goto(url('app.html#help')); await p2.waitForTimeout(800);
   const k = 'week:' + await page.evaluate(() => FC.weekKey());
