@@ -104,6 +104,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // A change (a copy answered) makes them fresh again.
   const n2 = await page.evaluate(async () => { const c = (await FC.allCopies()).find(x => x.status === 'new'); const before = (await FC.popNums()).nNew; await FC.answer([c.id], 'removed'); await new Promise(r => setTimeout(r, 300)); return [before, (await FC.popNums()).nNew]; });
   ok(n2[1] === n2[0] - 1, 'After an answer the new-copies number is worked out again (' + n2.join(' → ') + ')');
+  // 5. Second round (speed): the kept date formats and site answers give the same results.
+  const sd = await page.evaluate(() => { const now = new Date(), y = new Date(Date.now() - 864e5), old = new Date(2019, 2, 5); return [shortDate(now.toISOString()), shortDate(y.toISOString()), shortDate(old.toISOString()), shortDate(''), PP_SOCIAL.listed('m.facebook.com'), PP_SOCIAL.listed('m.facebook.com'), PP_SOCIAL.listed('example.com')]; });
+  ok(sd[0] === 'Today' && sd[1] === 'Yesterday' && /2019/.test(sd[2]) && sd[3] === '' && sd[4] === 'facebook.com' && sd[5] === 'facebook.com' && sd[6] === '', 'Dates and site names read the same with the faster code (' + sd.join(' | ') + ')');
+  const sm = await page.evaluate(async () => { const all = await FC.allCopies(); const a = FC.spamMarks(all), b = FC.spamMarks(all), c = FC.spamMarks(all.slice()); return [a === b, a.size === c.size]; });
+  ok(sm[0] && sm[1], 'The spam blog check is worked out once per list and gives the same answer');
   // 4. Tallies from several pages at once.
   const p2 = await ctx.newPage(); await p2.goto(url('app.html#help')); await p2.waitForTimeout(800);
   const k = 'week:' + await page.evaluate(() => FC.weekKey());

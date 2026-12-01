@@ -1289,6 +1289,14 @@ async function scoreAll() {
   // single shared lock made every other open search (and Keep searching) wait for this one's
   // checks to finish, so their photos sat at "Checking matches".
   try { await (navigator.locks ? navigator.locks.request('pageproof-photo-checks-' + job.id, run) : run()); } finally { R.scoring = false; }
+  // Speed check (2026-12-01): a finished search page left open kept every photo-check worker
+  // (each holds its own memory, and the graphics card's) until the tab closed. A minute after
+  // the last check, the idle ones close; a new check opens them again.
+  clearTimeout(POOL.idleT);
+  POOL.idleT = setTimeout(() => {
+    if (R.scoring || R.scoreQ.length) return;
+    for (const w of POOL.list.filter(x => !x.busy)) { try { w.worker.terminate(); } catch (e) { /* gone */ } POOL.list.splice(POOL.list.indexOf(w), 1); }
+  }, 60000);
 }
 // Coming back to the window: carry on with anything still waiting, in case the browser paused us.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && job && R.scoreQ.length) scoreAll(); });

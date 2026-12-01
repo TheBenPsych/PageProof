@@ -1882,7 +1882,17 @@ const FC = (() => {
   }
   const GONE_WHY = 'Site no longer exists (its address leads nowhere)';
   const homeOnly = u => { try { const x = new URL(u); return /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; } catch (e) { return false; } };
+  // Speed check (2026-12-01): worked out once per list of copies (pages ask several times per
+  // redraw with the same list), again when the list or the gone-sites answers change.
+  const SPAM_MEMO = new WeakMap();
   function spamMarks(copies) {
+    const m = copies && typeof copies === 'object' ? SPAM_MEMO.get(copies) : null;
+    if (m && m.gone === GONE && m.n === copies.length) return m.out;
+    const out = spamMarks1(copies);
+    if (copies && typeof copies === 'object') SPAM_MEMO.set(copies, { gone: GONE, n: copies.length, out });
+    return out;
+  }
+  function spamMarks1(copies) {
     const out = new Map(), subs = new Map();
     const parts = c => {
       const site = String(c.site || '').toLowerCase().replace(/^www\./, ''), base = baseOf(site);
