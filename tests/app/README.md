@@ -49,6 +49,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 | `checks-gentle.js` | Searches ease off while someone uses the PC by an amount set for that computer (strong PC 2 checks, smaller PC 1 with rests), built-in graphics count as built-in, Pause is only a choice, search tabs get light rules removed when they close, and the two new settings show |
 | `checks-rvkind.js` | One at a time: the All / Websites / Social media switch shows only that kind (also after an answer), is remembered, and the button on the Social media tab starts on Social media |
 | `checks-quickpdf.js` | Quick PDF: the small button inside the pop-up's blue Capture card makes the same full-page capture but only saves a plain PDF in Downloads › PageProof › Quick PDFs (no proof steps, case details, evidence pack, capture log line or Evidence library picture, and the capture is cleared after) |
+| `checks-slider.js` | The picture slider in the copy panel (Slide) and One at a time (Swipe): press anywhere on the picture and drag, it keeps hold of the mouse off the picture, and a background redraw waits until the button comes up |
 | `speed.js` | Every main page draws quickly with 50,000 photos and 5,000 copies |
 
 To run them yourself (needs Node.js):

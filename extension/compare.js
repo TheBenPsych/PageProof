@@ -82,14 +82,24 @@ function start() {
 }
 
 // Draws one picture of the comparison. Used for the screen and for the saved files.
+const CHECKER = new Map();
+function checker(ctx, c) {
+  let t = CHECKER.get(c);
+  if (!t) {
+    t = document.createElement('canvas'); t.width = t.height = c * 2;
+    const g = t.getContext('2d');
+    g.fillStyle = '#e5e7eb'; g.fillRect(0, 0, c * 2, c * 2);
+    g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, c, c); g.fillRect(c, c, c, c);
+    CHECKER.set(c, t);
+  }
+  return ctx.createPattern(t, 'repeat');
+}
 function paint(ctx, W, H, k, o, m, opts = {}) {
   const A = P.A.bitmap, B = P.B.bitmap;
   ctx.save();
-  ctx.fillStyle = '#e5e7eb'; ctx.fillRect(0, 0, W, H);
-  // light checkerboard so see-through parts are visible
-  ctx.fillStyle = '#f3f4f6';
-  const c = Math.max(8, Math.round(16 * k * 2));
-  for (let y = 0; y < H; y += c) for (let x = (y / c) % 2 ? c : 0; x < W; x += c * 2) ctx.fillRect(x, y, c, c);
+  // light checkerboard so see-through parts are visible (one small tile, repeated: drawing every
+  // square one by one on each move made the slider lag)
+  ctx.fillStyle = checker(ctx, Math.max(8, Math.round(16 * k * 2))); ctx.fillRect(0, 0, W, H);
   const ox = opts.ox != null ? opts.ox : PADX, oy = opts.oy != null ? opts.oy : PADY;
   ctx.imageSmoothingQuality = 'high';
   if (m === 'side') {
@@ -217,6 +227,15 @@ function draw() {
   $('scaleVal').textContent = 'Moved ' + Math.round(T.x) + ', ' + Math.round(T.y) + ' px' + (T.k ? ' · slanted ' + Math.abs(T.k * 100).toFixed(1) + '%' : '');
   syncShape();
 }
+// 2026-12-01 (Ben: the slider was laggy): sliders and dragging ask for a redraw, and the picture
+// is drawn at most once per screen frame however fast the mouse moves. (A tenth of a second at
+// most, for a page in a tab the browser is not painting.)
+let drawFrame = null;
+function drawSoon() {
+  if (drawFrame) return;
+  const go = () => { if (!drawFrame) return; cancelAnimationFrame(drawFrame.r); clearTimeout(drawFrame.t); drawFrame = null; draw(); };
+  drawFrame = { r: requestAnimationFrame(go), t: setTimeout(go, 100) };
+}
 // How the copy was changed, in plain words, for the PDF and the status line.
 function describeShape() {
   const bits = ['resized to ' + (T.s * 100).toFixed(1) + '%'];
@@ -245,13 +264,13 @@ view.addEventListener('pointermove', e => {
   if (spotFrom) {
     const q = toOrig(e);
     spotNow = { x: Math.min(spotFrom.x, q.x), y: Math.min(spotFrom.y, q.y), w: Math.abs(q.x - spotFrom.x), h: Math.abs(q.y - spotFrom.y) };
-    draw(); return;
+    drawSoon(); return;
   }
   if (!dragFrom) return;
   const k = view.width / view.getBoundingClientRect().width / WS;   // screen pixels -> original's pixels
   T.x = dragFrom.tx + (e.clientX - dragFrom.x) * k;
   T.y = dragFrom.ty + (e.clientY - dragFrom.y) * k;
-  draw();
+  drawSoon();
 });
 function endSpot(e) {
   const A = P.A.bitmap, q = toOrig(e), from = spotFrom; spotFrom = null; spotNow = null;
@@ -288,23 +307,27 @@ const sizeToSlider = s => Math.round(Math.log2(s) * 1000), sliderToSize = v => M
 let syncing = false;
 function syncShape() {
   syncing = true;
-  $('shSize').value = sizeToSlider(T.s); $('shSizeV').textContent = (T.s * 100).toFixed(1) + '%';
-  $('shW').value = Math.round(T.w * 1000); $('shWV').textContent = (T.w * 100).toFixed(1) + '%';
-  $('shH').value = Math.round(T.h * 1000); $('shHV').textContent = (T.h * 100).toFixed(1) + '%';
-  $('shR').value = Math.round(T.r * 10); $('shRV').textContent = (T.r > 0 ? '+' : '') + T.r.toFixed(1) + '°';
+  // the slider you are holding is left alone, so it never jumps under the mouse
+  const put = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  put('shSize', sizeToSlider(T.s)); $('shSizeV').textContent = (T.s * 100).toFixed(1) + '%';
+  put('shW', Math.round(T.w * 1000)); $('shWV').textContent = (T.w * 100).toFixed(1) + '%';
+  put('shH', Math.round(T.h * 1000)); $('shHV').textContent = (T.h * 100).toFixed(1) + '%';
+  put('shR', Math.round(T.r * 10)); $('shRV').textContent = (T.r > 0 ? '+' : '') + T.r.toFixed(1) + '°';
   $('shFlip').checked = !!T.flip;
   syncing = false;
 }
-$('shSize').oninput = () => { if (!syncing) reshape({ s: sliderToSize(+$('shSize').value) }); };
-$('shW').oninput = () => { if (!syncing) reshape({ w: $('shW').value / 1000 }); };
-$('shH').oninput = () => { if (!syncing) reshape({ h: $('shH').value / 1000 }); };
-$('shR').oninput = () => { if (!syncing) reshape({ r: $('shR').value / 10 }); };
+// The size and shape sliders: the picture follows once per screen frame while you drag.
+const reshapeSoon = change => { T = PP_ALIGN.reshape(T, P.B.bitmap, change); drawSoon(); rescoreSoon(); };
+$('shSize').oninput = () => { if (!syncing) reshapeSoon({ s: sliderToSize(+$('shSize').value) }); };
+$('shW').oninput = () => { if (!syncing) reshapeSoon({ w: $('shW').value / 1000 }); };
+$('shH').oninput = () => { if (!syncing) reshapeSoon({ h: $('shH').value / 1000 }); };
+$('shR').oninput = () => { if (!syncing) reshapeSoon({ r: $('shR').value / 10 }); };
 $('shFlip').onchange = () => reshape({ flip: $('shFlip').checked });
 $('shReset').onclick = () => reshape({ w: 1, h: 1, r: 0, k: 0, flip: false });
 $('smaller').onclick = () => resize(1 / 1.01);
 $('bigger').onclick = () => resize(1.01);
 $('showChg').onchange = () => { showChg = $('showChg').checked; draw(); };
-$('opacity').oninput = () => { opacity = $('opacity').value / 100; if (mode === 'diff' || mode === 'tint') setMode('overlay'); draw(); };
+$('opacity').oninput = () => { opacity = $('opacity').value / 100; if (mode === 'diff' || mode === 'tint') setMode('overlay'); else drawSoon(); };
 function setMode(m) { mode = m; for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === m); draw(); }
 for (const b of $('modes').children) b.onclick = () => setMode(b.dataset.mode);
 

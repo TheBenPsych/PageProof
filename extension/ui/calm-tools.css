@@ -202,7 +202,7 @@ body.icalm>#iRoot,body.ccalm>#cRoot,body.mcalm>#mRoot{padding:22px 32px 48px 28p
 .tn-stage #view:focus-visible{box-shadow:0 0 0 3px var(--accent)}
 .tn-float{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px 16px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--pop,0 6px 18px rgba(0,0,0,.14));max-width:calc(100% - 24px);box-sizing:border-box;width:max-content;margin:0}
 .tn-float .opRow{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);margin:0}
-.tn-float .opRow input{width:120px;flex:none;accent-color:var(--accent);margin:0}
+.tn-float .opRow input{width:200px;cursor:pointer;flex:none;accent-color:var(--accent);margin:0}
 .tn-float .chgRow{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:400;color:var(--ink);cursor:pointer;flex-wrap:nowrap;white-space:nowrap;margin:0}
 .tn-float .chgRow input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 .tn-float .chgKey{color:var(--muted);opacity:1;font-size:13px}

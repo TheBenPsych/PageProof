@@ -1713,7 +1713,7 @@ Object.assign(ACTS, {
   dmore: (v, el) => ACTS.rowmenu(v, el),
   ftoday: () => { state.fWhen = state.fWhen === 'today' ? 'any' : 'today'; state.fFilter = 'New'; state.more = 250; render(true); },
   fcol: async (v, el) => { state.fCols[v] = !!el.checked; api.storage.local.set({ fcCols: state.fCols }).catch(() => {}); await render(true); const d = document.querySelector('[data-dd="cols"]'); if (d) d.open = true; },
-  dslide: (v, el) => { state.slide = Number(el.value) || 50; },
+  dslide: (v, el) => { const n = Number(el.value); state.slide = Number.isFinite(n) ? n : 50; },
   closedrawer: () => { state.open = ''; render(true); },
   dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; render(true); } },
   dverdict: v => drawerVerdict(v),
@@ -2258,7 +2258,7 @@ V.review.guard = V.found.guard;
 V.review.after = () => {
   loadOurs();
   const cut = document.getElementById('cut');
-  if (cut) cut.oninput = () => { state.cut = +cut.value; document.getElementById('swipe').style.setProperty('--cut', cut.value + '%'); };
+  if (cut) cut.oninput = () => ppSlideSet(document.getElementById('swipe'), +cut.value);
   ppPagePic();
   socQueue(); infoQueue();
 };
@@ -2375,10 +2375,49 @@ Object.assign(ACTS, {
   driveretry: async () => { const st = await FC.driveStateSoft(true); toast(st === 'granted' ? 'Google Drive is back. Searching carries on.' : 'Still can\'t reach Google Drive.'); render(true); },
 });
 
-// 4.7: the picture slider moves as you drag; the little dropdowns close when you click elsewhere.
+// 4.7: the picture slider moves as you drag (and with the arrow keys); the little dropdowns close
+// when you click elsewhere.
 document.addEventListener('input', e => {
   const r = e.target.closest && e.target.closest('[data-act="dslide"]');
-  if (r) { state.slide = Number(r.value) || 50; r.parentElement.style.setProperty('--cut', state.slide + '%'); }
+  if (r) ppSlideSet(r.parentElement, Number(r.value));
+});
+// 2026-12-01 (Ben: the slider in the comparison was laggy and did not keep hold of the click).
+// Slide in the copy panel and Swipe in One at a time: press anywhere on the picture and drag. The
+// slider keeps hold of the mouse until the button comes up, even off the picture or the window,
+// moves once per screen frame, and background redraws wait until you let go (they used to rebuild
+// the slider under the mouse, which dropped the hold).
+function ppSlideSet(box, v) {
+  if (!box || !Number.isFinite(v)) return;
+  v = Math.max(0, Math.min(100, Math.round(v * 10) / 10));
+  const swipe = box.id === 'swipe';
+  if (swipe) state.cut = v; else state.slide = v;
+  box.style.setProperty('--cut', v + '%');
+  const r = swipe ? document.getElementById('cut') : box.querySelector('input[type="range"]');
+  if (r && document.activeElement !== r) r.value = Math.round(v);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const t = e.target.closest && e.target.closest('.dslide, #swipe, #cut');
+  if (!t) return;
+  if (typeof ppHoldStart === 'function') ppHoldStart();
+  let frame = 0, x = e.clientX, move = null;
+  const done = () => {
+    removeEventListener('pointerup', done, true); removeEventListener('pointercancel', done, true);
+    if (move) t.removeEventListener('pointermove', move);
+    if (frame) cancelAnimationFrame(frame);
+    t.classList.remove('sliding'); document.body.style.userSelect = '';
+    if (typeof ppHoldEnd === 'function') ppHoldEnd();
+  };
+  addEventListener('pointerup', done, true); addEventListener('pointercancel', done, true);
+  if (t.id === 'cut') return;     // the bar under Swipe is the browser's own slider: it holds the mouse itself
+  e.preventDefault();             // no picture dragging, no text picking, and the hidden slider stays out of it
+  try { t.setPointerCapture(e.pointerId); } catch (er) { /* the window still gets the moves */ }
+  t.classList.add('sliding'); document.body.style.userSelect = 'none';
+  const rect = t.getBoundingClientRect();
+  const apply = () => { frame = 0; ppSlideSet(t, (x - rect.left) / Math.max(1, rect.width) * 100); };
+  move = ev => { x = ev.clientX; if (!frame) frame = requestAnimationFrame(apply); };
+  t.addEventListener('pointermove', move);
+  apply();
 });
 document.addEventListener('click', e => {
   document.querySelectorAll('details.ddw[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
