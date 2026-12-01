@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.101.4** (1 Dec 2026).
+Last updated: version **4.102.0** (1 Dec 2026).
 
 ---
 
@@ -327,6 +327,7 @@ Last updated: version **4.101.4** (1 Dec 2026).
 - **Damages only says what is sure.** No registration found means Unknown, never Actual only; registration dates are read from folder names and checked against the 3-month rule. (4.99.5)
 - **"Drive needs one click" clears itself.** Once a PageProof page reads Google Drive, the pop-up, Health and Keep searching stop asking for Allow. (4.101.1)
 - **Team folder pick fixed.** My Drive, a shortcut or a PageProof Team shared drive can be picked; folders inside the photos drives are still refused. Team lists shows the folder with Change folder. (4.101.2)
+- **Google Drive comes first in setup.** Install Google Drive for desktop is step 3, before any Drive folder is picked, with a "Check that Drive is installed" button that says "Install Google Drive first" when it isn't there. (4.101.5)
 
 ---
 
@@ -527,3 +528,5 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.101.2 | 1 Dec | Fix: Team folder pick fixed, folder shown with Change folder, PageProof Team shared drive |
 | 4.101.3 | 1 Dec | Fix: Picture slider keeps hold and moves smoothly |
 | 4.101.4 | 1 Dec | Fix: Their page stays live instead of turning into a picture |
+| 4.101.5 | 1 Dec | Fix: Setup installs Google Drive first, with a Drive check |
+| 4.102 | 1 Dec | Video controls move to a side panel left of the video |

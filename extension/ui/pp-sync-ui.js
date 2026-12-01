@@ -105,7 +105,8 @@ V.team = async () => {
 V.team.noAutoRedraw = true;
 
 // ---------------------------------------------------------------- first-time setup: Back up and share
-SETUP.splice(2, 0, async () => {
+// Right after the Google Drive for desktop step (this step picks My Drive, so Drive must be installed first).
+SETUP.splice(SETUP.findIndex(x => x.drive) + 1, 0, async () => {
   if (!PP_SYNC.supported) return `<h2 style="font-size:24px">Back up and share</h2><p class="muted" style="margin:0">Backups and team lists need Chrome or Edge. You can skip this step.</p>`;
   const [bs, ts] = [await PP_SYNC.state('bk'), await PP_SYNC.state('team')];
   let found = '';
