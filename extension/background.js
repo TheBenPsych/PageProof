@@ -131,7 +131,9 @@ async function postDateIn(tabId) {
   return res ? { ms: res.ms, day: res.day, from: res.from, how: res.how, ways: res.ways, disagree: res.disagree, sources: res.sources, site: (res.sources.find(x => x.site) || {}).site || '' } : null;
 }
 
-async function capture(tab, auto, src) {
+// quick (4.100+): the pop-up's Quick PDF. Same screens, banner and scroll boxes, but only a plain PDF
+// is made: no evidence pack, fingerprints, timestamps, server check or capture log line.
+async function capture(tab, auto, src, quick) {
   const tabId = tab.id, began = Date.now();
   const windowId = tab.windowId;
   await api.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
@@ -163,7 +165,7 @@ async function capture(tab, auto, src) {
 
   const record = {
     id: 'cap-' + Date.now(),
-    captureId: 'PP-' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''),
+    captureId: quick ? '' : 'PP-' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''),
     url: info.url,
     title: info.title,
     time: new Date().toISOString(),
@@ -177,7 +179,8 @@ async function capture(tab, auto, src) {
     main: { width: info.viewWidth, height: 0, tiles: [], background: info.background },
     sections: [],
     notes: [],
-    blocked: info.blocked || null
+    blocked: info.blocked || null,
+    ...(quick ? { quick: true } : {})
   };
 
   // 4.94 : when the post went up, read from the page itself (Facebook and LinkedIn hide it).
@@ -203,7 +206,7 @@ async function capture(tab, auto, src) {
       }
     } catch (e) { /* slides not listed */ }
   }
-  const server = serverCheck(info.url);
+  const server = quick ? Promise.resolve(null) : serverCheck(info.url);
 
   try {
     // 1) The main page, one screen at a time, starting from the very top.
@@ -288,10 +291,10 @@ async function capture(tab, auto, src) {
   // The log line also keeps a few small counts for Evidence › Overview (where the capture was
   // started, how long it took, how long the page was). They live in the log only: nothing here
   // goes into the capture or the evidence pack.
-  await addLog({ id: record.id, captureId: record.captureId, time: record.time, url: record.url, title: record.title,
+  if (!quick) await addLog({ id: record.id, captureId: record.captureId, time: record.time, url: record.url, title: record.title,
     src: src || 'link', ms: Date.now() - began, screens: record.main.tiles.length, boxes: record.sections.length, popups: popups.length,
     ...(stopRequested ? { stopped: 1 } : {}), ...(record.postDate && record.postDate.ms ? { posted: record.postDate.ms, postedFrom: record.postDate.from } : {}), ...(record.notes.some(n => n.includes('kept loading')) ? { endless: 1 } : {}) });
-  const q = new URLSearchParams({ id: record.id, ...(auto || {}) });
+  const q = new URLSearchParams({ id: record.id, ...(auto || {}), ...(quick ? { quick: '1' } : {}) });
   await api.tabs.create({ url: api.runtime.getURL('viewer.html?' + q), index: tab.index + 1, windowId: tab.windowId, active: !auto });
   return record.id;
 }
@@ -303,12 +306,12 @@ function requestStop() {
   api.action.setBadgeText({ text: 'STOP' });
 }
 
-async function startCapture(tab, src) {
+async function startCapture(tab, src, quick) {
   if (busy) return requestStop();
   busy = true;
   stopRequested = false;
   try {
-    await capture(tab, undefined, src);
+    await capture(tab, undefined, src, quick);
   } catch (err) {
     const msg = String((err && err.message) || err);
     await api.tabs.create({ url: api.runtime.getURL('viewer.html?error=' + encodeURIComponent(msg)) });
@@ -353,7 +356,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const jobs = {
     status: async () => ({ busy }),
     stop: async () => { if (busy) requestStop(); return { ok: true }; },
-    captureTab: async () => { startCapture(await api.tabs.get(msg.tabId), msg.src === 'app' ? 'app' : 'popup'); return { ok: true }; },
+    captureTab: async () => { startCapture(await api.tabs.get(msg.tabId), msg.src === 'app' ? 'app' : 'popup', !!msg.quick); return { ok: true }; },
     pick: async () => { await inPicker(msg.tabId, () => window.__ppPick.start()); return { ok: true }; },
     inspectAll: async () => {
       const tab = await api.tabs.get(msg.tabId);

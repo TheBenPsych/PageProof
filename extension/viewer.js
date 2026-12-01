@@ -164,7 +164,7 @@ function layout(rec, s) {
     const right = [
       'Captured ' + formatTime(rec),
       'Time zone: ' + zoneLabel(rec),
-      'Capture ID ' + (rec.captureId || '-') + '  \u00b7  Window ' + rec.viewWidth + ' x ' + rec.viewHeight + '  \u00b7  PageProof ' + rec.version
+      (rec.quick ? 'Quick PDF' : 'Capture ID ' + (rec.captureId || '-')) + '  \u00b7  Window ' + rec.viewWidth + ' x ' + rec.viewHeight + '  \u00b7  PageProof ' + rec.version
     ];
     const rightW = Math.max(...right.map(t => ctx.measureText(t).width));
     ctx.fillStyle = '#94a3b8';
@@ -330,11 +330,15 @@ async function start() {
 
   const rec = await PP_DB.get(params.get('id'));
   if (!rec) { setStatus('This capture was not found. It may have been cleared. Please capture the page again.', true); return; }
-  PP_DB.get('thumb-' + rec.id).then(t => t || PP_DB.makeThumb(rec)).catch(() => {}); // picture for the Evidence library (4.14)
+  // Quick PDF (pop-up): only the PDF is made and saved, then this capture is cleared. No evidence
+  // pack, fingerprints, timestamps, hosting look-up, capture log or Evidence library picture.
+  const quick = !!rec.quick;
+  if (quick) document.body.classList.add('quick');
+  else PP_DB.get('thumb-' + rec.id).then(t => t || PP_DB.makeThumb(rec)).catch(() => {}); // picture for the Evidence library (4.14)
 
   const host = new URL(rec.url).hostname || 'page';
   const when = host + '_' + stamp(new Date(rec.time)) + (rec.captureId ? '_' + rec.captureId : '');
-  const base = 'PageProof_' + when;
+  const base = (quick ? 'PageProof_Quick_' : 'PageProof_') + when;
   document.title = 'PageProof: ' + host;
   const pill = document.createElement('span');
   pill.className = 'pill wait';
@@ -348,7 +352,7 @@ async function start() {
 
   let showDetails = null;
   // Who hosts this site (public registration records). Runs alongside everything else.
-  const hostingJob = /^https?:/.test(rec.url) ? PP_HOSTING(rec.url, (rec.server || {}).ip).catch(e => ({ files: [], domainError: e.message })) : Promise.resolve(null);
+  const hostingJob = !quick && /^https?:/.test(rec.url) ? PP_HOSTING(rec.url, (rec.server || {}).ip).catch(e => ({ files: [], domainError: e.message })) : Promise.resolve(null);
 
   // Case details are step 1, so they are there to fill in while the rest gets ready. Only the
   // collector's name is remembered; case number and notes start empty for every capture.
@@ -403,7 +407,7 @@ async function start() {
 
   // 4.15 idea 2: when this page was captured from a copy in Copies found, look for the client's
   // photo on the captured screens (the same picture check as Copies found, in a background worker).
-  oursJob = findOurs(rec).catch(() => null);
+  if (!quick) oursJob = findOurs(rec).catch(() => null);
 
   // "Copy": put the whole capture on the clipboard, to paste into an email, chat or document.
   $('copy').disabled = false;
@@ -449,6 +453,7 @@ async function start() {
   let pdf = makePdf(pages, { title: 'PageProof capture of ' + host, subject: rec.url + ' captured ' + rec.time });
   $('pdf').disabled = false;
   $('pdf').onclick = () => download(pdf, base + '.pdf');
+  if (quick) return quickDone(rec, pdf, base, notes);
 
   // HTML backup with every picture stored inside it.
   let saved = null;
@@ -729,6 +734,31 @@ async function start() {
   // Keep only the 10 most recent captures so the browser doesn't fill up.
   const keys = (await PP_DB.keys()).filter(k => String(k).startsWith('cap-')).sort();
   for (const k of keys.slice(0, -10)) await PP_DB.del(k);
+}
+
+// Quick PDF: save the PDF into Downloads › PageProof › Quick PDFs, say where it went, and clear the
+// capture from the browser (it never goes into the capture log or the Evidence library).
+async function quickDone(rec, pdf, base, notes) {
+  const name = base + '.pdf';
+  let saved = '', dl = null;
+  try {
+    if (!api.downloads) throw new Error('no downloads');
+    const href = URL.createObjectURL(pdf);
+    dl = await api.downloads.download({ url: href, filename: 'PageProof/Quick PDFs/' + name, saveAs: false, conflictAction: 'uniquify' });
+    setTimeout(() => URL.revokeObjectURL(href), 120000);
+    saved = 'Downloads › PageProof › Quick PDFs';
+  } catch (e) { download(pdf, name); saved = 'your Downloads folder'; }
+  $('qWhere').textContent = name + ' is in ' + saved + '.';
+  $('quickBox').hidden = false;
+  const show = $('qShow');
+  if (dl != null && api.downloads && api.downloads.show) show.onclick = () => { try { api.downloads.show(dl); } catch (e) { /* not this browser */ } };
+  else show.hidden = true;
+  $('qAgain').onclick = () => download(pdf, name);
+  const pill = $('domain').querySelector('.pill');
+  if (pill) { pill.className = 'pill'; pill.textContent = '\u2714 Quick PDF saved'; }
+  setStatus(['Quick PDF saved to ' + saved + '. It is a plain picture of the page, not an evidence pack (no fingerprints or timestamps).', ...notes].join(' '));
+  // Nothing of this capture is kept in the browser once the PDF is made.
+  try { await PP_DB.del(rec.id); } catch (e) { /* the 10-capture tidy-up clears it later */ }
 }
 
 // Tell the batch capture page how this one went.
