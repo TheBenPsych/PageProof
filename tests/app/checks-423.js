@@ -17,7 +17,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     FCD = null; await loadFC();
     const nw = FCD.copies.filter(c => c.status === 'new' && !isSoc(c) && !siteHidden(c));
     const a = nw[0], b = nw.find(c => c.site !== a.site);
-    const r = await FC.DB.get('copies', b.id); r.site = a.site; r.url = 'https://' + a.site + '/another/page'; r.pk = FC.pageKey(r.url); await FC.DB.put('copies', r);
+    const r = await FC.DB.get('copies', b.id); r.site = a.site; r.url = 'https://' + a.site + '/another/page'; r.pk = FC.pageKey(r.url); r.country = a.country || ''; await FC.DB.put('copies', r);
     return { a: a.id, aUrl: a.url, b: b.id, status: a.status };
   });
   // 1. Add the list from a file on the Stolen before links tab.
@@ -44,9 +44,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const qf = await page.$('[data-act="qtoggle"][data-v="known"]');
   ok(!!qf, 'Quick filter "Stolen before" shows');
   if (qf) {
+    // Group by Site so the two copies on one site are not folded into one row.
+    await page.evaluate(() => { state.fView = 'site'; });
     await qf.click(); await page.waitForTimeout(600);
-    const shown = await page.evaluate(() => { const ids = LIST.map(x => (typeof x === 'string' ? x : x.id)); return { n: ids.length, all: ids.every(id => (FCD.copies.find(c => c.id === id) || {}).known) }; });
-    ok(shown.n >= 1 && shown.all, 'The filter shows only copies on the stolen before list');
+    const shown = await page.evaluate(([a, b]) => { const ids = LIST.map(x => (typeof x === 'string' ? x : x.id)); const q = document.querySelector('[data-act="qtoggle"][data-v="known"] .num'); return { n: ids.length, all: ids.every(id => stolenBefore(FCD.copies.find(c => c.id === id) || {})), a: ids.includes(a), b: ids.includes(b), num: q ? +q.textContent : -1 }; }, [pick.a, pick.b]);
+    ok(shown.n >= 2 && shown.all && shown.a && shown.b, 'The Stolen before filter shows every copy with a Stolen before tag: the listed page AND the other page on that site');
+    ok(shown.num === shown.n, 'The number on the Stolen before button matches the copies shown (' + shown.num + ' / ' + shown.n + ')');
   }
   // 3. Undo the import.
   await page.goto(url('app.html#hidden')); await page.waitForTimeout(800);
