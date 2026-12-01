@@ -78,7 +78,10 @@ V.owners = async () => {
   await loadFC();
   const live = FCD.copies.filter(c => c.status !== 'removed' && visible(c));
   const cnt = (o, s) => o.copies.filter(c => c.status === s).length;
-  const groups = FCD.owners.filter(o => o.real).map(o => ({ ...o, copies: live.filter(c => o.sites.includes(c.site)) })).filter(o => o.copies.length).sort((a, b) => b.copies.length - a.copies.length);
+  // Speed check round 3: the copies are grouped by site once, not searched again for every owner.
+  const bySite = new Map();
+  for (const c of live) { let l = bySite.get(c.site); if (!l) bySite.set(c.site, l = []); l.push(c); }
+  const groups = FCD.owners.filter(o => o.real).map(o => { const ss = new Set(o.sites); return { ...o, copies: [...ss].flatMap(s => bySite.get(s) || []) }; }).filter(o => o.copies.length).sort((a, b) => b.copies.length - a.copies.length);
   const unread = [...new Set(live.map(c => c.site))].filter(s => !FCD.facts.has(s));
   const kinds = {}; for (const o of groups) { const k = owKind(o)[3]; kinds[k] = (kinds[k] || 0) + 1; }
   const withStolen = groups.filter(o => cnt(o, 'stolen')).length;

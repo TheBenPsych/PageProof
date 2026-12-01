@@ -331,8 +331,10 @@ async function homeSum() {
     try {
       const regs = (await FC.meta.get('regs')) || {}, soon = Date.now() + 14 * 864e5;
       const pids = [...new Set(vis.filter(c => c.status === 'stolen' || c.status === 'later' || (c.status === 'new' && shownNew.has(c.id))).map(c => c.photo))].slice(0, 5000);
-      for (const id of pids) {
-        const p = await FC.DB.get('photos', id).catch(() => null), pub = p && PP_CHECKS.pubDate(p);
+      // Speed check round 3: the photos are read in one go (one at a time took over a second).
+      const got = await FC.DB.getMany('photos', pids).catch(() => []);
+      for (const p0 of got) {
+        const p = p0 || null, pub = p && PP_CHECKS.pubDate(p);
         if (!pub) continue;
         const d = PP_CHECKS.damages(pub, regSync(p, regs));
         if (d.lvl !== 'warn' || !d.end || d.end.getTime() > soon) continue;

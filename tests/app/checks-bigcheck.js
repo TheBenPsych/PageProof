@@ -9,6 +9,7 @@
 //     pop-up's numbers are kept until something changes, so it opens at once.
 //  4. Searches finishing at the same moment in several pages all count in the day's and the
 //     week's tallies (two saves at once used to lose one).
+//  6. Third speed round: remembered hidden-site, page and site answers match, and redraws use short picture addresses.
 process.env.NP = process.env.NP || '300'; process.env.NC = process.env.NC || '60';
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -109,6 +110,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(sd[0] === 'Today' && sd[1] === 'Yesterday' && /2019/.test(sd[2]) && sd[3] === '' && sd[4] === 'facebook.com' && sd[5] === 'facebook.com' && sd[6] === '', 'Dates and site names read the same with the faster code (' + sd.join(' | ') + ')');
   const sm = await page.evaluate(async () => { const all = await FC.allCopies(); const a = FC.spamMarks(all), b = FC.spamMarks(all), c = FC.spamMarks(all.slice()); return [a === b, a.size === c.size]; });
   ok(sm[0] && sm[1], 'The spam blog check is worked out once per list and gives the same answer');
+  // 6. Third round (speed): remembered answers give the same results, and a redraw uses short picture addresses.
+  const r3 = await page.evaluate(async () => {
+    const all = await FC.allCopies(), c = all.find(x => x.status === 'new');
+    const list = ['example-hide.com'];
+    const fake = { ...c, site: 'news.example-hide.com', url: 'https://news.example-hide.com/a', status: 'new' };
+    const h1 = FC.hiddenCopy(fake, list), h2 = FC.hiddenCopy(fake, list);
+    const oth = { ...fake, site: 'other.com', url: 'https://other.com/x' }, h0 = FC.hiddenCopy(oth, list);
+    list.push('other.com'); const h3 = !h0 && FC.hiddenCopy(oth, list);
+    const h4 = FC.hiddenCopy({ ...fake, status: 'stolen' }, list);
+    const forum = FC.hiddenCopy({ ...fake, site: 'old.reddit.com', url: 'https://old.reddit.com/r/x' }, []);
+    const pk = [FC.pageKey('https://m.Example.com/a/?utm_source=x'), FC.pageKey('https://m.Example.com/a/?utm_source=x'), FC.pageKey('https://example.com/a')];
+    const base = [FC.baseOf('news.bbc.co.uk'), FC.baseOf('news.bbc.co.uk'), FC.baseOf('a.b.example.com')];
+    // A picture: the first redraw uses its full text, later ones a short blob: address.
+    const c1 = new OffscreenCanvas(8, 8); c1.getContext('2d').fillRect(0, 0, 4, 4);
+    const fr = new FileReader(), b = await c1.convertToBlob({ type: 'image/png' });
+    const data = await new Promise(r => { fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+    await FC.pics.putMany([['pic-r3', data]]); await FC.pics.getMany(['pic-r3']);
+    await new Promise(r => setTimeout(r, 300));
+    const s1 = FC.pics.seen('pic-r3'), got = (await FC.pics.get('pic-r3'));
+    return { h: [h1, h2, h3, h4, forum], pk, base, short: /^blob:/.test(s1), full: got === data };
+  });
+  ok(r3.h.join() === 'true,true,true,false,true', 'The hidden-site check gives the same answers when remembered, and sees a site added to the list (' + r3.h.join() + ')');
+  ok(r3.pk[0] === r3.pk[1] && r3.pk[0] === r3.pk[2] && r3.base.join() === 'bbc.co.uk,bbc.co.uk,example.com', 'Page and site names read the same when remembered (' + r3.pk[0] + ', ' + r3.base.join() + ')');
+  ok(r3.short && r3.full, 'A redraw uses a short picture address, and the picture itself is unchanged');
   // 4. Tallies from several pages at once.
   const p2 = await ctx.newPage(); await p2.goto(url('app.html#help')); await p2.waitForTimeout(800);
   const k = 'week:' + await page.evaluate(() => FC.weekKey());
