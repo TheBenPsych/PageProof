@@ -1,0 +1,5 @@
+type: new
+title: Whole library check
+news: Every search now also spots copies of your OTHER photos. Each photo gets a small fingerprint from the preview the camera stores inside it (only the first 64 KB is read from Drive, never the whole photo), a few at a time while Keep searching runs, slower while you use the PC, and it waits when Drive is slow. A picture a search finds that matches a different photo is added to that photo as a Maybe, tagged "Found while searching another photo". Fingerprints are also sharper now (each square is averaged), so the small preview and the full photo agree. Turn it off in Keep searching › Settings. Progress shows there and under Extra searches.
+timeline: Whole library check; Credit search full check
+feature 4: **Whole library check.** Every photo gets a fingerprint from the small preview inside it (64 KB read, never the whole photo), so every search also spots copies of your other photos ("Found while searching another photo", as a Maybe). On/off in Keep searching › Settings.

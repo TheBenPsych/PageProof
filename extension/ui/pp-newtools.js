@@ -26,8 +26,10 @@ function ntExtraRows(D) {
   const c = k => (D && D.c && D.c[k]) || 0, mins = k => Math.round(((D && D.t && D.t[k] && D.t[k].s) || 0) / 60000);
   const per = (m, n) => n ? (m / n < 1 ? 'under 1 min' : '~' + Math.round(m / n).toLocaleString() + ' min') + ' a copy' : 'no copies yet';
   return [
-    { k: 'credit', name: 'Credit search', work: `${c('credit.search').toLocaleString()} searches (Google ${c('credit.search.google').toLocaleString()}, Bing ${c('credit.search.bing').toLocaleString()}) · links Google ${c('credit.links.google').toLocaleString()}, Bing ${c('credit.links.bing').toLocaleString()}, both ${c('credit.links.both').toLocaleString()} · ${c('credit.page').toLocaleString()} pages read · ${c('credit.none').toLocaleString()} credit but no photo${c('credit.known') ? ' · ' + c('credit.known').toLocaleString() + ' already known' : ''}${c('credit.robot') ? ' · robot checks: Google ' + c('credit.robot.google') + ', Bing ' + c('credit.robot.bing') : ''}`, found: c('credit.found'), mins: mins('credit.step'), runs: c('credit.search') },
+    { k: 'credit', name: 'Credit search', work: `${c('credit.search').toLocaleString()} searches (Google ${c('credit.search.google').toLocaleString()}, Bing ${c('credit.search.bing').toLocaleString()}) · links Google ${c('credit.links.google').toLocaleString()}, Bing ${c('credit.links.bing').toLocaleString()}, both ${c('credit.links.both').toLocaleString()} · ${c('credit.page').toLocaleString()} pages read · ${c('credit.none').toLocaleString()} credit but no photo${c('credit.known') ? ' · ' + c('credit.known').toLocaleString() + ' already known' : ''}${c('credit.full') ? ' · full photo checks ' + c('credit.full').toLocaleString() + ' (' + c('credit.full.found').toLocaleString() + ' found)' : ''}${c('credit.robot') ? ' · robot checks: Google ' + c('credit.robot.google') + ', Bing ' + c('credit.robot.bing') : ''}`, found: c('credit.found'), mins: mins('credit.step'), runs: c('credit.search') },
     { k: 'watch', name: 'Watching', work: `${c('watch.check').toLocaleString()} checks · ${c('watch.post').toLocaleString()} new posts · ${c('watch.pic').toLocaleString()} pictures${c('watch.wall') ? ' · ' + c('watch.wall') + ' asked to log in' : ''}`, found: c('watch.found'), mins: mins('watch.step'), runs: c('watch.check') },
+    // Whole library check (big batch #5): fingerprints made, pictures that matched another photo.
+    { k: 'library', name: 'Whole library check', work: `${c('lib.looks').toLocaleString()} fingerprints made · ${c('lib.noPreview').toLocaleString()} photos without a preview inside · ${c('lib.spotted').toLocaleString()} pictures matched another photo${c('lib.slowDrive') ? ' · Drive slow ' + c('lib.slowDrive') + ' times' : ''}`, found: c('lib.found'), mins: 0, runs: c('lib.looks') },
   ].map(r => ({ ...r, worth: per(r.mins, r.found) }));
 }
 async function ntStatsDays(n) {
@@ -56,7 +58,12 @@ async function ntKeepExtraRows() {
       : busy ? `<b>Checking ${esc(busy.label)}</b>: ${plural(busy.pend.length, 'new post')} left to look at.`
       : `${plural(items.length, 'site or account', 'sites and accounts')} watched, each checked once a week.${lastAt ? ' Last check ' + esc(shortDate(new Date(lastAt).toISOString())) + '.' : ''}`;
   } catch (e) { /* none */ }
-  const now = { credit: creditNow, watch: watchNow }, link = { credit: '#credit', watch: '#watching' };
+  let libNow = '';
+  try {
+    const k = await FC.keep(), m = (await FC.meta.get('libLooks')) || {};
+    libNow = k.libCheck === false ? 'Off. Turn it on in Keep searching › Settings.' : m.total ? `<b>${(m.have || 0).toLocaleString()} of ${m.total.toLocaleString()} photos</b> have a fingerprint${m.left ? ', ' + m.left.toLocaleString() + ' to go' : ''}.` : 'Starts with the next Keep searching run.';
+  } catch (e) { /* none */ }
+  const now = { credit: creditNow, watch: watchNow, library: libNow }, link = { credit: '#credit', watch: '#watching', library: '#keep?tab=settings' };
   return ntExtraRows(await ntStatsDays(7)).map(r => ({ ...r, now: now[r.k], href: link[r.k] }));
 }
 
@@ -72,7 +79,7 @@ function ntCaptureOf(c, log) {
   const cap = saved || caps.sort((a, b) => String(b.time).localeCompare(String(a.time)))[0] || null;
   return { cap, save: saved ? lastSave(saved) : null };
 }
-const NT_METHOD = c => c.via === 'credit' ? 'Credit search (Google and Bing text search)' : c.via === 'watch' ? 'Watch list (new posts on a repeat site)'
+const NT_METHOD = c => c.via === 'credit' ? 'Credit search (Google and Bing text search)' : c.via === 'watch' ? 'Watch list (new posts on a repeat site)' : c.via === 'library' ? 'Whole library check (spotted while searching another photo)'
   : 'Reverse image search' + (c.engines && c.engines.length ? ' (' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || e)).join(', ') + ')' : '');
 async function ntPortalValues(c, p, reg) {
   const log = (await api.storage.local.get('log').catch(() => ({}))).log || [];
@@ -223,11 +230,31 @@ async function entSet(base, patch) {
 }
 const entOf = site => PP_ENTS[FC.baseOf(site || '')] || null;
 const entSoc = c => typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.isSocial(c.site);
+// A Maybe says why (big batch #12): the main reason the photo check isn't sure, in plain words,
+// from the numbers kept with the copy. '' when it isn't a Maybe.
+function ppMaybeWhy(c) {
+  if (!c || c.match !== 'maybe' || !['new', 'later'].includes(c.status)) return '';
+  const side = Math.min(c.w || 0, c.h || 0);
+  if (c.via === 'library') return 'Matched by its small fingerprint only, while searching another photo. Compare the two pictures.';
+  if (c.via === 'credit' && !c.full) return 'Matched by its small fingerprint only, on a page that prints your client\'s credit.';
+  if (c.via === 'watch') return 'Matched by its small fingerprint only, on a site you watch.';
+  if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
+  if (/look-alike frame/.test(c.by || '')) return 'Found in the search of a look-alike frame: maybe the next frame of the shoot.';
+  if (c.from === 'preview') return 'Only the search site\'s small preview could be checked (their picture would not download).';
+  if (side && side < 400) return `Small picture (${side} px), so only a few details could be compared.`;
+  if (c.mid != null && c.mid >= 0.6 && c.pct != null && c.pct < 60) return `The middle lines up but only ${c.pct}% of the picture does: their copy is probably cropped tight.`;
+  if (c.mid != null && c.mid < 0.4 && c.pct >= 40) return 'The edges line up but the middle doesn\'t: maybe the next frame (same place, people moved).';
+  if (c.inl != null && c.inl < 40 && c.pct >= 70) return `Lines up well, but only ${c.inl} matching details were found.`;
+  if (c.pct != null && c.pct < 50) return `Only ${c.pct}% of the picture lines up: cropped, edited, or another photo of the same scene.`;
+  return 'Parts line up, but not clearly enough to be sure.';
+}
+const ppMaybeLine = c => { const w = ppMaybeWhy(c); return w ? `<div class="l4 mwhy"><span class="tag warn">Why Maybe</span> <span class="faint">${esc(w)}</span></div>` : ''; };
 // Copies found: the row tags, the order, and the Ready for legal line.
 function ppRowTags(c) {
   let h = '';
   if (c.via === 'credit') h += '<span class="tag blue" title="Found because the page prints your client\'s photo credit (Credit search)">Found by credit search</span>';
   if (c.via === 'watch') h += '<span class="tag blue" title="A new post on a site or account you marked Stolen before (Watching)">Found by the watch list</span>';
+  if (c.via === 'library') h += '<span class="tag blue" title="Spotted while PageProof searched a different photo: its small fingerprint matched this photo (whole library check). Check it like any Maybe.">Found while searching another photo</span>';
   const e = !entSoc(c) && entOf(c.site);
   if (e && e.status === 'Seemingly viable') h += `<span class="tag ok" title="${esc(e.entity || 'The company')} is actively registered${e.state ? ' in ' + esc(e.state) : ''}">✓ Seemingly viable</span>`;
   if (e && e.status === 'Not a viable entity') h += '<span class="tag bad" title="No actively registered company was found behind this site">Not a viable entity</span>';

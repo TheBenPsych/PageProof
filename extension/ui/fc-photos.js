@@ -654,6 +654,7 @@ Object.assign(ACTS, {
   firstall: () => { state.firstAll = true; render(true); },
   firstseen: async () => { await api.storage.local.set({ fcFirstSeen: new Date().toISOString() }); const el = document.getElementById('firstDone'); if (el) el.remove(); },
   keepwd: async (v, el) => { await FC.setKeep({ weekdays: el.checked }); },
+  keeplib: async (v, el) => { await FC.setKeep({ libCheck: el.checked }); toast(el.checked ? 'Whole library check on: every search also spots copies of your other photos.' : 'Whole library check off.'); render(true); },
   keepauto: async (v, el) => { await FC.setKeep({ fiftyAuto: el.checked }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); toast(el.checked ? 'Daily batch starts by itself on weekdays.' : 'Daily batch only starts when you click.'); },
   keeptime: async (v, el) => { if (/^\d\d:\d\d$/.test(el.value)) { await FC.setKeep({ fiftyTime: el.value }); api.runtime.sendMessage({ type: 'fcFiftyAlarm' }).catch(() => {}); } },
   fifty: async () => {

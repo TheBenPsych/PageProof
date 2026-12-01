@@ -252,6 +252,13 @@ V.photos = async () => {
       ${r.va ? `<span class="rgst ok">${CLI.check}<span class="mono">${esc(r.va)}</span></span>` : (r.app ? `<span class="rgst app">Applied <span class="mono">${esc(r.app)}</span></span>` : '<span class="rgst none">No number</span>') + regNumberBox(f, r.app ? 'app' : 'none')}</div>`; }).join('');
   const regCard = `<section class="card clreg" id="photoRegs"><div class="kh2">${kSq(KC.purple, CLI.doc, 28)}Registrations</div>${fr || '<p class="kmuted">No copies found for this client yet, so no folder needs a number.</p>'}
     <a class="clregall" href="#clients?reg=none" data-act="regopenall" data-v="${esc(state.phClient)}">All registrations ›</a></section>`;
+  // Where this client sells (big batch #6): agencies and sites with permission. Copies there are
+  // Licensed by themselves and a search doesn't download their pictures.
+  const sells = cl ? (cl.licensed || []) : [];
+  const sellCard = cl ? `<section class="card clreg clsell" id="photoSells"><div class="kh2">${kSq(KC.green, CLI.check || KI.copies, 28)}Where this client sells</div>
+    <p class="kmuted">Copies on these sites are marked Licensed by themselves, and searches don't download their pictures.</p>
+    ${sells.map(b => `<div class="rgcf clsr"><span class="rgfn"><b title="${esc(b)}">${esc(b)}</b></span><span class="rgst ok">${esc(FC.SELL_KINDS[(cl.sellKind || {})[b]] || 'Approved site')}</span><button class="btn kbtn sm" data-act="sellrm" data-v="${esc(b)}" title="Copies there are no longer licensed by themselves">Take off</button></div>`).join('')}
+    <div class="clsadd"><input type="text" id="sellSite" placeholder="gettyimages.com" aria-label="Site where this client sells" value="${esc(state.sellSite || '')}"><select id="sellKind" aria-label="What kind of site">${Object.entries(FC.SELL_KINDS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="btn kbtn" data-act="selladd">+ Add a site</button></div></section>` : '';
   const cmd = `<div class="clcmd" id="photoCmd"><div class="wseg kseg" role="tablist" aria-label="Which photos">${PH_FILTERS.map(([k, l, f, ico]) => `<button role="tab" aria-selected="${flt[0] === k}" class="${flt[0] === k ? 'on' : ''}${ico ? ' f-' + k : ''}" data-act="phfilter" data-v="${k}">${ico ? CLI[ico] : ''}${l} <span>${all.filter(f).length.toLocaleString()}</span></button>`).join('')}</div><span class="sp"></span>
     <label class="ksearch">${KI.search}<input type="search" id="phQ" placeholder="Find a photo by name" aria-label="Find a photo by name" value="${esc(state.phQ)}"></label>
     <label class="ksort"><select data-act="phsort" aria-label="Sort photos">${PH_SORTS.map(([k, l]) => `<option value="${k}" ${srt[0] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -276,7 +283,7 @@ V.photos = async () => {
   const n = state.phPicked.length;
   const bulk = n ? `<div class="clfloat" id="photoBulk"><b>${n} picked</b><span class="clsep"></span>${clBtn(KI.play, 'Search now', 'phsearch', '', 'accb')}${clBtn(CLI.flag, 'High priority', 'phbulkflag', 'hi')}${clBtn(CLI.star, 'Popular', 'phbulkflag', 'pop')}${clBtn(CLI.x, 'No flag', 'phbulkflag', '')}${clBtn(KI.pause, 'Stop searching', 'phstop', '|1')}${clBtn(KI.play, 'Search again', 'phstop', '|0')}<span class="clsep"></span>${clBtn(CLI.x, 'Clear', 'phclear', '')}</div>` : '';
   return hd + (await driveBanner()) + `<div class="rvn kpn crn cln clpg${panel ? ' withpanel' : ''}">${ctl}${tiles}${bars.trim() ? `<div class="clbars">${bars}</div>` : ''}
-    <div class="clsplit"><div class="clleft">${side}${regCard}</div><div class="clmain">${cmd}
+    <div class="clsplit"><div class="clleft">${side}${regCard}${sellCard}</div><div class="clmain">${cmd}
       ${fy || q || flt[0] !== 'all' ? `<div class="clshowing"><span class="kmuted">Showing ${list.length.toLocaleString()} of ${all.length.toLocaleString()} photos</span>${fy ? `<button class="kchip" data-act="phyear" data-v="">${esc(fy)} ✕</button>` : ''}${flt[0] !== 'all' ? `<button class="kchip" data-act="phfilter" data-v="all">${flt[1]} ✕</button>` : ''}</div>` : ''}
       ${grid}${list.length > show.length ? `<button class="btn kbtn" style="align-self:center" data-act="phmore">Show 50 more (${(list.length - show.length).toLocaleString()} not shown)</button>` : ''}</div></div></div>${bulk}${panel}`;
 };
@@ -284,6 +291,8 @@ V.photos.guard = V.found.guard;
 V.photos.after = () => {
   hoverPreviews();
   clKeepFocus('phQ', v => { state.phQ = v; state.phMore = 50; });
+  const ss = document.getElementById('sellSite');
+  if (ss) { ss.oninput = () => { state.sellSite = ss.value; }; ss.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.selladd(); } }; }
   document.querySelectorAll('#photoRegs input[data-reg]').forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ACTS.regsave(i.dataset.reg); } }; });
   lazyThumbs();
 };
@@ -306,5 +315,13 @@ Object.assign(ACTS, {
   phsel: v => { state.phSel = state.phSel === v ? '' : v; render(true); },
   phpath: async v => { const p = await FC.DB.get('photos', v); if (p) ntCopy(p.rel || ((p.folder ? p.folder + '/' : '') + p.name), 'Where the file is in Google Drive copied'); },
   phsearch1: async v => { const was = state.phPicked; state.phPicked = [v]; try { await ACTS.phsearch(); } finally { state.phPicked = was.filter(x => x !== v); } },
+  selladd: async () => {
+    const i = document.getElementById('sellSite'), k = document.getElementById('sellKind');
+    const r = await FC.sellsAdd(state.phClient, (i && i.value) || state.sellSite || '', k ? k.value : 'agency');
+    if (!r) return toast('Type the site\'s address, for example gettyimages.com');
+    state.sellSite = ''; PH = null; await render(true);
+    toast(r.base + ' added. Copies there are Licensed now.', async () => { await r.undo(); PH = null; render(true); });
+  },
+  sellrm: async v => { await FC.sellsRemove(state.phClient, v); PH = null; await render(true); toast(v + ' taken off. New copies there will need an answer again.', async () => { await FC.sellsAdd(state.phClient, v); render(true); }); },
   regopenall: v => { state.regClient = v || ''; state.regQ = ''; state.regMore = 60; },
 });
