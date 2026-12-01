@@ -66,7 +66,9 @@ const CLIP = fs.readFileSync(path.join(__dirname, 'fixtures', 'clip.webm'));
   const k1 = await V(() => ({ paused: v.paused, t: v.currentTime }));
   ok(!k1.paused && k1.t > 0.3, 'Space plays the video: ' + JSON.stringify(k1));
   const ig = await V(() => ({ clicks: igClicks, muted: v.muted }));
-  ok(ig.clicks === 1 && ig.muted, 'on a Reel, play goes through Instagram\'s own player (so its play button agrees), and the sound is left to Instagram: ' + JSON.stringify(ig));
+  // PageProof held this video back itself (videos wait for you), so Instagram still thinks it plays:
+  // the first play is PageProof's own, with no press on Instagram's player (a press would "pause" it).
+  ok(ig.clicks === 0 && ig.muted, 'the first play of a video PageProof held back is PageProof\'s own, and the sound is left to Instagram: ' + JSON.stringify(ig));
   const hit = await V(() => { const b = igmute.getBoundingClientRect(); return document.elementFromPoint(b.left + 14, b.top + 14).id; });
   ok(hit === 'igmute', 'Instagram\'s own mute button is not covered by the bar: ' + hit);
   // The panel sits in the empty space left of the video (Ben's pick, 2026-12-01): nothing of the video is covered.

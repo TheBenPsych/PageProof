@@ -257,25 +257,32 @@
   }
   document.addEventListener('play', e => { if (e.target instanceof HTMLVideoElement) keep(e.target); }, true);
   document.addEventListener('pause', e => { if (e.target instanceof HTMLVideoElement) keep(e.target); }, true);
+  // v.__ppOwn: PageProof paused this video by itself (videos wait for you, stop at the end, or the
+  // site didn't answer a press), so the site still thinks it is playing. Pressing the site's player
+  // then "pauses" a paused video and nothing seems to happen (tested on real Reels in Edge,
+  // 2026-12-01). So in that case PageProof plays it directly, which puts the site and the video
+  // back in step.
   function toggle(v) {
     const wantPlay = v.paused || v.ended;
     if (wantPlay && (v.ended || (set.end && v.duration - v.currentTime < 0.1))) v.currentTime = 0;
     if (wantPlay) { v.__ppGo = Date.now(); v.__ppOk = true; v.__ppEnded = 0; }
-    const done = () => (v.paused || v.ended) !== wantPlay;
-    const finish = () => { if (!done()) { if (wantPlay) play(v); else v.pause(); } want(v, wantPlay); if (cur === v) draw(); };
-    // Try the site's own player first (its cover over the video, then the video itself), so the
-    // site's play button agrees with ours; if neither reacts, PageProof plays or pauses it.
+    const draw2 = () => { if (cur === v) draw(); };
+    const direct = () => { if (wantPlay) play(v); else v.pause(); want(v, wantPlay); draw2(); };
+    if (wantPlay && v.__ppOwn) { v.__ppOwn = false; return direct(); }
     const reel = /^\/(reel|reels)\//.test(location.pathname);
     const n = reel || IG ? pageCover(v) : null;
-    const tries = (reel || IG ? [n, v] : []).filter((x, i, a) => x && a.indexOf(x) === i);
-    const next = i => {
-      if (done()) { want(v, wantPlay); if (cur === v) draw(); return; }
-      if (i >= tries.length) return finish();
-      if (wantPlay) v.__ppGo = Date.now();
-      press(tries[i], v);
-      setTimeout(() => next(i + 1), 450);
-    };
-    next(0);
+    if (!n) return direct();
+    // Press the site's own player ONCE, then wait (up to 1 second) for the video to really play or
+    // pause. Pressing twice on a slow page made the two presses cancel out.
+    let over = false;
+    const ev = wantPlay ? 'playing' : 'pause';
+    const ok = () => { if (over) return; over = true; clearTimeout(t); v.removeEventListener(ev, ok); want(v, wantPlay); draw2(); };
+    v.addEventListener(ev, ok);
+    const t = setTimeout(() => {
+      if (over) return; over = true; v.removeEventListener(ev, ok);
+      if ((v.paused || v.ended) === wantPlay) { if (!wantPlay) v.__ppOwn = true; direct(); } else { want(v, wantPlay); draw2(); }
+    }, 1000);
+    press(n, v);
   }
   const sizable = v => v.getBoundingClientRect().width >= 160;
 
@@ -288,8 +295,8 @@
     const asked = youAsked(v);
     if (asked) { v.__ppOk = true; v.__ppEnded = 0; }
     // Stopped at the end: the page starting it again by itself is stopped again.
-    if (set.end && v.__ppEnded && !asked && Date.now() - v.__ppEnded < 4000) { v.__ppWant = null; v.pause(); if (isFinite(v.duration)) v.currentTime = Math.max(0, v.duration - 0.05); return; }
-    if (set.wait && !asked && !v.__ppOk && sizable(v)) { v.pause(); return; }
+    if (set.end && v.__ppEnded && !asked && Date.now() - v.__ppEnded < 4000) { v.__ppWant = null; v.__ppOwn = true; v.pause(); if (isFinite(v.duration)) v.currentTime = Math.max(0, v.duration - 0.05); return; }
+    if (set.wait && !asked && !v.__ppOk && sizable(v)) { v.__ppOwn = true; v.pause(); return; }
     // Your sound and speed, carried from the last video.
     if (mem) {
       try {
@@ -306,7 +313,7 @@
       if (v.loop) v.loop = false;
       const d = v.duration, last = v.__ppLast || 0;
       if (isFinite(d) && d > 1 && last > d - 0.6 && v.currentTime < 0.6 && !v.__ppSeek && !youAsked(v)) {
-        v.__ppWant = null; v.pause(); v.currentTime = Math.max(0, d - 0.05); v.__ppEnded = Date.now();
+        v.__ppWant = null; v.__ppOwn = true; v.pause(); v.currentTime = Math.max(0, d - 0.05); v.__ppEnded = Date.now();
       }
     }
     v.__ppLast = v.currentTime; v.__ppSeek = false;
