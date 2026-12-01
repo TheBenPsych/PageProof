@@ -689,7 +689,7 @@ const FC = (() => {
   function listDirs(dir) {
     return driveLate((async () => {
       const out = [];
-      for await (const [name, h] of dir.entries()) if (h.kind === 'directory' && !/^[.$~]/.test(name)) out.push([name, h]);
+      for await (const [name, h] of dir.entries()) if (h.kind === 'directory' && !/^[.$~]/.test(name) && !/^pageproof (team|backup)$/i.test(name)) out.push([name, h]);   // PageProof's own team/backup folders are never photos
       return out.sort((a, b) => a[0].localeCompare(b[0]));
     })(), DRIVE_LIST_MS, 'listing a folder');
   }

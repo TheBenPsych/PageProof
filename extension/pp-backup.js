@@ -55,10 +55,53 @@ const PP_SYNC = (() => {
   const refuse = (name, message) => { const e = new Error(message); e.name = name; throw e; };
   // Must be called from a click. kind 'bk': pick My Drive, PageProof makes "PageProof Backup" in it.
   // kind 'team': pick the PageProof Team folder (or My Drive that holds it). make: the team lead makes it.
+  // 4.101.x: is the picked folder really part of the photos? The photos folder can be the whole
+  // Google Drive (H:\), which also holds My Drive, and a teammate's shortcut to the PageProof Team
+  // folder opens through Drive's hidden ".shortcut-targets-by-id" folder. Neither is photos, so
+  // only folders under Shared drives count, except a shared drive of its own called PageProof Team.
+  const NOT_PHOTOS = /^(my drive|\.shortcut-targets-by-id|other computers)$/i;
+  const TEAM_NAME = /^pageproof team$/i;
+  async function photoClash(picked) {
+    for (const p of await LATE(RS_DOCS.photoHandles(), 3000, [])) {
+      try {
+        if (await LATE(p.isSameEntry(picked), 2000, false)) return 'same';
+        const rel = await LATE(p.resolve(picked), 2000, null);
+        if (rel) {
+          if (rel.some(x => NOT_PHOTOS.test(x))) continue;
+          const at = rel.findIndex(x => TEAM_NAME.test(x));
+          if (at >= 0 && /^shared drives$/i.test(at ? rel[at - 1] : p.name)) continue;   // the PageProof Team shared drive
+          return 'inside';
+        }
+        if ((await LATE(picked.resolve(p), 2000, null)) !== null) return 'holds';
+      } catch (e) { /* can't tell for this one */ }
+    }
+    return '';
+  }
+  // Where a folder is, as far as the browser can tell: the path from the photos folder when it is
+  // under it ("Shared drives › PageProof Team"), else the folder above it is unknown.
+  async function whereIs(dir) {
+    for (const p of await LATE(RS_DOCS.photoHandles(), 3000, [])) {
+      const rel = await LATE(p.resolve(dir), 2000, null);
+      if (!rel || !rel.length) continue;
+      const parts = [p.name, ...rel], sc = parts.findIndex(x => /^\.shortcut-targets-by-id$/i.test(x));
+      if (sc >= 0) parts.splice(sc, 2, 'My Drive (shortcut)');   // the hidden folder and the folder's Drive id
+      return parts.filter(Boolean).join(' › ');
+    }
+    return dir.name;
+  }
+  async function photosLabel() { try { return (await FC.drive()).label || 'your photos folder'; } catch (e) { return 'your photos folder'; } }
+  // Can the folder be listed right now? A shortcut Google Drive hasn't finished syncing can't.
+  const readable = dir => LATE((async () => { for await (const k of dir.keys()) { void k; break; } return true; })(), 8000, false);
   async function choose(kind, make) {
     const picked = await window.showDirectoryPicker({ id: 'pageproof-' + kind, mode: 'readwrite' });
-    if (/^shared drives$/i.test(picked.name)) refuse('SharedDrive', 'That is the company\'s shared drive. PageProof never writes there. Pick My Drive instead.');
-    if (await RS_DOCS.touchesPhotos(picked)) refuse('PhotosFolder', 'That folder is part of your photos folder. PageProof never writes there. Pick My Drive instead.');
+    let viaShared = null;
+    if (/^shared drives$/i.test(picked.name)) {
+      // Team lists may live in a shared drive of their own called PageProof Team (never a photos drive).
+      if (kind === 'team') viaShared = await LATE(picked.getDirectoryHandle('PageProof Team'), 8000, null);
+      if (!viaShared) refuse('SharedDrive', kind === 'team' ? 'That is Shared drives. Open it and pick the PageProof Team shared drive, or pick My Drive › PageProof Team. PageProof never writes into the photos drives.' : 'That is the company\'s shared drive. PageProof never writes there. Pick My Drive instead.');
+    }
+    const clash = viaShared ? '' : await photoClash(picked);
+    if (clash) refuse('PhotosFolder', `That folder is ${clash === 'holds' ? 'above' : 'inside'} your photos folder (${await photosLabel()}). PageProof never writes there. ${kind === 'team' ? 'Pick My Drive › PageProof Team, or the PageProof Team shared drive.' : 'Pick My Drive instead.'}`);
     if (await RS_DOCS.isInstall(picked)) refuse('InstallFolder', 'That is the folder PageProof is installed in. PageProof never writes there. Pick My Drive instead.');
     const docs = await RS_DOCS.handle();
     if (docs) {
@@ -67,16 +110,18 @@ const PP_SYNC = (() => {
     }
     let dir;
     if (kind === 'bk') dir = /^pageproof backup$/i.test(picked.name) ? picked : await picked.getDirectoryHandle('PageProof Backup', { create: true });
-    else if (/^pageproof team$/i.test(picked.name)) dir = picked;
+    else if (viaShared) dir = viaShared;
+    else if (TEAM_NAME.test(picked.name)) dir = picked;
     else {
       dir = await LATE(picked.getDirectoryHandle('PageProof Team', { create: !!make }), 8000, null);
-      if (!dir) refuse('NoTeam', 'There is no PageProof Team folder in there. Open My Drive and pick the PageProof Team folder (your trainer shares it with you).');
+      if (!dir) refuse('NoTeam', 'There is no PageProof Team folder in there. Open My Drive and pick the PageProof Team folder (your trainer shares it with you). If you only just added the shortcut, wait a minute and try again.');
     }
+    if (kind === 'team' && !(await readable(dir))) refuse('NoRead', 'PageProof can\'t open that folder. This usually means it is a shortcut Google Drive hasn\'t finished bringing to this computer, or you weren\'t given Editor access. Wait a minute and pick it again. If it still fails, ask your trainer to use a PageProof Team shared drive (no shortcut needed).');
     await RS_DB.put('handles', FOLDER[kind], dir);
-    if (kind === 'team') await set({ ppTeamMade: make ? Date.now() : null });
+    if (kind === 'team') await set({ ppTeamMade: make ? Date.now() : null, ppTeamWhere: viaShared ? 'Shared drives › PageProof Team' : dir === picked ? await whereIs(dir) : picked.name + ' › ' + dir.name });
     return dir;
   }
-  async function forget(kind) { await RS_DB.del('handles', FOLDER[kind]); await set(kind === 'bk' ? { ppBkProblem: null } : { ppTeam: null, ppTeamProblem: null }); }
+  async function forget(kind) { await RS_DB.del('handles', FOLDER[kind]); await set(kind === 'bk' ? { ppBkProblem: null } : { ppTeam: null, ppTeamProblem: null, ppTeamWhere: null }); }
 
   async function files(dir) {
     return LATE((async () => { const out = []; for await (const [name, h] of dir.entries()) if (h.kind === 'file') out.push({ name, h }); return out; })(), 12000, null);

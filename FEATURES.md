@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.101.1** (1 Dec 2026).
+Last updated: version **4.101.2** (1 Dec 2026).
 
 ---
 
@@ -326,6 +326,7 @@ Last updated: version **4.101.1** (1 Dec 2026).
 - **Searches stay light on big libraries.** Each photo search uses one shared list of your photos' looks, so it no longer reads your whole library again. (4.99.2)
 - **Damages only says what is sure.** No registration found means Unknown, never Actual only; registration dates are read from folder names and checked against the 3-month rule. (4.99.5)
 - **"Drive needs one click" clears itself.** Once a PageProof page reads Google Drive, the pop-up, Health and Keep searching stop asking for Allow. (4.101.1)
+- **Team folder pick fixed.** My Drive, a shortcut or a PageProof Team shared drive can be picked; folders inside the photos drives are still refused. Team lists shows the folder with Change folder. (4.101.2)
 
 ---
 
@@ -523,3 +524,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.100.1 | 1 Dec | Fix: Video bar play / pause really works on Instagram and Facebook |
 | 4.101 | 1 Dec | Quick PDF button for simple full-page PDFs |
 | 4.101.1 | 1 Dec | Fix: Stale "Drive needs one click" note clears itself |
+| 4.101.2 | 1 Dec | Fix: Team folder pick fixed, folder shown with Change folder, PageProof Team shared drive |

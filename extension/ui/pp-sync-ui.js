@@ -27,23 +27,25 @@ const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(
 const dmenu = (items, hl) => `<span class="dmenu" aria-hidden="true">${items.map(i => i === '-' ? '<span class="sep"></span>' : `<span class="${i === hl ? 'hl' : ''}">${i}</span>`).join('')}</span>`;
 const pickErr = e => {
   if (!e || e.name === 'AbortError') return;
-  if (['SharedDrive', 'PhotosFolder', 'InstallFolder', 'SameDisk', 'NoTeam'].includes(e.name)) toast(e.message);
+  if (['SharedDrive', 'PhotosFolder', 'InstallFolder', 'SameDisk', 'NoTeam', 'NoRead'].includes(e.name)) toast(e.message);
   else toast('The browser refused that folder. Pick My Drive (inside Google Drive in File Explorer).');
 };
 
 // ---------------------------------------------------------------- the team guide (setup and Team lists)
 const TEAM_STEPS_TEXT = `How to get PageProof's team lists (2 minutes, once):
 1. Go to drive.google.com and click "Shared with me" on the left.
+   (If your trainer made a "PageProof Team" SHARED DRIVE instead, skip to step 4: it is already on your computer under Google Drive > Shared drives.)
 2. Right-click the "PageProof Team" folder and choose Organize > Add shortcut. Pick "My Drive", then "Add".
 3. Wait about a minute. The folder then shows up on your computer in File Explorer under Google Drive > My Drive > PageProof Team.
-4. In PageProof, open Settings > Backups and team, find Team lists and press "Pick the PageProof Team folder". Click Google Drive, then My Drive, then PageProof Team, then "Select Folder". If the browser asks, press "Allow".
+4. In PageProof, open Settings > Backups and team, find Team lists and press "Change folder" (or "Set it up"). Click Google Drive, then My Drive (or Shared drives), then PageProof Team, then "Select Folder". If the browser asks, press "Allow".
 5. Press "Check it works". It should say the lists are shared.`;
 function teamGuide(st) {
   const lead = state.teamWho === 'lead';
   const seg = `<div class="seg" role="group" aria-label="Who are you?"><button class="${lead ? 'on' : ''}" aria-pressed="${lead}" data-act="teamwho" data-v="lead">I'm the trainer (I make the folder)</button><button class="${lead ? '' : 'on'}" aria-pressed="${!lead}" data-act="teamwho" data-v="mate">A teammate shared it with me</button></div>`;
   const pickBtn = `<button class="btn${st === 'granted' ? '' : ' primary'}" style="align-self:flex-start" data-act="teampick">${ic('files', 16)} Pick the PageProof Team folder</button>`;
   const steps = lead ? `
-    <li><div><b>Make the folder.</b><span class="muted" style="font-size:13.5px">Press the button, then click <b>Google Drive</b> › <b>My Drive</b> and <b>Select Folder</b>. PageProof makes a folder called PageProof Team there.</span>
+    <li><div><b>Best, if your Google account can: make a Shared drive.</b><span class="muted" style="font-size:13.5px">On <a href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener">drive.google.com › Shared drives</a> press <b>New</b>, call it <b>PageProof Team</b>, then <b>Manage members</b> and add your team as <b>Content manager</b>. It reaches everyone's computer by itself, no shortcuts. Then press <b>Pick the PageProof Team folder</b> and click <b>Google Drive</b> › <b>Shared drives</b> › <b>PageProof Team</b>, and skip to <b>Send your team the steps</b>.</span>${pickBtn}</div></li>
+    <li><div><b>Or make the folder in My Drive.</b><span class="muted" style="font-size:13.5px">Press the button, then click <b>Google Drive</b> › <b>My Drive</b> and <b>Select Folder</b>. PageProof makes a folder called PageProof Team there.</span>
       <button class="btn${st === 'granted' ? '' : ' primary'}" style="align-self:flex-start" data-act="teammake">${ic('files', 16)} Make the team folder in My Drive</button></div></li>
     <li><div><b>Share it on the Google Drive website.</b><span class="muted" style="font-size:13.5px">Open <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener">drive.google.com</a> (My Drive). Right-click <b>PageProof Team</b>, then <b>Share</b> › <b>Share</b>.</span>
       ${dmenu(['Open with', 'Download', 'Rename', '-', 'Share', 'Organize', 'Folder information', '-', 'Move to trash'], 'Share')}</div></li>
@@ -52,6 +54,7 @@ function teamGuide(st) {
     <li><div><b>Send your team the steps.</b><span class="muted" style="font-size:13.5px">This copies the teammate steps, ready to paste into an email or chat.</span>
       <button class="btn" style="align-self:flex-start" data-act="teamcopy">${ic('doc', 16)} Copy the steps for your team</button></div></li>`
     : `
+    <li><div><b>Did your trainer make a PageProof Team shared drive?</b><span class="muted" style="font-size:13.5px">Then skip to <b>Pick it here</b> and click <b>Google Drive</b> › <b>Shared drives</b> › <b>PageProof Team</b>. Otherwise follow every step.</span></div></li>
     <li><div><b>Find the folder on the Google Drive website.</b><span class="muted" style="font-size:13.5px">Open <a href="https://drive.google.com/drive/shared-with-me" target="_blank" rel="noopener">drive.google.com › Shared with me</a>.</span></div></li>
     <li><div><b>Add it to your My Drive.</b><span class="muted" style="font-size:13.5px">Right-click <b>PageProof Team</b>, then <b>Organize</b> › <b>Add shortcut</b>. Pick <b>My Drive</b>, then <b>Add</b>.</span>
       <span class="row" style="gap:8px;align-items:flex-start">${dmenu(['Open with', 'Download', 'Rename', '-', 'Share', 'Organize', 'Folder information'], 'Organize')}${dmenu(['Move', 'Add shortcut', 'Add to starred'], 'Add shortcut')}</span></div></li>
@@ -78,7 +81,7 @@ const bkFolderRow = st => st === 'granted' ? `<span class="tag ok">${ic('check',
 V.team = async () => {
   if (!PP_SYNC.supported) return `${head('Settings', 'Team lists', '')}<section class="card pad">Team lists work in Chrome and Edge.</section>`;
   const st = await PP_SYNC.state('team');
-  const s = await api.storage.local.get(['ppTeam', 'ppTeamSkip']);
+  const s = await api.storage.local.get(['ppTeam', 'ppTeamSkip', 'ppTeamWhere']);
   const t = s.ppTeam || {}, skip = s.ppTeamSkip || [];
   const look = st === 'granted' ? ['ok', 'Sharing'] : st === 'prompt' ? ['warn', 'Needs one click'] : st === 'offline' ? ['bad', 'Google Drive isn\'t answering'] : ['grey', 'Not set up'];
   const SAY = { hidden: 'hid it', allowed: 'approved it' };
@@ -91,7 +94,7 @@ V.team = async () => {
       : st === 'prompt' ? `<span class="muted" style="font-size:14px">Your browser asks once after it restarts.</span><button class="btn primary" style="align-self:flex-start" data-act="teamallow">Allow</button>`
       : st === 'offline' ? `<span class="muted" style="font-size:14px">Your changes wait and go out by themselves when Drive is back. Check Google Drive for desktop is running and signed in (its icon by the clock).</span><button class="btn" style="align-self:flex-start" data-act="teamretry">Try again</button>`
       : `<span class="muted" style="font-size:14px">Follow the steps below once. It takes about 2 minutes.</span>`}
-    ${st !== 'none' ? `<div class="row" style="gap:8px"><button class="btn" data-act="teampick">Pick the folder again</button><button class="btn ghost" data-act="teamstop">Stop sharing on this computer</button></div>` : ''}
+    ${st !== 'none' ? `<span class="faint" style="font-size:13px">Folder: ${esc(s.ppTeamWhere || ((await PP_SYNC.handle('team')) || {}).name || 'PageProof Team')}</span><div class="row" style="gap:8px"><button class="btn" data-act="teampick">Change folder</button><button class="btn ghost" data-act="teamstop">Stop sharing on this computer</button></div>` : ''}
     <span class="faint" style="font-size:12.5px">Copies you marked Stolen are never hidden by anyone's list. A site a teammate hid can be shown again for you only, from Settings › Site lists.</span>
   </section>
   ${t.nDisagree ? `<section class="card" id="teamDis" style="overflow:hidden"><div class="pad"><h2>The team disagrees on ${t.nDisagree === 1 ? '1 site' : t.nDisagree.toLocaleString() + ' sites'}</h2><p class="muted" style="margin:4px 0 0;font-size:14px">One person hid these and another approved them. Until you choose, the newest answer is used. Your choice goes to everyone.</p></div>
@@ -234,6 +237,7 @@ Object.assign(ACTS, {
     if (r.ok) state.teamCheck = `<b style="color:var(--ok)">✓ Working.</b> Your lists are shared. ${teamPeopleText(t)}${r.applied ? ' ' + r.applied + ' ' + (r.applied === 1 ? 'change' : 'changes') + ' from the team came in.' : ''}`;
     else if (r.state === 'busy') state.teamCheck = 'Another PageProof page is checking right now. Try again in a minute.';
     else if (r.state === 'none') state.teamCheck = '<b style="color:var(--bad)">Not set up yet.</b> Pick the PageProof Team folder first.';
+    else if (((await api.storage.local.get('ppTeamProblem')).ppTeamProblem || {}).why === 'write') state.teamCheck = '<b style="color:var(--bad)">PageProof can open the folder but can\'t save into it.</b> Ask your trainer to share it with you as <b>Editor</b> (or Content manager on a shared drive), then try again.';
     else state.teamCheck = '<b style="color:var(--bad)">Google Drive isn\'t answering.</b> Check Google Drive for desktop is running and signed in, then try again.';
     render(true);
   },
