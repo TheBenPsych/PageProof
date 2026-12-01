@@ -974,10 +974,40 @@ async function scoreLink(l) {
 // same download again at full size (it used to be downloaded a second time).
 const measureKeep = (p, pic) => measure(p, pic.bmp);
 async function scoreLinkNow(p, l) {
-  let quick = null, tb = null;
+  let tb = null;
+  const seen = [];
+  try { await scoreLinkInner(p, l, seen, x => { tb = x; }, () => tb); }
+  finally { freePic(tb); libSpot(p, l, seen); }
+}
+// Whole library check (big batch #5): every picture a search downloads is fingerprinted (a
+// 9x8 look, under a millisecond) and compared with the looks of the WHOLE library. A picture
+// that is clearly another of your photos (not the one searched, not from its shoot) is added to
+// that photo's copies as a Maybe, "Found while searching another photo". Off with the switch on
+// Keep searching › Settings.
+const libSee = (seen, pic) => { try { if (pic && Math.min(pic.w, pic.h) >= 120 && typeof FC !== 'undefined' && FC.lookOfBitmap) seen.push(FC.lookOfBitmap(pic.bmp)); } catch (e) { /* not drawable */ } };
+let LIB_ON = null;
+async function libSpot(p, l, seen) {
+  if (!seen.length || !p.fcId || !l.url || typeof FC_RULES === 'undefined') return;
   try {
+    if (LIB_ON === null) LIB_ON = (await FC.keep()).libCheck !== false;
+    if (!LIB_ON) return;
+    const v = verdict(l);
+    if (v === 'same' || v === 'maybe') return;               // it is the photo being searched
+    for (const look of seen) {
+      const hit = await FC.libMatch(look, p.fcId);
+      if (!hit) continue;
+      PP_STATS.add('lib.spotted');
+      let site = l.site || ''; try { site = site || new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) { /* keep */ }
+      if (await FC_RULES.addFound(hit.photo, l.url, l.img || l.thumb || '', site, hit.dist, { by: 'a search of another photo (' + (p.name || 'photo') + ')', tag: { via: 'library' } })) PP_STATS.add('lib.found');
+      return;
+    }
+  } catch (e) { console.warn('PageProof whole library check:', e); }
+}
+async function scoreLinkInner(p, l, seen, setTb, getTb) {
+  let quick = null, tb = null;
+  {
     if (l.thumb && l.thumb !== l.img) {
-      tb = await fetchPicture(l.thumb);
+      tb = await fetchPicture(l.thumb); setTb(tb); libSee(seen, tb);
       if (tb && Math.min(tb.w, tb.h) >= 80) quick = await measureKeep(p, tb);
       // 4.47: Google's exact matches are never thrown out on the small preview alone.
       if (quick && verdict(quick) === 'no' && !l.exact) { Object.assign(l, quick); return; }
@@ -986,6 +1016,7 @@ async function scoreLinkNow(p, l) {
       const full = await fetchPicture(l.img);
       if (full) {
         try {
+          libSee(seen, full);
           if (!l.w) { l.w = full.w; l.h = full.h; }
           const m = await measureKeep(p, full);
           Object.assign(l, { from: 'image' }, await secondLook(p, l, m, { url: l.img, pic: full }));
@@ -996,14 +1027,14 @@ async function scoreLinkNow(p, l) {
     // 4.35: only the search site's small preview was checked (Google never gives the picture's
     // own address). pageCheck() then looks for the photo on their page itself.
     if (quick) { Object.assign(l, { from: 'preview' }, await secondLook(p, l, quick, { url: l.thumb, pic: tb })); return; }
-    if (!tb && l.thumb) tb = await fetchPicture(l.thumb);
+    if (!tb && l.thumb) { tb = await fetchPicture(l.thumb); setTb(tb); libSee(seen, tb); }
     if (tb) { const m = await measureKeep(p, tb); Object.assign(l, { from: 'preview' }, await secondLook(p, l, m, { url: l.thumb, pic: tb })); return; }
     // 4.37.2: the search site gave no picture that could be downloaded. Before giving up
     // ("Picture blocked"), read their page once (signed out, like anyone visiting) and check its
     // own pictures: the share picture first, then the pictures in the article.
     if (await ownPageCheck(l, p)) return;
     l.pct = -1; l.sv = SCORE_VERSION;
-  } finally { freePic(tb); }
+  }
 }
 // 4.50 (pick): a post with several pictures (an Instagram carousel, a Facebook album, TikTok
 // slides, an X post with 4 photos). The search site shows the post's cover, so when your photo is
@@ -1292,6 +1323,20 @@ async function scoreAll() {
 }
 // Coming back to the window: carry on with anything still waiting, in case the browser paused us.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && job && R.scoreQ.length) scoreAll(); });
+// The sites each client sells on (Clients and photos › a client › Where this client sells), read
+// once a minute; and each searched photo's client.
+const SELLS = { at: 0, lists: new Map(), client: new Map() };
+async function sellsHere(p, l) {
+  if (typeof FC === 'undefined' || !p || !p.fcId) return false;
+  try {
+    if (Date.now() - SELLS.at > 60000) { SELLS.lists = new Map((await FC.DB.all('clients')).map(c => [c.name, new Set(c.licensed || [])])); SELLS.at = Date.now(); }
+    if (!SELLS.client.has(p.fcId)) SELLS.client.set(p.fcId, ((await FC.DB.get('photos', p.fcId)) || {}).client || '');
+    const set = SELLS.lists.get(SELLS.client.get(p.fcId));
+    if (!set || !set.size) return false;
+    let site = l.site || ''; try { site = site || new URL(l.url).hostname; } catch (e) { return false; }
+    return set.has(FC.baseOf(site.replace(/^www\./, '')));
+  } catch (e) { return false; }
+}
 async function scoreWorker(me = 0) {
   {
     while (R.scoreQ.length) {
@@ -1314,6 +1359,12 @@ async function scoreWorker(me = 0) {
       // show a site again, its links are checked then (unpark).
       if (!l.rescued && RS_LISTS.isHidden(l.site, l.url)) { R.parked.add(l); TIMES.skipped++; timesSoon(); continue; }
       const p = job.pics[l.pic];
+      // Where each client sells (big batch #6): a link on a site where this photo's client sells
+      // their photos (an agency, their own site) is licensed, so its picture is not downloaded.
+      if (!l.rescued && l.sv !== SCORE_VERSION && await sellsHere(p, l)) {
+        Object.assign(l, { pct: -1, sv: SCORE_VERSION, sells: 1 }); PP_STATS.add('sells.skipped');
+        saveScoresSoon(p); maybeIngest(p); saveJob(); renderSoon(); continue;
+      }
       if (l.sv !== SCORE_VERSION) await scoreLink(l);
       if (needsPage(l)) await pageCheck(l);
       saveScoresSoon(job.pics[l.pic]);
@@ -1589,7 +1640,7 @@ function thumbOf(l, imgClass, boxClass) {
 }
 function rowFor(p, l) {
   const v = verdict(l);
-  const why = userNo(l) ? 'You: not a match' : cardOf(l) ? 'Only in a link preview' : v === 'cant' ? (l.pct === null ? 'Not checked' : !l.thumb && !l.img ? 'No picture' : 'Picture blocked') : l.second === 'out' ? 'Different on a closer look' : 'Different photo';
+  const why = userNo(l) ? 'You: not a match' : cardOf(l) ? 'Only in a link preview' : v === 'cant' ? (l.sells ? 'Your client sells here (licensed)' : l.pct === null ? 'Not checked' : !l.thumb && !l.img ? 'No picture' : 'Picture blocked') : l.second === 'out' ? 'Different on a closer look' : 'Different photo';
   return h('div', { class: 'row' },
     thumbOf(l, 'th', 'th'),
     h('div', { class: 't' }, h('a', { href: l.url, target: '_blank', rel: 'noreferrer', text: l.title || l.url, title: l.title || l.url }),

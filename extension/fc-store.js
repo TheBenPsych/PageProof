@@ -1129,16 +1129,188 @@ const FC = (() => {
   // the older one is searched, the other is noted, and every copy says which it matches.
   async function lookHash(blob) {
     const b = await createImageBitmap(blob);
-    const c = new OffscreenCanvas(9, 8), x = c.getContext('2d');
-    x.drawImage(b, 0, 0, 9, 8);
-    b.close && b.close();
-    const d = x.getImageData(0, 0, 9, 8).data;
+    try { return lookOfBitmap(b); } finally { b.close && b.close(); }
+  }
+  // The same look from a picture already open (a bitmap or a canvas), so a search can fingerprint
+  // every picture it downloads without opening it twice (whole library check, big batch #5).
+  // Look version 2 (2026-12-01, whole library check): each of the 9x8 cells is the AVERAGE of
+  // its part of the picture (it used to be a few sampled pixels), so a small preview and the full
+  // photo give the same look. Looks made before are made again (LOOK_V).
+  const LOOK_V = 2;
+  function lookOfBitmap(b) {
+    const c = new OffscreenCanvas(72, 64), x = c.getContext('2d');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(b, 0, 0, 72, 64);
+    const px = x.getImageData(0, 0, 72, 64).data, d = new Float64Array(72);
+    for (let y = 0; y < 64; y++) for (let i = 0; i < 72; i++) { const a = (y * 72 + i) * 4; d[(y >> 3) * 9 + (i >> 3)] += px[a] * 3 + px[a + 1] * 6 + px[a + 2]; }
     let bits = '';
-    for (let y = 0; y < 8; y++) for (let i = 0; i < 8; i++) {
-      const a = (y * 9 + i) * 4, b2 = a + 4;
-      bits += (d[a] * 3 + d[a + 1] * 6 + d[a + 2]) > (d[b2] * 3 + d[b2 + 1] * 6 + d[b2 + 2]) ? '1' : '0';
-    }
+    for (let y = 0; y < 8; y++) for (let i = 0; i < 8; i++) bits += d[y * 9 + i] > d[y * 9 + i + 1] ? '1' : '0';
     return parseInt(bits.slice(0, 32), 2).toString(16).padStart(8, '0') + parseInt(bits.slice(32), 2).toString(16).padStart(8, '0');
+  }
+  // ---------------------------------------------------------------- whole library check (big batch #5)
+  // Every photo gets a look, not only the searched ones, so a search for one photo also spots
+  // copies of ANY other photo in the library. The look is made from the small preview the camera
+  // stores inside the photo (EXIF thumbnail, in the first 64 KB), so the whole photo is never
+  // downloaded from Drive. Photos without one get their look when they are searched.
+  const LIB_READ = 65536;
+  const stat = (k, n) => { if (typeof PP_STATS !== 'undefined') PP_STATS.add(k, n); };
+  // The camera's small preview inside a JPEG: { jpg: Blob, turn: EXIF orientation } or null.
+  function exifPreview(buf) {
+    const v = new DataView(buf);
+    if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 <= v.byteLength) {
+      if (v.getUint8(o) !== 0xFF) return null;
+      const mk = v.getUint8(o + 1), len = v.getUint16(o + 2);
+      if (mk === 0xDA || mk === 0xD9) return null;                   // the picture itself starts: no EXIF
+      if (mk === 0xE1 && o + 10 <= v.byteLength && v.getUint32(o + 4) === 0x45786966) {   // "Exif"
+        const t = o + 10;
+        if (t + 8 > v.byteLength) return null;
+        const le = v.getUint16(t) === 0x4949;
+        const u16 = a => v.getUint16(a, le), u32 = a => v.getUint32(a, le);
+        const ifd0 = t + u32(t + 4);
+        if (ifd0 + 2 > v.byteLength) return null;
+        const n0 = u16(ifd0);
+        let turn = 1;
+        for (let i = 0; i < n0; i++) { const e = ifd0 + 2 + i * 12; if (e + 12 > v.byteLength) return null; if (u16(e) === 0x0112) turn = u16(e + 8); }
+        const nx = ifd0 + 2 + n0 * 12;
+        if (nx + 4 > v.byteLength) return null;
+        const off1 = u32(nx);
+        if (!off1) return null;
+        const ifd1 = t + off1;
+        if (ifd1 + 2 > v.byteLength) return null;
+        let at = 0, n = 0;
+        for (let i = 0, k = u16(ifd1); i < k; i++) {
+          const e = ifd1 + 2 + i * 12;
+          if (e + 12 > v.byteLength) return null;
+          if (u16(e) === 0x0201) at = u32(e + 8);
+          if (u16(e) === 0x0202) n = u32(e + 8);
+        }
+        if (!at || n < 600 || t + at + n > v.byteLength) return null;
+        return { jpg: new Blob([buf.slice(t + at, t + at + n)], { type: 'image/jpeg' }), turn };
+      }
+      o += 2 + len;
+    }
+    return null;
+  }
+  // The preview turned the way the photo shows, with the black bars some cameras add around it
+  // (a 3:2 photo in a 4:3 preview) cut off. Returns a canvas, or null.
+  async function previewCanvas(pv) {
+    if (![1, 3, 6, 8].includes(pv.turn)) return null;              // mirrored photos are rare: searched later
+    const b = await createImageBitmap(pv.jpg, { imageOrientation: 'none' });
+    try {
+      const side = pv.turn === 6 || pv.turn === 8;
+      const W = side ? b.height : b.width, H = side ? b.width : b.height;
+      const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+      x.translate(W / 2, H / 2);
+      x.rotate({ 1: 0, 3: Math.PI, 6: Math.PI / 2, 8: -Math.PI / 2 }[pv.turn]);
+      x.drawImage(b, -b.width / 2, -b.height / 2);
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      const d = x.getImageData(0, 0, W, H).data;
+      const lum = i => d[i] * 3 + d[i + 1] * 6 + d[i + 2];
+      const darkRow = y => { for (let i = 0; i < W; i++) if (lum((y * W + i) * 4) > 300) return false; return true; };
+      const darkCol = i => { for (let y = 0; y < H; y++) if (lum((y * W + i) * 4) > 300) return false; return true; };
+      let t = 0, bt = H - 1, l = 0, r = W - 1;
+      while (t < bt && darkRow(t)) t++;
+      while (bt > t && darkRow(bt)) bt--;
+      while (l < r && darkCol(l)) l++;
+      while (r > l && darkCol(r)) r--;
+      const w = r - l + 1, h = bt - t + 1;
+      if (w < 40 || h < 40) return null;                           // an all-dark preview
+      const out = new OffscreenCanvas(w, h);
+      out.getContext('2d').drawImage(c, l, t, w, h, 0, 0, w, h);
+      return out;
+    } finally { b.close && b.close(); }
+  }
+  // A look from the first 64 KB of a photo file. null = no usable preview inside.
+  async function previewLook(file) {
+    const buf = await file.slice(0, LIB_READ).arrayBuffer();
+    const pv = exifPreview(buf);
+    if (!pv) return null;
+    const c = await previewCanvas(pv);
+    return c ? lookOfBitmap(c) : null;
+  }
+  // A look with too few or too many light-to-dark steps (a plain sky, a dark stage) matches far
+  // too much to be trusted on its own.
+  function plainLook(look) {
+    let n = 0;
+    for (let i = 0; i < 16; i += 8) { let v = parseInt(look.slice(i, i + 8), 16) >>> 0; while (v) { n += v & 1; v >>>= 1; } }
+    return n < 10 || n > 54;
+  }
+  let LIB_TODO = null;
+  // Photos still without a look (newest first). Read again every 6 hours and when used up.
+  async function libTodo() {
+    if (LIB_TODO && LIB_TODO.list.length && Date.now() - LIB_TODO.at < 6 * 3600000) return LIB_TODO;
+    const all = await DB.all('photos');
+    let have = 0, total = 0, none = 0;
+    const list = [];
+    for (const p of all) {
+      if (p.gone) continue;
+      total++;
+      if (p.look && p.lookV === LOOK_V) have++;
+      else if (p.lookTry) none++;
+      else if (IMAGE.test(p.name || p.rel || '') && /\.jpe?g$/i.test(p.name || p.rel || '')) list.push({ id: p.id, o: p.order || 0 });
+      else none++;
+    }
+    list.sort((a, b) => b.o - a.o);
+    LIB_TODO = { at: Date.now(), list: list.map(x => x.id) };
+    await meta.set('libLooks', { have, none, total, left: list.length, at: Date.now() });
+    return LIB_TODO;
+  }
+  // Fingerprint up to n photos. Stops early when Drive is slow (a read over 8 seconds), so it
+  // never holds anything up. Returns { done, slow, left }.
+  async function libStep(n = 20) {
+    const todo = await libTodo();
+    const ids = todo.list.splice(0, n);
+    let done = 0, none = 0, slow = false;
+    const put = [];
+    for (const id of ids) {
+      const p = await DB.get('photos', id);
+      if (!p || (p.look && p.lookV === LOOK_V) || p.lookTry || p.gone) continue;
+      const t0 = Date.now();
+      try {
+        const file = await driveLate(fileFor1(p), 8000, 'reading a photo preview');
+        const look = await driveLate(previewLook(file), 8000, 'reading a photo preview');
+        if (look) { p.look = look; p.lookV = LOOK_V; p.lookFrom = 'preview'; done++; } else { p.lookTry = 'nothumb'; none++; }
+        put.push(p);
+      } catch (e) {
+        if (e && e.name === 'TimeoutError') { slow = true; todo.list.unshift(id); break; }
+        p.lookTry = 'unreadable'; none++; put.push(p);
+      }
+      if (Date.now() - t0 > 8000) { slow = true; break; }
+    }
+    if (put.length) await DB.putMany('photos', put);
+    const m = (await meta.get('libLooks')) || {};
+    await meta.set('libLooks', { ...m, have: (m.have || 0) + done, none: (m.none || 0) + none, left: todo.list.length, at: Date.now() });
+    if (done) { stat('lib.looks', done); LIB_LIST = null; }
+    if (none) stat('lib.noPreview', none);
+    if (slow) stat('lib.slowDrive');
+    return { done, none, slow, left: todo.list.length };
+  }
+  // Every look in the library as two 32-bit numbers (fast to compare), with its shoot.
+  let LIB_LIST = null;
+  async function libLooks() {
+    if (LIB_LIST && Date.now() - LIB_LIST.at < 15 * 60000) return LIB_LIST;
+    const ps = (await DB.all('photos')).filter(p => p.look && p.look.length === 16 && !p.gone && !plainLook(p.look));
+    const a = new Uint32Array(ps.length), b = new Uint32Array(ps.length);
+    ps.forEach((p, i) => { a[i] = parseInt(p.look.slice(0, 8), 16) >>> 0; b[i] = parseInt(p.look.slice(8), 16) >>> 0; });
+    LIB_LIST = { at: Date.now(), a, b, ids: ps.map(p => p.id), shoot: ps.map(p => shootKey(p)) };
+    return LIB_LIST;
+  }
+  const bitsOf = v => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; };
+  const LIB_CLOSE = 5;                       // stricter than the 7 used for one client's own photos
+  // The library photo this look belongs to, if any (never the photo being searched or its shoot).
+  async function libMatch(look, notId) {
+    if (!look || look.length !== 16 || plainLook(look)) return null;
+    const L = await libLooks();
+    const a = parseInt(look.slice(0, 8), 16) >>> 0, b = parseInt(look.slice(8), 16) >>> 0;
+    const notShoot = notId ? shootKey({ id: notId, name: notId.split('/').pop() }) : '';
+    let best = -1, bd = 99;
+    for (let i = 0; i < L.ids.length; i++) {
+      const d = bitsOf((L.a[i] ^ a) >>> 0) + bitsOf((L.b[i] ^ b) >>> 0);
+      if (d < bd && L.ids[i] !== notId && L.shoot[i] !== notShoot) { bd = d; best = i; if (!d) break; }
+    }
+    return best >= 0 && bd <= LIB_CLOSE ? { photo: L.ids[best], dist: bd } : null;
   }
   const hamming = (a, b) => { let n = 0; for (let i = 0; i < 16; i += 8) { let v = (parseInt(a.slice(i, i + 8), 16) ^ parseInt(b.slice(i, i + 8), 16)) >>> 0; while (v) { n += v & 1; v >>>= 1; } } return n; };
   async function findDoubles() {
@@ -1609,7 +1781,7 @@ const FC = (() => {
       if (out.length >= 3) break;
       try {
         const file = await fileFor(o);
-        if (!o.look) { o.look = await lookHash(file); await DB.put('photos', o); }
+        if (!o.look || o.lookV !== LOOK_V) { o.look = await lookHash(file); o.lookV = LOOK_V; await DB.put('photos', o); }
         if (o.burstWait !== p.id && hamming(o.look, look) > ALIKE) continue;
         const pic = await RS_JOB.prepare(file, { fcId: o.id, folderKey: o.rel });
         if (!pic || pic.error) continue;
@@ -1661,7 +1833,7 @@ const FC = (() => {
     if (opts.burst && !searchedOnce(p) && !p.burstWait && !p.burstChecked && pic.blob) {
       p.burstChecked = 1;
       try {
-        p.look = p.look || await lookHash(pic.blob);
+        if (!p.look || p.lookV !== LOOK_V) { p.look = await lookHash(pic.blob); p.lookV = LOOK_V; }
         const sib = await burstSibling(p);
         if (sib) { p.burstWait = sib.id; await DB.put('photos', p); queueDirty(true); if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.burstWait'); perf('openPhoto', Date.now() - t0, Math.round(file.size / 1024)); return { error: 'Looks the same as ' + sib.name + ' (same burst), which found nothing. It waits until every other photo has had its first search.', burst: true, soft: true }; }
       } catch (e) { /* search it */ }
@@ -2190,7 +2362,7 @@ const FC = (() => {
   async function ingest(pic, links, by, opts = {}) {
     const p = await photoForPic(pic);
     p.hash = p.hash || pic.hash; p.w = p.w || pic.w; p.h = p.h || pic.h; p.size = p.size || pic.size;
-    if (!p.look && pic.blob) { try { p.look = await lookHash(pic.blob); } catch (e) { /* skip */ } }
+    if ((!p.look || p.lookV !== LOOK_V) && pic.blob) { try { p.look = await lookHash(pic.blob); p.lookV = LOOK_V; } catch (e) { /* skip */ } }
     const now = new Date().toISOString();
     const client = p.client ? await DB.get('clients', p.client) : null;
     const lic = new Set((client && client.licensed) || []);
@@ -2557,6 +2729,26 @@ const FC = (() => {
       if (!had) { if (client) await licenseSite(client, base, false); else { await RS_LISTS.load(); await RS_LISTS.remove('allowed', base); } }
       touch('approved');
     };
+  }
+  // Where each client sells (big batch #6): the agencies and sites that sell or show this client's
+  // photos with permission. They are the client's approved sites (c.licensed), with a kind.
+  // Adding one marks the copies already there Licensed (returns an undo); a search no longer
+  // downloads pictures there (revsearch.js sellsHere).
+  const SELL_KINDS = { agency: 'Picture agency', ownagency: 'Client\'s own agency', own: 'Client\'s own site', partner: 'Licensed partner' };
+  async function sellsAdd(client, site, kind = 'agency') {
+    const base = baseOf(String(site || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0].toLowerCase());
+    if (!client || !base || !/\./.test(base)) return null;
+    const undo = await approveSite(base, client);
+    const c = await DB.get('clients', client);
+    if (c) { c.sellKind = { ...(c.sellKind || {}), [base]: SELL_KINDS[kind] ? kind : 'agency' }; await DB.put('clients', c); backupSoon(); }
+    touch('clients');
+    return { base, undo: async () => { await undo(); const d = await DB.get('clients', client); if (d && d.sellKind) { delete d.sellKind[base]; await DB.put('clients', d); } touch('clients'); } };
+  }
+  async function sellsRemove(client, base) {
+    await licenseSite(client, base, false);
+    const c = await DB.get('clients', client);
+    if (c && c.sellKind) { delete c.sellKind[base]; await DB.put('clients', c); }
+    touch('clients'); touch('approved');
   }
   async function setClientOf(photoId, clientName) {
     const p = await DB.get('photos', photoId);
@@ -3064,7 +3256,7 @@ const FC = (() => {
     }
   }
 
-  return { shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     regIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,

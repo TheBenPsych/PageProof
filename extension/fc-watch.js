@@ -241,11 +241,110 @@ const PP_WATCH = (() => {
     const note = how => { (s.wlog || (s.wlog = [])).push([Date.now(), q.client + '\n' + q.words, how]); };
     if (found) { s.found = (s.found || 0) + 1; stat('credit.found'); note('f'); return 'found'; }
     if (known) { stat('credit.known'); note('k'); return 'known'; }
+    // Credit search full check (big batch #7): the quick look missed, so the page's pictures get
+    // the full photo check against that client's photos from the 2 weeks before the article.
+    try {
+      const fh = await creditFull(q, html, pics);
+      if (fh) { s.found = (s.found || 0) + 1; stat('credit.found'); stat('credit.full.found'); note('f'); return 'found'; }
+    } catch (e) { stat('credit.full.error'); console.warn('PageProof credit full check:', e); }
     stat('credit.none'); note('n');
     {
       const t = /<title[^>]*>([^<]{1,200})/i.exec(html);
       s.nomatch.push({ url: q.url, title: (q.title || (t && t[1]) || '').trim(), client: q.client, words: q.words, at: new Date().toISOString(), pics: pics.length });
       return 'none';
+    }
+  }
+  // ---------------------------------------------------------------- credit full check (big batch #7)
+  // When the article was published: its own published date, else today.
+  function articleDay(html) {
+    const pats = [/<meta[^>]+(?:property|name|itemprop)=["'](?:article:published_time|datePublished|pubdate|publishdate|date|og:published_time|parsely-pub-date|sailthru\.date)["'][^>]*content=["']([^"']+)/i,
+      /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name|itemprop)=["'](?:article:published_time|datePublished)["']/i,
+      /"datePublished"\s*:\s*"([^"]+)"/i, /<time[^>]+datetime=["']([^"']+)/i];
+    for (const re of pats) { const m = re.exec(html); const t = m && Date.parse(m[1]); if (t && t > Date.parse('2000-01-01') && t < Date.now() + 2 * DAY) return t; }
+    return 0;
+  }
+  // When a photo was taken, from the date in its name or its folders ("11.18.26_Farrington",
+  // "2026-11-18"), else its camera date (year and month only, so it is not used). 0 = not known.
+  function photoDay(p) {
+    const path = String(p.rel || p.id || '');
+    let m = /(?:^|[^\d])(\d{1,2})[._-](\d{1,2})[._-](\d{2}|\d{4})(?:[^\d]|$)/.exec(path);
+    if (m && +m[1] <= 12 && +m[2] <= 31) { const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[1] - 1, +m[2]).getTime(); }
+    m = /((?:19|20)\d{2})[._-](\d{1,2})[._-](\d{1,2})/.exec(path);
+    if (m && +m[2] <= 12 && +m[3] <= 31) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+    return 0;
+  }
+  const FULL_DAYS = 14, FULL_MAX = 30, FULL_PICS = 4;
+  let FULL_W = null;
+  // One background checker (the same score-worker.js a search uses), so Keep searching stays smooth.
+  function fullWorker() {
+    if (FULL_W) return FULL_W;
+    const w = new Worker(api.runtime.getURL('score-worker.js'));
+    FULL_W = { w, n: 0, waits: new Map() };
+    w.onmessage = e => { const r = FULL_W && FULL_W.waits.get(e.data.id); if (r) { FULL_W.waits.delete(e.data.id); r(e.data); } };
+    return FULL_W;
+  }
+  function fullDone() { if (FULL_W) { try { FULL_W.w.terminate(); } catch (e) { /* gone */ } FULL_W = null; } }
+  async function fullCheck(key, bmp) {
+    const W = fullWorker(), id = ++W.n;
+    return late(new Promise(r => { W.waits.set(id, r); W.w.postMessage({ type: 'check', id, key, bmp }, [bmp]); }), 30000);
+  }
+  const small = async (blob, side) => {
+    const b = await createImageBitmap(blob);
+    const f = Math.min(1, side / Math.max(b.width, b.height));
+    if (f >= 1) return b;
+    const s = await createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(b.width * f)), resizeHeight: Math.max(1, Math.round(b.height * f)), resizeQuality: 'high' });
+    b.close && b.close();
+    return s;
+  };
+  // Returns true when a copy was added.
+  async function creditFull(q, html, pics) {
+    if (typeof Worker === 'undefined' || typeof PP_VERDICT === 'undefined') return false;
+    const day = articleDay(html) || Date.now();
+    const from = day - FULL_DAYS * DAY, to = day + DAY;
+    const photos = (await FC.DB.all('photos')).filter(p => p.client === q.client && !p.gone && /\.(jpe?g|png|webp)$/i.test(p.name || ''))
+      .map(p => ({ p, d: photoDay(p) })).filter(x => x.d && x.d >= from && x.d <= to).sort((a, b) => b.d - a.d).slice(0, FULL_MAX).map(x => x.p);
+    stat('credit.full');
+    if (!photos.length) { stat('credit.full.noPhotos'); return false; }
+    // The page's pictures, downloaded once (big enough to check).
+    const theirs = [];
+    for (const { img } of pics.slice(0, 8)) {
+      if (theirs.length >= FULL_PICS) break;
+      try {
+        const blob = await get(img, 'blob', 12000);
+        if (!blob || blob.size < 8000 || blob.size > 15e6) continue;
+        const b = await small(blob, 640);
+        if (Math.min(b.width, b.height) < 200) { b.close && b.close(); continue; }
+        theirs.push({ img, b });
+      } catch (e) { /* skip this picture */ }
+    }
+    if (!theirs.length) { stat('credit.full.noPics'); return false; }
+    const t0 = Date.now();
+    try {
+      for (const ph of photos) {
+        let A;
+        try { A = await small(await late(FC.fileFor(ph), 20000), 640); } catch (e) { stat('credit.full.driveSlow'); continue; }
+        const W = fullWorker(), key = 'cf' + ph.id;
+        W.w.postMessage({ type: 'orig', key, bmp: A }, [A]);
+        try {
+          for (const t of theirs) {
+            const copy = await createImageBitmap(t.b);
+            const r = await fullCheck(key, copy).catch(() => null);
+            stat('credit.full.pair');
+            const f = r && r.out ? PP_VERDICT.fields(PP_VERDICT.fromWorker(r.out), 0) : null;
+            const v = f && PP_VERDICT.score(f);
+            if (v === 'same' || v === 'maybe') {
+              if (await FC_RULES.addFound(ph.id, q.url, t.img, hostOf(q.url), 0, { by: 'a credit search for ' + q.words + ' (full photo check)', tag: { via: 'credit', full: 1, match: v, pct: f.pct, inl: f.inl, tiles: f.tiles, str: f.str, mid: f.mid, n: f.n } })) return true;
+              return false;   // already in Copies found
+            }
+          }
+        } finally { W.w.postMessage({ type: 'forget', key }); }
+        await new Promise(r => setTimeout(r, 200));   // gentle: a short rest between photos
+      }
+      return false;
+    } finally {
+      for (const t of theirs) try { t.b.close && t.b.close(); } catch (e) { /* freed */ }
+      PP_STATS_T('credit.full.step', t0);
+      fullDone();
     }
   }
   // One small step: a page from the queue, else (every `every` minutes) one Google search.
@@ -708,6 +807,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; } };
+  return { articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;

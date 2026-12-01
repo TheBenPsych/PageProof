@@ -83,6 +83,22 @@ const computerBusy = () => ppBusy(S, true);   // waits only when under 5% of the
 // slow moment on a busy computer no longer lets Keep searching start in the middle of it.
 const fiftyRunning = f => !!(f && f.beat && f.running !== false && Date.now() - f.beat < 5 * 60000);
 const inHours = (k, d) => FC.inHours(k, d);
+// Whole library check (big batch #5): a few photos at a time get a look from the small preview
+// inside them (64 KB each, never the whole photo), so every search also spots copies of the
+// other photos. 20 photos every 20 seconds; 5 a minute while you use the PC; 10 minutes off
+// after Drive is slow. Off with the switch on Keep searching › Settings.
+S.libNext = 0; S.libBusy = false;
+async function libTick(k) {
+  if (k.libCheck === false || S.libBusy || Date.now() < S.libNext) return;
+  S.libBusy = true;
+  try {
+    const use = await ppGentle().catch(() => null);
+    const gentle = !!(use && use.gentle);
+    const r = await FC.libStep(gentle ? 5 : 20);
+    S.libNext = Date.now() + (r.slow ? 10 * 60000 : !r.left ? 6 * 3600000 : gentle ? 60000 : 20000);
+  } catch (e) { S.libNext = Date.now() + 10 * 60000; console.warn('PageProof whole library check:', e); }
+  finally { S.libBusy = false; }
+}
 
 // 4.30.2 : Pause stops everything at once. The one-photo search closes with its search site
 // tabs, a big search (the daily batch, New search...) stops and closes its tabs too, and the account
@@ -237,6 +253,7 @@ async function step() {
   if (use && use.pause) return status(S.jobs.length ? 'running' : 'using', S.jobs.length ? runningText(tally) : 'You\'re using your PC, so Keep searching waits. It carries on a minute after you step away. (Settings › Searching › While I\'m using my PC)', { current: firstCurrent() });
   const busy = await computerBusy();
   if (busy) return status(S.jobs.length ? 'running' : 'busy', S.jobs.length ? runningText(tally) : busy + ', so PageProof is waiting. It carries on when the computer calms down.', { current: firstCurrent() });
+  libTick(k);
   const rest = await RS_JOB.resting();
   const s = await RS_JOB.settings();
   const on = RS_JOB.ENGINES.filter(e => s.engines[e]);

@@ -101,6 +101,14 @@ async function keepAcctInfo() {
   return { on, now: now + (resting.length ? ' Resting now: ' + resting.join(', ') + '.' : '') };
 }
 
+// Whole library check (big batch #5): how many photos have a fingerprint so far.
+function libText(m, k) {
+  if (k.libCheck === false) return 'Off: each search only looks for the photo being searched.';
+  const n = v => (v || 0).toLocaleString();
+  const base = 'Every search also spots copies of your other photos. Fingerprints come from the small preview inside each photo, a few at a time while Keep searching runs.';
+  if (!m.total) return base + ' Starting soon.';
+  return base + ` ${n(m.have)} of ${n(m.total)} photos have one` + (m.left ? `, ${n(m.left)} to go.` : '.') + (m.none ? ` ${n(m.none)} have no preview inside and get one when searched.` : '');
+}
 // 2026-11-30: Keep searching opens with the last numbers at once; fresh ones are drawn when they are in.
 const keepFresh = () => { if (state.shown === 'keep') renderAuto(); };
 V.keep = async () => {
@@ -110,6 +118,7 @@ V.keep = async () => {
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
   const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
+  const lib = TAB === 'settings' ? (await FC.meta.get('libLooks').catch(() => null)) || {} : {};
   const alive = !!(st && Date.now() - st.beat < 90000);
   const s = !k.on ? 'off' : store.fcPause ? 'paused' : alive ? st.state : st && st.state === 'closed' ? 'closed' : 'waiting';
   const [tl] = STATE_TAG[s] || ['Starting', 'grey'];
@@ -225,7 +234,7 @@ V.keep = async () => {
       <div class="kf2"><button class="btn primary kbtn big" data-act="fifty"${fifty ? ' disabled data-why="The daily batch is already running. It carries on by itself."' : ''}>${KI.play}Start the batch now</button><button class="btn kbtn" data-act="keeptab" data-v="settings">${KI.tune}Change</button></div></section>`;
     let extras = '';
     if (typeof ntKeepExtraRows === 'function') {
-      const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye] };
+      const ex = await ntKeepExtraRows(), look = { credit: [KC.purple, KI.credit], watch: [KC.teal, KI.eye], library: [KC.blue, KI.search] };
       extras = `<section class="card kextra" id="keepExtras"><div class="kh2">Extra searches <span class="kfaint">Between photo searches</span><a href="#stats">7 and 30 days ›</a></div>
         ${ex.map(r => `<a class="kxr" href="${r.href}" title="Last 7 days: ${esc(r.work)}">${kSq(look[r.k][0], look[r.k][1], 32)}<span class="kn1"><b>${esc(r.name)}</b><span>${r.now}</span></span><span class="kxn"><b class="num">${r.found.toLocaleString()}</b><span>found · ${r.mins.toLocaleString()} min</span></span>${KI.chev}</a>`).join('')}
         </section>`;
@@ -338,6 +347,7 @@ V.keep = async () => {
         <section class="card kgroup">
           ${row(KC.blue, KI.win, 'Where searches run', 'A separate minimized window keeps your own window clear. It opens by itself for a robot check.', kSeg('Where searches run', 'searchplace', [['window', 'Separate minimized window'], ['pinned', 'Pinned tabs']], place))}
           ${row(KC.pink, KI.acct, 'Read account details', esc(acct.now), kSwitch('id="acctread" data-act="acctread"', acct.on, 'Read account details'))}
+          ${row(KC.teal, KI.search, 'Whole library check', esc(libText(lib, k)), kSwitch('data-act="keeplib"', k.libCheck !== false, 'Whole library check'))}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
         </section>
         <div class="kgh">Daily batch</div>

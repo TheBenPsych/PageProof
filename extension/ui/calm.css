@@ -68,6 +68,8 @@
 .cinfo .l1 b{font-size:17px;font-weight:600;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
 .crow .curl,.crow .curl span{font-family:var(--f-body);font-size:14px;font-weight:400;color:var(--link)}
 .cinfo .l3{font-size:13.5px;color:var(--faint);margin-top:1px}
+.cinfo .mwhy{font-size:13px;margin-top:4px;line-height:1.35}
+.cinfo .mwhy .tag{font-size:11.5px}
 .crow .ccols{font-size:14.5px;gap:20px;color:var(--ink)}
 .crow .ccols>span>i{display:none}                       /* the names sit once at the top */
 .crow .ccols>.cc-pct{width:104px}.crow .ccols>.cc-client{width:170px}.crow .ccols>.cc-dmg{width:128px}.crow .ccols>.cc-use{width:122px}.crow .ccols>.cc-country{width:120px}.crow .ccols>.cc-found{width:104px;white-space:nowrap}.crow .ccols>.cc-posted{width:104px}
@@ -1230,6 +1232,11 @@ button.kt2:hover,a.kt2:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(-
 .clreg{padding:16px 18px;display:flex;flex-direction:column;gap:2px}
 .clreg .kh2{margin-bottom:6px;align-items:center}
 .clreg p{margin:0;font-size:13.5px}
+.clsell{margin-top:16px}
+.clsell .clsr{grid-template-columns:minmax(0,1fr) auto auto}
+.clsadd{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--line);margin-top:6px}
+.clsadd input{flex:1 1 140px;min-width:0;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit;font:inherit}
+.clsadd select{height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit;font:inherit}
 .clreg .rgcf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .clreg .rgcf .kfaint{grid-column:1/-1;grid-row:2;font-size:13px}
 .clreg .rgcf .rgin{grid-column:1/-1}

@@ -196,7 +196,7 @@ function stHelpers(m) {
 function stExtra(m) {
   if (typeof ntExtraRows !== 'function') return '';
   const rows = ntExtraRows(m.D);
-  return ssCard('ssExtra', 'search', 'Extra searches: are they worth it?', 'Credit search and Watching, between photo searches.',
+  return ssCard('ssExtra', 'search', 'Extra searches: are they worth it?', 'Credit search, Watching and the whole library check, between photo searches.',
     `<div class="ss-list">${rows.map(r => `<div class="ss-li"><span class="ss-dot ${r.found ? 'ok' : 'off'}"></span><span class="ss-lin">${esc(r.name)}<em>${esc(r.work)} · ${r.mins.toLocaleString()} min spent</em></span><b>${stN(r.found)}<small> ${r.found === 1 ? 'copy' : 'copies'}</small></b><span class="ss-st muted" title="Time per copy">${esc(r.worth)}</span></div>`).join('')}</div><p class="ss-cap">On the right: time per copy, which shows the ones worth running.</p>`,
     { why: 'Time spent is the time they kept Keep searching busy. Time per copy shows which ones are worth it.' });
 }

@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(s.sites === 6 && /Show all 7 websites/.test(s.siteMore), 'Problems by website: six rows with split bars, the rest folded');
   ok(/^70\/72$/.test(s.ring) && /warn/.test(s.ringCls) && s.chips.join(',') === 'ok,warn' && s.runBtn === 'Run the test again', 'Checker test: a ring (' + s.ring + '), a chip per kind of copy, Run the test again');
   ok(s.heatRows === 7 && s.heatCells === 77 && /big/.test(s.heatKinds) && /stop/.test(s.heatKinds) && /work/.test(s.heatKinds), 'Keep searching: a week grid, a square per hour (' + s.heatKinds + ')');
-  ok(s.drive.includes('Slow') && s.drive.includes('Fine') && s.helpers.join(',') === 'ok,warn' && s.extra === 2, 'Tables became status rows: Drive ' + s.drive.join('/') + ', helpers ' + s.helpers.join('/'));
+  ok(s.drive.includes('Slow') && s.drive.includes('Fine') && s.helpers.join(',') === 'ok,warn' && s.extra === 3, 'Tables became status rows: Drive ' + s.drive.join('/') + ', helpers ' + s.helpers.join('/'));
   ok(s.whats && s.tables === 0 && s.cover, 'Every card has a "What is this?" fold and there is no table left');
   ok(s.weekly && s.weeklyOn && s.copy && !s.saveCard, 'The Save card is gone: the weekly file is a switch row, with Copy beside it');
   ok(s.wide === 'ssFound,ssEngines,ssKeep', 'The three wide cards span both columns');
