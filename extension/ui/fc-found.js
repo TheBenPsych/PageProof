@@ -43,9 +43,9 @@ const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
 // The nearest folder with a VA or 1-… number, like FC.regFor, from numbers already read.
 function regSync(p, regs) {
-  let rel = (p && p.folder) || '', va = '', app = '';
-  while (rel && !(va && app)) { const r = regs[rel]; if (r) { va = va || r.va; app = app || r.app; } rel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''; }
-  return va || app ? { va, app } : null;
+  let rel = (p && p.folder) || '', va = '', app = '', date = '';
+  while (rel && !(va && app && date)) { const r = regs[rel]; if (r) { va = va || r.va; app = app || r.app; date = date || r.date || ''; } rel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''; }
+  return va || app || date ? { va, app, date } : null;
 }
 // Reading the copies can take seconds in a big library. Only one read runs at a time, and a read
 // that started before an answer or a hide on this page is thrown away and done again, so it can
@@ -170,7 +170,10 @@ const repeatTag = c => c.repeat && c.status === 'new' ? `<span class="tag bad" s
 // selling something with it, and the company checked (seemingly viable). At most 5.
 function claimOf(c) {
   const why = [], miss = [];
-  if (c.dmg && c.dmg.lvl === 'ok') why.push('Registered in time'); else if (c.dmg && c.dmg.lvl === 'bad') miss.push('No registration in time');
+  // 2026-12-01: only what PageProof is sure of. No registration found (or no registration date)
+  // says "Damages unknown", never "No registration in time".
+  if (c.dmg && c.dmg.lvl === 'ok') why.push('Registered in time'); else if (c.dmg && c.dmg.lvl === 'bad') miss.push('Actual damages only');
+  else if (c.dmg && c.dmg.lvl === 'unk') miss.push(c.dmg.short || 'Damages unknown');
   else if (!c.dmg) miss.push('Publish date not known');
   if (c.country === 'us') why.push('US site');
   if (c.popL >= 2) why.push(c.popL >= 4 ? 'Top 1,000 site' : c.popL >= 3 ? 'Top 10,000 site' : 'Top 100K site');
@@ -307,7 +310,7 @@ const visible = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
 function regBox(p, reg) {
   if (!p || !p.rel) return '<div class="regbox none"><span class="muted" style="font-size:13px">This photo was searched from your computer, not from Google Drive, so there are no Drive folders to look in.</span></div>';
   if (!reg) return `<div class="regbox none"><b>No registration number found</b><span class="muted" style="font-size:13px">PageProof looked in the folder names and for an Excel file named like 1-… or VA… in this folder and the folders above it.</span>
-    <div class="ask-row"><input id="regIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 180px" placeholder="VA 1-234-567 or 1-12345678901" aria-label="Registration or application number"><button class="btn sm" data-act="addreg" data-v="${esc(p.folder)}">Add the number</button></div>
+    <div class="ask-row"><input id="regIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 180px" placeholder="VA 1-234-567 or 1-12345678901, reg 11.3.20" aria-label="Registration or application number"><button class="btn sm" data-act="addreg" data-v="${esc(p.folder)}">Add the number</button></div>
     <span class="faint" style="font-size:12.5px">Typed once, it sticks for the whole folder.</span></div>`;
   return `<div class="regbox">${reg.va ? `<div class="row" style="gap:8px"><span class="tag ok" data-gloss="Registered">Registered</span><b class="mono" style="font-size:15px">${esc(reg.va)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.va)}">Copy</button></div>` : ''}
     ${reg.app ? `<div class="row" style="gap:8px"><span class="tag ${reg.va ? 'grey' : 'warn'}" data-gloss="Application">${reg.va ? 'Application' : 'Applied, not registered yet'}</span><b class="mono" style="font-size:${reg.va ? 13.5 : 15}px">${esc(reg.app)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.app)}">Copy</button></div>` : ''}
@@ -606,7 +609,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
   const purpose = PP_CHECKS.onPurpose(pf);
   const their = pdOf(c);
   const dmg = pub ? PP_CHECKS.damages(pub, reg, undefined, their) : null;
-  const tagFor2 = { ok: 'ok', warn: 'warn', bad: 'bad', '': 'grey' };
+  const tagFor2 = { ok: 'ok', warn: 'warn', bad: 'bad', unk: 'grey', '': 'grey' };
   const legal = c.status === 'stolen' ? PP_CHECKS.legal({ c, reg, pub, kind, hits, pf, capturedAt, their }) : null;
   if (legal && typeof ppEntLegal === 'function') { const e = ppEntLegal(c); if (e) legal.push(e); }    // 5d: an active company found
   const ready = legal ? legal.filter(x => x[0] === true).length : 0;
@@ -644,10 +647,10 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
 function dmgCell(c) {
   const d = c.dmg;
   if (!d) return '';
-  const end = d.end ? d.end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
   if (d.lvl === 'ok') return `<span class="tag ok" title="${esc(d.text)}">Statutory</span>`;
-  if (d.lvl === 'warn') return `<span class="tag warn" title="${esc(d.text)}">Register by ${esc(end)}</span>`;
+  if (d.lvl === 'warn') return `<span class="tag warn" title="${esc(d.text)}">Not registered yet, still time</span>`;
   if (d.lvl === 'bad') return `<span class="tag bad" title="${esc(d.text)}">Actual only</span>`;
+  if (d.lvl === 'unk') return `<span class="tag grey" title="${esc(d.title + '. ' + d.text)}">Unknown</span>`;
   return '';
 }
 // Small warning icons for a row (4.7): the words show when you hover.
@@ -766,6 +769,7 @@ async function drawer(list) {
   for (const h of hits.filter(h => h.lvl === 'stop' || h.lvl === 'warn')) look.push([h.lvl === 'stop' ? 'bad' : 'warn', 'warn', 'Firm rule: ' + PP_CHECKS.LVL[h.lvl][0], h.text, 'dtab', 'Claim', 'claim']);
   if (ck.dmg && ck.dmg.lvl === 'warn') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
   else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
+  else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
   const lookN = look.filter(x => x[0] !== 'grey').length;
@@ -1253,7 +1257,7 @@ V.found = async () => {
         <div class="kitem"><span class="tag bad">Stolen before</span><div><span><b>Stolen before</b>: this exact page is on your list of links stolen before (Settings › Site lists).</span></div></div>
         <div class="kitem"><span class="tag ok">${ic('shop', 13)}</span><div><span><b>Selling something</b>: a shop page, product listing or ad.</span></div></div>
         <div class="kitem"><span class="tag warn">${ic('maybe', 13)}</span><div><span><b>Maybe</b>: the checker is not sure it is the same photo.</span></div></div>
-        <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered), Register by a date (no number yet, window still open), Actual only (window closed). Empty when the file name has no date.</span></div></div>
+        <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered within 3 months, or before their copy went up), Not registered yet, still time (no number found yet, and the 3 months since publishing aren't over), Actual only (the dates prove it), Unknown (no registration number or date found: hover to see what is missing). Empty when the file name has no date.</span></div></div>
       </section></details>
       ${sel('fClient', 'Client', [['Any', 'Any'], ...[...new Set(everything.map(c => c.clientName || 'Client unknown'))].sort().map(n => [n, n])], state.fClient)}
       ${sel('fYear', 'Photo year', [['Any', 'Any'], ...years.map(y => [y, y])], state.fYear)}

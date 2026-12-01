@@ -49,8 +49,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const cell = id => { const r = document.querySelector(`.crow[data-v="${CSS.escape(id)}"] .cc-dmg`); return r ? r.textContent.trim() : null; };
     return { fresh: cell(ids.fresh), old: cell(ids.old), nodate: cell(ids.nodate) };
   }, ids);
-  ok(/Statutory|Register by/.test(dm.fresh || ''), 'Damages column for a new photo: ' + dm.fresh);
-  ok(/Actual only|Statutory/.test(dm.old || ''), 'Damages column for an old photo: ' + dm.old);
+  ok(/Statutory|Not registered yet, still time/.test(dm.fresh || ''), 'Damages column for a new photo: ' + dm.fresh);
+  ok(/Actual only|Statutory|Unknown/.test(dm.old || ''), 'Damages column for an old photo: ' + dm.old);
   ok(dm.nodate === '', 'No date in the file name: the Damages cell is empty');
   ok(await page.evaluate(() => [...document.querySelectorAll('.crow .cc-client')].every(e => e.offsetWidth > 0)), 'Client column shows on a wide window');
   ok(await page.evaluate(() => document.querySelectorAll('.crow .sig .tag svg').length > 0 && !document.querySelector('.crow .l1 .tag.bad:not(.sig .tag)')), 'Rows use small warning icons instead of word tags');

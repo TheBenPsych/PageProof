@@ -2361,3 +2361,6 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .tr .trd{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
 .tr .trd .trp{display:flex;gap:4px;flex:none}
 .tr .trd .trp img{width:90px;height:60px;object-fit:cover;border-radius:4px}
+
+/* 2026-12-01: "Not registered yet, still time" wraps onto two lines in the Damages column */
+.crow .ccols>.cc-dmg .tag{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:1.25;padding-top:3px;padding-bottom:3px;height:auto}

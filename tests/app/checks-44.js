@@ -15,9 +15,18 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(!C.dateIn('12.31.99_x.jpg') || C.dateIn('12.31.99_x.jpg').getFullYear() === 1999, 'A two-digit year in the future is not taken as this century');
   ok(C.isPool('10.29.26_POOL_Trial_Ortiz.jpg') && !C.isPool('10.29.26_Pooltable_Ortiz.jpg'), 'POOL is found only as its own word');
   const now = new Date(2026, 10, 23);
-  ok(/Register by/.test(C.damages({ date: new Date(2026, 9, 1) }, {}, now).title), 'Damages: unregistered and inside 3 months says Register by');
-  ok(/actual/i.test(C.damages({ date: new Date(2025, 0, 1) }, { va: "", app: "" }, now).title), 'Damages: unregistered and past 3 months says actual damages only');
-  ok(/Statutory/.test(C.damages({ date: new Date(2025, 0, 1) }, { va: 'VA 2-123-456' }, now).title), 'Damages: registered says statutory, if filed in time');
+  ok(/Not registered yet, still time/.test(C.damages({ date: new Date(2026, 9, 1) }, {}, now).title), 'Damages: unregistered and inside 3 months says Not registered yet, still time');
+  // 2026-12-01 (Ben: only what we are sure of): no registration found is "unknown", not "actual only".
+  const un = C.damages({ date: new Date(2025, 0, 1) }, { va: "", app: "" }, now);
+  ok(un.lvl === 'unk' && /unknown, registration not found/.test(un.title), 'Damages: no registration found and past 3 months says unknown: ' + un.title);
+  const nd = C.damages({ date: new Date(2025, 0, 1) }, { va: 'VA 2-123-456' }, now);
+  ok(nd.lvl === 'unk' && /registration date not found/.test(nd.title), 'Damages: a number but no registration date says unknown: ' + nd.title);
+  ok(C.damages({ date: new Date(2025, 0, 1) }, { va: 'VA 2-123-456', date: '2025-03-20' }, now).lvl === 'ok', 'Damages: registered within 3 months says statutory');
+  const pub7 = { date: new Date(2020, 6, 7) }, late = { app: '1-9708272378', date: '2020-11-03' };
+  const lt = C.damages(pub7, late, now);
+  ok(lt.lvl === 'unk' && /after November 3, 2020/.test(lt.title), 'Damages: registered 4 months after publishing, their date unknown: ' + lt.title);
+  ok(C.damages(pub7, late, now, { ms: Date.UTC(2026, 0, 5) }).lvl === 'ok', 'Damages: registered late but before their copy went up says statutory');
+  ok(C.damages(pub7, late, now, { ms: Date.UTC(2020, 8, 1) }).lvl === 'bad', 'Damages: their copy went up before a late registration says actual only');
   ok(C.guessKind({ site: 'stmarys-church.org' }) === 'church' && C.guessKind({ site: 'city.gov' }) === 'gov' && C.guessKind({ site: 'shop.com' }) === 'company', 'Guesses church, government and company sites');
   ok(C.rules({ site: 'a.com', use: 'embedded', country: 'DE' }, 'company', {}).some(r => r.lvl === 'stop'), 'An embed from outside the U.S. is a Stop');
   ok(C.rules({ site: 'stmarys-church.org' }, 'church', {}).some(r => r.lvl === 'stop'), 'A church is a Stop');

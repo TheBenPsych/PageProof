@@ -50,7 +50,7 @@ async function regData() {
 }
 function regNumberBox(folder, st, lit) {
   if (!folder) return '<span class="kfaint">No folder</span>';
-  return `<span class="rgin${lit ? ' focus' : ''}"><input placeholder="${st === 'app' ? 'Add the VA number' : 'VA… or 1-… number'}" data-reg="${esc(folder)}" aria-label="Registration number for this folder"><button class="btn kbtn" data-act="regsave" data-v="${esc(folder)}">${CLI.check}Save</button></span>`;
+  return `<span class="rgin${lit ? ' focus' : ''}"><input placeholder="${st === 'app' ? 'Add the VA number' : 'VA… or 1-… number, reg 11.3.20'}" data-reg="${esc(folder)}" aria-label="Registration number for this folder"><button class="btn kbtn" data-act="regsave" data-v="${esc(folder)}">${CLI.check}Save</button></span>`;
 }
 async function regPanel(R, tab) {
   const RM = (await FC.meta.get('regs')) || {};
