@@ -132,6 +132,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => { state.fView = 'site'; state.fFilter = 'New'; render(true); }); await page.waitForTimeout(700);
   const strip = await page.evaluate(() => ({ n: document.querySelectorAll('.ghead .strip').length, txt: (document.querySelector('.ghead .strip') || {}).textContent || '', btn: !!document.querySelector('.ghead [data-act="stripok"]') }));
   ok(strip.n > 0 && strip.btn, 'Group by site: each site has its strip with Approve site (' + strip.txt.replace(/\s+/g, ' ').slice(0, 70) + ')');
+  // Ben (2026-12-01): a site with many copies starts open too; a click folds it.
+  const sf = await page.evaluate(async () => { const h = () => document.querySelector('.ghead.fold[data-v="s:bigblog.example"]'); const before = h() && h().getAttribute('aria-expanded'); ACTS.gtoggle('s:bigblog.example'); await new Promise(r => setTimeout(r, 400)); const after = h() && h().getAttribute('aria-expanded'); ACTS.gtoggle('s:bigblog.example'); await new Promise(r => setTimeout(r, 400)); return before + '/' + after; });
+  ok(sf === 'true/false', 'Group by site: a big site starts open and folds on a click (' + sf + ')');
   await shot('found-by-site');
   await page.evaluate(() => { state.fView = 'list'; render(true); });
 
