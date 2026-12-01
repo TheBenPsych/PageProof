@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.99.4** (1 Dec 2026).
+Last updated: version **4.99.5** (1 Dec 2026).
 
 ---
 
@@ -322,6 +322,7 @@ Last updated: version **4.99.4** (1 Dec 2026).
 - **Finished searches free their memory.** A search page left open closes its photo checkers a minute after the last check. (4.97.1)
 - **Big libraries stay quick.** Home, Copies found, Site owners and All evidence were timed with 100,000 photos and 20,000 copies and sped up where they were slow. (4.99.1)
 - **Searches stay light on big libraries.** Each photo search uses one shared list of your photos' looks, so it no longer reads your whole library again. (4.99.2)
+- **Damages only says what is sure.** No registration found means Unknown, never Actual only; registration dates are read from folder names and checked against the 3-month rule. (4.99.5)
 
 ---
 
@@ -514,3 +515,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.99.2 | 1 Dec | Fix: Photo searches stop re-reading the whole library |
 | 4.99.3 | 1 Dec | Fix: Copies found reads its list a third faster |
 | 4.99.4 | 1 Dec | Fix: Video controls: one play button, bar on top, Instagram's own sound |
+| 4.99.5 | 1 Dec | Fix: Damages tag only shows what is sure; registration dates read from folder names |
