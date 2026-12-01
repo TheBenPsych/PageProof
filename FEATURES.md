@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.97.0** (1 Dec 2026).
+Last updated: version **4.97.1** (1 Dec 2026).
 
 ---
 
@@ -310,6 +310,7 @@ Last updated: version **4.97.0** (1 Dec 2026).
 - **Folders Drive can't open.** Home names any folder inside a client that Google Drive can't open, with the reason (name ends in a dot or space, or address too long for Windows). (4.96.12)
 - **Stuck Drive time limits.** Reading the folders, opening a photo and the folder tree each give up on a Drive that never answers and try again later, instead of waiting forever. (4.96.15)
 - **Pause for a while.** Pause asks how long (15 minutes, 1 hour, until tomorrow morning, or until Resume) and starts again by itself; a yellow bar says when, with Add 1 hour. (4.97)
+- **Finished searches free their memory.** A search page left open closes its photo checkers a minute after the last check. (4.97.1)
 
 ---
 
@@ -495,3 +496,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.14 | 30 Nov | Fix: Stolen before filter shows page and site matches, number matches the tab |
 | 4.96.15 | 1 Dec | Fix: Drive can't freeze Keep searching, faster pop-up, exact daily and weekly counts |
 | 4.97 | 1 Dec | Every shoot gets a first look; Pause for a while; Pause for a while |
+| 4.97.1 | 1 Dec | Fix: Faster Copies found redraws, finished searches free memory |
