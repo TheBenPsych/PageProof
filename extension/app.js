@@ -646,6 +646,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Accounts start open on Social media', 'Grouped by account, every account on the Social media tab now starts open, big ones too. Click an account\'s heading to fold it.'],
   ['"Today\'s 50" is now called Daily batch, and every search is saved before its page closes', 'Today\'s 50 is renamed Daily batch everywhere (All searches, Keep searching, Home, Settings, help), so the name fits any size you pick. A search page used to close a moment before its last photo was fully saved, so stats missed most photos, the daily batch\'s photos were not counted at all, and a searched photo could be picked again. Pages now wait until every photo is saved. A page crash in the stats now says which file and line.'],
   ['A big search says when Pause is holding it', 'When Keep searching is paused, big searches (New search, Daily batch, photos you picked) wait too. New search, the search\'s own page and All searches now say so in a yellow bar, with a Resume button right there, instead of just showing every photo as Waiting.'],
   ['Percent fits inside the progress rings', 'The percent in Today\'s progress ring on Keep searching sat half outside the ring. It now sits in the middle and shrinks to fit, from 0% to 100%, on every progress ring. Greyed-out main buttons (like Check now while a check is running) are now plain grey with readable words.'],

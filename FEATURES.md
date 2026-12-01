@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.96.10** (30 Nov 2026).
+Last updated: version **4.96.11** (30 Nov 2026).
 
 ---
 
@@ -220,6 +220,7 @@ Last updated: version **4.96.10** (30 Nov 2026).
 - **Second chance for exact matches.** A link Google lists under "Exact matches" that the fast check throws out is checked again at full size first. If it is still different it shows "Google said exact" in the thrown-out list. (4.47)
 - **Your own real test set.** Removing a Same photo or pressing "It is a copy" keeps a small pair (both pictures, at most 800 pixels) in Documents\PageProof\checker-tests, on this computer only. The Checker test runs these real pairs as well as the made-up ones. (4.47)
 - **Where the checker goes wrong.** How PageProof is doing shows the checker's answers next to yours for the last 30 days, by kind of site (news, social media, shops, stock photo sites, blogs). (4.47)
+- **Accounts start open.** Grouped by account on Social media, every account starts open; click a heading to fold it. (4.96.11)
 
 ## 7. Everyday tools
 
@@ -480,3 +481,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.96.8 | 30 Nov | Fix: Percent fits inside the progress rings |
 | 4.96.9 | 30 Nov | Fix: Paused searches say so, with Resume |
 | 4.96.10 | 30 Nov | Fix: Daily batch (was Today's 50); searches fully saved before their page closes |
+| 4.96.11 | 30 Nov | Fix: Social media accounts start open |
