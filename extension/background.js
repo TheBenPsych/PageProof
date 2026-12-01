@@ -1125,6 +1125,8 @@ if (api.alarms) {
   api.alarms.onAlarm.addListener(async a => {
     if (a.name === 'fcKeep') {
       newBadge(); driveNudge(false);
+      // A timed pause ends by itself (big batch #3).
+      try { if (typeof FC !== 'undefined' && FC.pauseCheck && await FC.pauseCheck()) keepAlive(false); } catch (e) { /* checked again next minute */ }
       const st = (await api.storage.local.get('fcStatus')).fcStatus;
       if (!st || Date.now() - st.beat > 90000) keepAlive(false);
     }

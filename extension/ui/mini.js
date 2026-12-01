@@ -42,7 +42,7 @@ async function draw() {
   const vidOn = !extra.ppVideo || extra.ppVideo.on !== false;
   const needAllow = drive.done && (extra.fcNeedsAllow || (alive && st.state === 'allow'));
   const title = tab && tab.title && canUse(tab) ? tab.title : '';
-  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused by you.' : alive && st.text ? st.text : label;
+  const live = !k.on ? 'Off. Switch it on to search your photos all day.' : store.fcPause ? 'Paused ' + FC.pauseWords(store.fcPauseUntil) + '.' : alive && st.text ? st.text : label;
   let keys = '';
   try { const c = (await api.commands.getAll()).find(x => x.name === 'capture-page'); keys = (c && c.shortcut) || ''; } catch (e) { /* none set */ }
   const row = (go, cls, icon, name, n) => `<button class="nrow" data-go="${go}"><span class="ico ${cls}">${ic(icon, 18)}</span><span class="nl1">${name}</span><b class="num${n ? '' : ' zero'}">${n.toLocaleString()}</b><span class="chev" aria-hidden="true">›</span></button>`;
@@ -67,7 +67,7 @@ async function draw() {
   const ko = $('keepon');
   if (ko) ko.onchange = async () => {
     await FC.setKeep({ on: ko.checked });
-    if (ko.checked) { await api.storage.local.remove('fcPause'); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
+    if (ko.checked) { await api.storage.local.remove(['fcPause', 'fcPauseUntil']); api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {}); }
     else api.runtime.sendMessage({ type: 'fcKeepStop' }).catch(() => {});
     draw();
   };
@@ -80,7 +80,16 @@ async function draw() {
   // show may count as "No", which stops it offering "Allow on every visit"). So Allow opens the
   // Reconnect page in a normal tab, where the question shows under the address bar.
   on('allow', () => open('reconnect'));
-  on('pause', async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await api.storage.local.remove('fcPause'); else await api.storage.local.set({ fcPause: Date.now() }); draw(); });
+  // Pause for a while (big batch #3): Pause offers how long; Resume clears it.
+  on('pause', async () => {
+    const p = (await api.storage.local.get('fcPause')).fcPause;
+    if (p) { await FC.resume(); return draw(); }
+    const pb = $('pause'), box = document.createElement('span');
+    box.className = 'k2 pfor';
+    box.innerHTML = '<span>Pause for</span>' + FC.PAUSE_CHOICES.map(([v]) => `<button class="lk" data-pfor="${v}">${{ 15: '15 min', 60: '1 hour', tomorrow: 'till tomorrow', 0: 'till Resume' }[v]}</button>`).join('');
+    pb.closest('.k2').replaceWith(box);
+    for (const b of box.querySelectorAll('[data-pfor]')) b.onclick = async () => { await FC.pauseFor(b.dataset.pfor); draw(); };
+  });
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => open(b.dataset.go);
 }
 

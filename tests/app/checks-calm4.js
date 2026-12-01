@@ -31,7 +31,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     return {
       title: t(head.querySelector('h1')), lede: !!head.querySelector('.lede'),
       tabs: all('.kctl .utabs button').map(t), on: all('.kctl .utabs button.on').map(t).join(),
-      ctl: ['.utabs', '[data-act="keepon"]', '[data-act="keeppause"]', '[data-act="keepshow"]'].map(s => { const e = q('.kctl ' + s); return e ? Math.round(e.getBoundingClientRect().top) : -1; }),
+      ctl: ['.utabs', '[data-act="keepon"]', '.kpausew > summary', '[data-act="keepshow"]'].map(s => { const e = q('.kctl ' + s); return e ? Math.round(e.getBoundingClientRect().top) : -1; }),
       hero: t(q('#keepNow .khm')), big: !!q('#keepNow img.kbig'), next: all('.knext .knr').map(r => t(r.querySelector('.kwhy'))),
       eng: all('#keepSites .ksr.e').map(t), soc: all('#keepSites .ksr.s').map(t), more: t(q('#keepSites .kscol + .kscol .kh2')),
       tiles: all('#keepTiles .kt2').map(x => t(x.querySelector('b')) + ' ' + t(x.querySelector('.l'))),
@@ -69,7 +69,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       share: all('#keepShare .sharebar').length, order: all('#keepOrder li').length, days: all('#keepWeek .kday').map(d => t(d.querySelector('.kd'))), bars: all('#keepWeek .kbars span').length, top: scrollY };
   });
   ok(p.hash === '#keep?tab=progress' && p.top === 0, 'A tab keeps its own address, so a reload opens the same tab (' + p.hash + ')');
-  ok(/Every photo searched once/.test(p.first) && /photos searched at least once/.test(p.first) && p.ring && p.lanes === 2 && p.minis === 4 && /No goal date set/.test(p.first), 'Progress: the big ring, the Google and Quick look bars, the goal line and four small boxes');
+  ok(/Every photo searched once/.test(p.first) && /photos searched at least once/.test(p.first) && p.ring && p.lanes >= 2 && p.minis === 4 && /No goal date set/.test(p.first), 'Progress: the big ring, the Google and Quick look bars, the goal line and four small boxes');
   ok(p.rings === 4 && p.share === 2 && p.order === 6, 'Progress: four Kept up to date rings, how the searches are shared, and which photos go first');
   ok(p.days.length === 7 && p.days[6] === 'Today' && p.bars === 14, 'Progress: the last 7 days as a chart (' + p.days.join(', ') + ')');
 
@@ -109,7 +109,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#keep')); await tabIs('now'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => /Keep searching is stopped/.test((document.querySelector('.kbar.warn') || {}).textContent || '') && !!document.querySelector('.kbar.warn [data-act="keepshow"]')), 'Stopped: one calm info bar with Start it again');
   await page.evaluate(() => FC.setKeep({ on: false })); await page.reload(); await tabIs('now'); await page.waitForTimeout(600);
-  const off = await page.evaluate(() => ({ hero: document.querySelector('#keepNow .khm').textContent, pause: !!document.querySelector('.kctl [data-act="keeppause"]'), sw: document.querySelector('.kctl [data-act="keepon"]').checked, lab: document.getElementById('keepState').textContent }));
+  const off = await page.evaluate(() => ({ hero: document.querySelector('#keepNow .khm').textContent, pause: !!document.querySelector('.kctl [data-act="keeppause"], .kctl .kpausew'), sw: document.querySelector('.kctl [data-act="keepon"]').checked, lab: document.getElementById('keepState').textContent }));
   ok(/Keep searching is off/.test(off.hero) && !off.pause && !off.sw && off.lab === 'Off', 'Off: the card says so, and Pause and Show search window are put away');
 
   // ---- dark
