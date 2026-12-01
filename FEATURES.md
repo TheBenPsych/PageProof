@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.99.0** (1 Dec 2026).
+Last updated: version **4.99.1** (1 Dec 2026).
 
 ---
 
@@ -320,6 +320,7 @@ Last updated: version **4.99.0** (1 Dec 2026).
 - **Stuck Drive time limits.** Reading the folders, opening a photo and the folder tree each give up on a Drive that never answers and try again later, instead of waiting forever. (4.96.15)
 - **Pause for a while.** Pause asks how long (15 minutes, 1 hour, until tomorrow morning, or until Resume) and starts again by itself; a yellow bar says when, with Add 1 hour. (4.97)
 - **Finished searches free their memory.** A search page left open closes its photo checkers a minute after the last check. (4.97.1)
+- **Big libraries stay quick.** Home, Copies found, Site owners and All evidence were timed with 100,000 photos and 20,000 copies and sped up where they were slow. (4.99.1)
 
 ---
 
@@ -508,3 +509,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.97.1 | 1 Dec | Fix: Faster Copies found redraws, finished searches free memory |
 | 4.98 | 1 Dec | Credit search full check; A Maybe says why; Where each client sells; Whole library check; Credit search full check |
 | 4.99 | 1 Dec | Claim strength on every row; Maybe pile as a picture grid; The picture's own page in the pack, and timestamped reports; Training round |
+| 4.99.1 | 1 Dec | Fix: Faster Home, Copies found, Site owners and All evidence |
