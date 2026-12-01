@@ -40,7 +40,7 @@ const TEAM_STEPS_TEXT = `How to get PageProof's team lists (2 minutes, once):
 5. Press "Check it works". It should say the lists are shared.`;
 function teamGuide(st) {
   const lead = state.teamWho === 'lead';
-  const seg = `<div class="seg" role="group" aria-label="Who are you?"><button class="${lead ? 'on' : ''}" aria-pressed="${lead}" data-act="teamwho" data-v="lead">I'm the team lead (I make the folder)</button><button class="${lead ? '' : 'on'}" aria-pressed="${!lead}" data-act="teamwho" data-v="mate">A teammate shared it with me</button></div>`;
+  const seg = `<div class="seg" role="group" aria-label="Who are you?"><button class="${lead ? 'on' : ''}" aria-pressed="${lead}" data-act="teamwho" data-v="lead">I'm the trainer (I make the folder)</button><button class="${lead ? '' : 'on'}" aria-pressed="${!lead}" data-act="teamwho" data-v="mate">A teammate shared it with me</button></div>`;
   const pickBtn = `<button class="btn${st === 'granted' ? '' : ' primary'}" style="align-self:flex-start" data-act="teampick">${ic('files', 16)} Pick the PageProof Team folder</button>`;
   const steps = lead ? `
     <li><div><b>Make the folder.</b><span class="muted" style="font-size:13.5px">Press the button, then click <b>Google Drive</b> › <b>My Drive</b> and <b>Select Folder</b>. PageProof makes a folder called PageProof Team there.</span>

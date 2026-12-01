@@ -70,7 +70,7 @@ const PP_SYNC = (() => {
     else if (/^pageproof team$/i.test(picked.name)) dir = picked;
     else {
       dir = await LATE(picked.getDirectoryHandle('PageProof Team', { create: !!make }), 8000, null);
-      if (!dir) refuse('NoTeam', 'There is no PageProof Team folder in there. Open My Drive and pick the PageProof Team folder (your team lead shares it with you).');
+      if (!dir) refuse('NoTeam', 'There is no PageProof Team folder in there. Open My Drive and pick the PageProof Team folder (your trainer shares it with you).');
     }
     await RS_DB.put('handles', FOLDER[kind], dir);
     if (kind === 'team') await set({ ppTeamMade: make ? Date.now() : null });

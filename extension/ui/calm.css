@@ -70,6 +70,11 @@
 .cinfo .l3{font-size:13.5px;color:var(--faint);margin-top:1px}
 .cinfo .mwhy{font-size:13px;margin-top:4px;line-height:1.35}
 .cinfo .mwhy .tag{font-size:11.5px}
+.cinfo .cstr{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:4px;min-width:0}
+.cinfo .cstr .faint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cdots{display:inline-flex;gap:3px;flex:none}
+.cdots i{width:8px;height:8px;border-radius:50%;border:1.5px solid #2563EB;box-sizing:border-box}
+.cdots i.on{background:#2563EB}
 .crow .ccols{font-size:14.5px;gap:20px;color:var(--ink)}
 .crow .ccols>span>i{display:none}                       /* the names sit once at the top */
 .crow .ccols>.cc-pct{width:104px}.crow .ccols>.cc-client{width:170px}.crow .ccols>.cc-dmg{width:128px}.crow .ccols>.cc-use{width:122px}.crow .ccols>.cc-country{width:120px}.crow .ccols>.cc-found{width:104px;white-space:nowrap}.crow .ccols>.cc-posted{width:104px}
@@ -171,6 +176,7 @@
 /* one control line */
 .rvn-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:0 24px;border-bottom:1px solid var(--line);padding:0 2px}
 .rvn-ctl .sp{flex:1}
+.rvn-ctl .rvprog{flex-basis:150px}
 .rvn-ctl>.btn{margin-bottom:8px;min-height:40px;padding:0 16px;font-size:15px}
 .utabs{display:flex;gap:28px;align-self:stretch}
 .utabs button{background:none;border:0;border-radius:0;padding:12px 0 15px;font-size:16px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500;cursor:pointer}
@@ -2330,3 +2336,28 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .kpausew .kpm-h{padding:8px 12px 4px;font-weight:600;font-size:13px;color:var(--muted)}
 .kpausew>summary .caret{margin-left:2px;font-size:11px;color:var(--muted)}
 .kbar2.s i{background:#0E7090}
+
+/* Maybe pile as a picture grid (big batch #8) */
+.mgrid{padding:18px;background:var(--sunk, var(--surface))}
+.mgbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.mgbar > div{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 320px}
+.mgbar .sp{flex:0 0 0}
+.mgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.mgc{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mgc:hover{border-color:var(--acc, #2563EB)}
+.mgc.on{outline:3px solid #B10E1C;outline-offset:-2px;border-color:#B10E1C}
+.mgc .mgp{display:flex;gap:4px}
+.mgc .mgp img{width:50%;height:110px;object-fit:cover;border-radius:4px;background:var(--line)}
+.mgc .mgl{display:flex;gap:6px;align-items:center;font-size:12.5px;min-width:0}
+.mgc .mgl b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mgc .mgk{position:absolute;top:12px;left:12px;min-width:20px;height:20px;border-radius:10px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;display:grid;place-items:center}
+
+/* Training round (big batch #32) */
+.tr .trpair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+.tr .trpair figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.tr .trpair img{width:100%;max-height:420px;object-fit:contain;background:var(--line);border-radius:6px}
+.tr .trpair figcaption{font-size:13px;color:var(--faint)}
+.tr .trsite{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.tr .trd{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.tr .trd .trp{display:flex;gap:4px;flex:none}
+.tr .trd .trp img{width:90px;height:60px;object-fit:cover;border-radius:4px}

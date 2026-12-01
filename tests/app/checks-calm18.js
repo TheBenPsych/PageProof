@@ -108,7 +108,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     team: document.getElementById('sxTeam').textContent, dot: !!document.querySelector('.side .subs a[href="#backups"] .sx-navdot'),
   }));
   ok(/not set up yet/.test(b0.hero) && b0.btn && /warn/.test(b0.big), 'Backups and team, before setup: the top card says so with one button, Pick My Drive');
-  ok(b0.groups.join('|') === 'Restore a backup|Team lists|Folders PageProof uses|New computer', 'Four groups: Restore a backup, Team lists, Folders PageProof uses, New computer');
+  ok(b0.groups.join('|') === 'Restore a backup|Team lists|Training round|Folders PageProof uses|New computer', 'Five groups: Restore a backup, Team lists, Training round, Folders PageProof uses, New computer');
   ok(/read only/.test(b0.photos) && b0.docs && /Not set up/.test(b0.bkf) && /Not set up/.test(b0.team), 'The three folders each have a row (your photos says read only), Team lists says Not set up');
   await page.waitForTimeout(1500);
   ok(await page.evaluate(() => !!document.querySelector('.side .subs a[href="#backups"] .sx-navdot')), 'The menu shows a dot beside Backups and team while the backup needs you');
