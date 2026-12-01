@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.100.0** (1 Dec 2026).
+Last updated: version **4.100.1** (1 Dec 2026).
 
 ---
 
@@ -518,3 +518,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.99.4 | 1 Dec | Fix: Video controls: one play button, bar on top, Instagram's own sound |
 | 4.99.5 | 1 Dec | Fix: Damages tag only shows what is sure; registration dates read from folder names |
 | 4.100 | 1 Dec | Export all lists + Stolen copies spreadsheets |
+| 4.100.1 | 1 Dec | Fix: Video bar play / pause really works on Instagram and Facebook |
