@@ -137,6 +137,22 @@
     const u = new URL(location.href); u.searchParams.set('udm', udm); return u.href;
   }
 
+  // 4.111 (Ben's picks 1, 4, 5, 2026-12-02): a results page that is clearly full of results
+  // (many pictures and links) but gave PageProof no links means the site changed its page.
+  // That is said straight away (not "found nothing"), and a copy of the page goes to
+  // Documents › PageProof › problems so Claude can see what changed.
+  function resultsLookFull() {
+    const area = engine === 'google' ? (document.querySelector('#rso') || document.querySelector('#search'))
+      : engine === 'yandex' ? (document.querySelector('.CbirSites') || document.querySelector('main')) : document.querySelector('main, #b_content');
+    const box = area || document.body;
+    if (!box) return false;
+    const pics = [...box.querySelectorAll('img')].filter(bigEnough).length;
+    return pics >= 8 && box.querySelectorAll('a[href]').length >= 10;
+  }
+  function pageCopy() {
+    try { return ('<!-- PageProof copy of ' + location.href + ' at ' + new Date().toISOString() + ' -->\n' + document.documentElement.outerHTML).slice(0, 6e6); } catch (e) { return ''; }
+  }
+
   // ---------- handing the picture over ----------
   async function pictureFile(pic) {
     const blob = await (await fetch(pic.dataUrl)).blob();
@@ -408,6 +424,7 @@
     // Drop duplicates and tiny junk.
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);
+    if (!links.length && resultsLookFull()) return send({ type: 'rsResults', links, pageUrl: location.href, unreadable: true, diag: diag || googleDiag(), page: pageCopy() });
     await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk(), diag });
   }
 

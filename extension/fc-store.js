@@ -1978,7 +1978,7 @@ const FC = (() => {
   // with no answer. Past the limit the site is treated as broken (its page has probably changed):
   // it rests for 6 hours, you are told, and the empty results of that run are not held against
   // the photos (a photo with 5 empty searches is otherwise searched only monthly).
-  const ENGINE_LIMIT = { google: 10, yandex: 30, bing: 30 }, FAIL_LIMIT = 8, ENGINE_REST = 6 * 3600000;
+  const ENGINE_LIMIT = { google: 10, yandex: 30, bing: 30 }, FAIL_LIMIT = 8, UNREAD_LIMIT = 2, ENGINE_REST = 6 * 3600000;
   const ENGINE_NAME = { google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' };
   async function engines() { return (await api.storage.local.get('fcEngines')).fcEngines || {}; }
   // results: { google: 12, yandex: 0, bing: -1 } = links read off each site (-1 = no answer).
@@ -1990,16 +1990,19 @@ const FC = (() => {
     for (const [e, n] of Object.entries(results)) {
       const h = all[e] = { zeros: 0, fails: 0, ids: [], ...(all[e] || {}) };
       h.last = now;
-      if (n > 0) { all[e] = { ok: now, zeros: 0, fails: 0, ids: [], last: now }; continue; }
-      if (n === 0) { h.zeros++; h.fails = 0; if (emptied && photoId) h.ids = [...h.ids, photoId].slice(-40); }
+      if (n > 0) { all[e] = { ok: now, zeros: 0, fails: 0, unread: 0, ids: [], last: now }; continue; }
+      // 4.111 (pick 1): -2 = the page showed results PageProof could not read (the site changed
+      // its page). 2 in a row is enough to say so; nothing is held against the photos.
+      if (n === -2) { h.unread = (h.unread || 0) + 1; h.zeros = 0; h.fails = 0; }
+      else if (n === 0) { h.zeros++; h.fails = 0; h.unread = 0; if (emptied && photoId) h.ids = [...h.ids, photoId].slice(-40); }
       // No answer only counts when another site did answer, or the computer says it is online
       // (otherwise it is the internet connection, not the site).
       else if (anyAnswer || (globalThis.navigator && navigator.onLine)) h.fails++;
-      const why = h.zeros >= (ENGINE_LIMIT[e] || 30) ? 'zeros' : h.fails >= FAIL_LIMIT ? 'fails' : '';
+      const why = (h.unread || 0) >= UNREAD_LIMIT ? 'unread' : h.zeros >= (ENGINE_LIMIT[e] || 30) ? 'zeros' : h.fails >= FAIL_LIMIT ? 'fails' : '';
       if (why && !(h.until > now)) {
         h.until = now + ENGINE_REST; h.brokenAt = now; h.why = why;
-        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('eng.' + e + '.broke'); PP_STATS.add('eng.' + e + '.restMin', Math.round(ENGINE_REST / 60000)); PP_STATS.pause(e, why === 'zeros' ? 'zeros' : 'noAnswer', { ms: ENGINE_REST, n: why === 'zeros' ? h.zeros : h.fails }); }
-        broke.push([e, h.ids.slice(), why === 'zeros' ? h.zeros : h.fails, why]);
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('eng.' + e + '.broke'); PP_STATS.add('eng.' + e + '.restMin', Math.round(ENGINE_REST / 60000)); PP_STATS.pause(e, why === 'zeros' ? 'zeros' : why === 'unread' ? 'unread' : 'noAnswer', { ms: ENGINE_REST, n: why === 'zeros' ? h.zeros : why === 'unread' ? h.unread : h.fails }); }
+        broke.push([e, h.ids.slice(), why === 'zeros' ? h.zeros : why === 'unread' ? h.unread : h.fails, why]);
         h.ids = [];
       }
     }
@@ -2011,8 +2014,8 @@ const FC = (() => {
       await DB.putMany('photos', ps);
       queueDirty();
       try {
-        api.notifications.create('fcEngine:' + e, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: ENGINE_NAME[e] + ' may have stopped working',
-          message: (why === 'zeros' ? 'It found nothing at all for ' + n + ' photos in a row.' : 'It gave no answer for ' + n + ' photos in a row.') + ' PageProof is resting it for 6 hours. Those empty results are not counted against your photos.', priority: 1 });
+        api.notifications.create('fcEngine:' + e, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: ENGINE_NAME[e] + (why === 'unread' ? ' changed its page' : ' may have stopped working'),
+          message: why === 'unread' ? 'It showed results that PageProof could not read, ' + n + ' photos in a row. PageProof rests it for 6 hours. A copy of the page is in Documents › PageProof › problems: tell Claude, who can fix it from that.' : (why === 'zeros' ? 'It found nothing at all for ' + n + ' photos in a row.' : 'It gave no answer for ' + n + ' photos in a row.') + ' PageProof is resting it for 6 hours. Those empty results are not counted against your photos.', priority: 1 });
       } catch (err) { /* no notifications here */ }
     }
     return broke.map(b => b[0]);
@@ -2025,7 +2028,7 @@ const FC = (() => {
   // "Try it now": the very next photo tests the site again.
   async function retryEngine(e) {
     const all = await engines();
-    if (all[e]) { delete all[e].until; all[e].zeros = Math.max(0, (ENGINE_LIMIT[e] || 30) - 1) * (all[e].why === 'zeros' ? 1 : 0); all[e].fails = all[e].why === 'fails' ? FAIL_LIMIT - 1 : 0; await api.storage.local.set({ fcEngines: all }); }
+    if (all[e]) { delete all[e].until; all[e].zeros = Math.max(0, (ENGINE_LIMIT[e] || 30) - 1) * (all[e].why === 'zeros' ? 1 : 0); all[e].fails = all[e].why === 'fails' ? FAIL_LIMIT - 1 : 0; all[e].unread = all[e].why === 'unread' ? UNREAD_LIMIT - 1 : 0; await api.storage.local.set({ fcEngines: all }); }
   }
 
   // ---------------------------------------------------------------- how long things take

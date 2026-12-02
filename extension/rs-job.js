@@ -52,12 +52,12 @@ const RS_JOB = (() => {
     if (opts.kind === 'keep') { const r = await resting(); engines = engines.filter(e => !r[e]); }
     // A site that has stopped giving results rests too (automatic searches only: a search you
     // start yourself still tries it).
-    if ((opts.kind === 'keep' || opts.kind === 'fifty') && typeof FC !== 'undefined') { const b = await FC.brokenEngines(); const left = engines.filter(e => !b[e]); if (left.length || opts.kind === 'keep') engines = left; }
+    if (!opts.selftest && (opts.kind === 'keep' || opts.kind === 'fifty') && typeof FC !== 'undefined') { const b = await FC.brokenEngines(); const left = engines.filter(e => !b[e]); if (left.length || opts.kind === 'keep') engines = left; }
     if (!engines.length) return null;
     const hw = typeof ppHardware === 'function' ? await ppHardware() : { limits: { tabs: 3, checks: 4 } };
     const job = {
       id: 'rs' + Date.now() + Math.random().toString(36).slice(2, 5), created: new Date().toISOString(), engines,
-      speed: opts.speed || (opts.kind === 'keep' ? 'careful' : s.speed), closeTabs: true, kind: opts.kind || 'new', folder: opts.kind === 'fifty', auto: !!opts.auto, started: false,
+      speed: opts.speed || (opts.kind === 'keep' ? 'careful' : s.speed), closeTabs: true, kind: opts.kind || 'new', folder: opts.kind === 'fifty', auto: !!opts.auto, started: false, selftest: !!opts.selftest,
       // Searches you start (New search, the daily batch, photos picked in Your photos) run in the pinned
       // Keep searching tab, not in the page you started them from (4.11).
       bg: opts.kind !== 'keep',

@@ -238,7 +238,7 @@ const getName = async () => (((await api.storage.local.get('lastCase')).lastCase
 const setName = async n => { const lc = (await api.storage.local.get('lastCase')).lastCase || {}; await api.storage.local.set({ lastCase: { ...lc, collector: n } }); };
 const getLog = async () => ((await api.storage.local.get('log')).log || []);
 async function recentSearches(n) {
-  try { return (await RS_DB.all('jobs')).sort((a, b) => b.created.localeCompare(a.created)).slice(0, n); } catch (e) { return []; }
+  try { return (await RS_DB.all('jobs')).filter(j => !j.selftest).sort((a, b) => b.created.localeCompare(a.created)).slice(0, n); } catch (e) { return []; }
 }
 
 // The website tab you were on before opening PageProof (the newest normal web page in this window).
@@ -398,7 +398,8 @@ async function homeFinds() {
     const al = await homeAlerts();
     if (al.length) jobs.push({ lvl: al.some(a => a[0] === 'bad') ? 'bad' : 'warn', title: al.length === 1 ? al[0][1] : al.length + ' things look off in PageProof\'s stats', sub: al.length === 1 ? al[0][2] : al.map(a => a[1]).slice(0, 3).join('. ') + '.', btn: { href: '#stats', label: 'See the stats' } });
   } catch (e) { /* stats are only a help */ }
-  for (const [e, until] of Object.entries(await FC.brokenEngines())) jobs.push({ lvl: 'bad', title: `${FC.ENGINE_NAME[e]} may have stopped working`, sub: `It gave nothing for many photos in a row, so it rests until ${new Date(until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. The other search sites carry on.`, btn: { href: '#health', label: 'See details' } });
+  const engWhy = await FC.engines().catch(() => ({}));
+  for (const [e, until] of Object.entries(await FC.brokenEngines())) jobs.push({ lvl: 'bad', title: `${FC.ENGINE_NAME[e]} ${(engWhy[e] || {}).why === 'unread' ? 'changed its page' : 'may have stopped working'}`, sub: `${(engWhy[e] || {}).why === 'unread' ? 'It showed results PageProof could not read (a copy is in Documents › PageProof › problems for Claude)' : 'It gave nothing for many photos in a row'}, so it rests until ${new Date(until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. The other search sites carry on.`, btn: { href: '#health', label: 'See details' } });
   // 4.15: the searching tab came back by itself, and the computer clock check.
   const reo = (await api.storage.local.get('fcReopened')).fcReopened;
   if (reo && reo.at && !reo.seen && Date.now() - reo.at < 3 * 3600000) jobs.push({ lvl: 'info', id: 'keepReopened', icon: 'check', title: 'The searching tab was closed, so PageProof opened it again', sub: `It's the small pinned tab at the far left, and it carried on where it was at ${new Date(reo.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Nothing was lost.`, btn: { act: 'reopenok', label: 'OK' }, btn2: { act: 'reopenpause', label: 'Pause searching' } });
