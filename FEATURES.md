@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.106.2** (2 Dec 2026).
+Last updated: version **4.107.0** (2 Dec 2026).
 
 ---
 
@@ -159,6 +159,7 @@ Last updated: version **4.106.2** (2 Dec 2026).
 - **Client rhythm.** Each watched client's page shows photos and shoot days published per month for the last 12 months, and a history card with check-ins and contact details. Optional: quiet after twice their usual gap. (4.104)
 - **More dates in file names.** Dates like 11302026, 20261130, 07.07.2020, 7-7-20 and 2020-07-07 are read (also for the damages check). Camera numbers and dates in the future are ignored. (4.104)
 - **Check in even when they send work.** During the monthly check-in week, Keep in touch also lists watched clients nobody has reached out to for 30 days (Settings: 30, 45, 60, 90 days or Off), under "Time for a check-in" in the panel and on their page, with Reached out and Snooze. (4.106)
+- **Skip for now.** Keep searching › Now: skip the photo being searched and go straight to the next one. It comes back about an hour later (Stop searching this photo is still the for-good choice). (4.107)
 
 ## 5. Review the copies found
 
@@ -552,3 +553,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.106 | 2 Dec | Monthly check-in also lists clients nobody has spoken with lately |
 | 4.106.1 | 2 Dec | Fix: Keep in touch is in the daily backup |
 | 4.106.2 | 2 Dec | Fix: Google's blank pages spotted as limiting, not "nothing found" |
+| 4.107 | 2 Dec | Skip for now on the photo being searched |
