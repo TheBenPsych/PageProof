@@ -77,9 +77,13 @@ function bnDoneCard(d, cls) {
   const empty = names.filter(n => !(d.clients[n].arts || []).length).length;
   const mins = Math.max(1, Math.round((d.ms || 0) / 60000));
   const when = d.end ? new Date(d.end) : null;
-  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.' : d.robot ? 'Google asked for a robot check, so it rests for an hour. Search again after that to finish the day. PageProof never tries to get past a robot check.' : '';
-  return `<section class="card bnrun done" aria-label="Search finished">${kSq(d.stopped ? KC.amber : KC.green, d.stopped ? BNI.stop : BNI.check, 48)}
-    <div class="bnrm"><h2>${esc(bnLong(d.day))} ${d.stopped ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
+  const part = d.stopped || (!d.done && d.retryAt > 0);
+  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.'
+    : !d.done && d.retryAt > 0 ? 'Google was resting after a robot check, so this day is not finished. It searches it again by itself after ' + kClock(d.retryAt) + ' and keeps everything found so far. PageProof never tries to get past a robot check.'
+    : d.gGaveUp ? 'Google asked for a robot check 3 times for this day, so PageProof stopped trying. Search again later to finish it.'
+    : d.robot ? 'Google asked for a robot check, so it rests for an hour. PageProof never tries to get past a robot check.' : '';
+  return `<section class="card bnrun done" aria-label="Search finished">${kSq(part ? KC.amber : KC.green, part ? BNI.stop : BNI.check, 48)}
+    <div class="bnrm"><h2>${esc(bnLong(d.day))} ${part ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
       <div class="bnsteps"><span>${d.by === 'auto' ? 'Ran by itself' : 'Searched'}${when ? ' at <b>' + esc(kClock(when)) + '</b>' + (when.toDateString() !== new Date().toDateString() ? ' on ' + esc(when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') : ''}, took <b>${plural(mins, 'min')}</b></span>
         <span><b>${arts}</b> ${arts === 1 ? 'article' : 'articles'} with their credit</span><span><b>${pics}</b> credited ${pics === 1 ? 'photo' : 'photos'}</span>
         ${(d.left || []).length ? `<span><b>${d.left.length}</b> left out: published on another day</span>` : ''}${empty ? `<span><b>${empty}</b> had nothing: No Image Found rows ready</span>` : ''}</div>

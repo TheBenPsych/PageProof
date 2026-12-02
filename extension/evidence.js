@@ -172,7 +172,10 @@ const PP_EVIDENCE = (() => {
       reg ? ['Registration', [reg.va ? reg.va + ' (registered)' : '', reg.app ? 'application ' + reg.app : ''].filter(Boolean).join(' · ')] : ['Registration', { t: 'No registration number found in the client\'s folders', color: MUTED }],
       ours.path ? ['Client\'s file', { t: ours.path, mono: true, max: 3 }] : null,
       copy.use ? ['How it\'s used', copy.use] : null,
-      ['First seen', dayText(copy.firstSeen) + (copy.by ? ' by ' + copy.by : '') + (copy.engines && copy.engines.length ? ' (' + copy.engines.map(e => ENG[e] || e).join(', ') + ')' : '')],
+      // Discovery date = when this report is made (Ben 2026-12-02: the team reviews the copy and
+      // enters it in the portal when they print the report), so it matches the portal card.
+      ['Discovery date', nowText(made)],
+      copy.by || (copy.engines && copy.engines.length) ? ['Found by', (copy.by || 'PageProof') + (copy.engines && copy.engines.length ? ' (' + copy.engines.map(e => ENG[e] || e).join(', ') + ')' : '')] : null,
       ['Seen again', seen],
     ]);
     // About this use: dates, damages, the credit line on their page and signs it was on purpose.
