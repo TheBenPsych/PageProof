@@ -257,6 +257,7 @@ const NIC = {
   pin: '<path d="M6 2.5h4l-.6 4 2.1 2H4.5l2.1-2zM8 8.5v5"/>',
   play: '<path d="M5 3.2v9.6L12.6 8z"/>',
   pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
+  skip: '<path d="M3.5 3.5 9 8l-5.5 4.5zM12 3.5v9"/>',
 };
 function ni(name, z = 16) {
   const t = document.createElement('template');
@@ -402,7 +403,7 @@ function setupDropAndPaste(onFiles) {
 // =====================================================================================
 let job = null;
 const R = { tasks: new Map(), paused: {}, captchas: {}, gaveUp: {}, queues: {}, stop: false, running: false, winId: null, myTab: null,
-  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), scoreQ: [], scoring: false, origBmp: new Map(), known: {}, parked: new Set() };
+  groups: {}, prev: {}, sel: 0, filter: 'same', engineFilter: new Set(), text: '', showHidden: false, ticked: new Set(), skipTick: new Set(), skipAsk: new Set(), scoreQ: [], scoring: false, origBmp: new Map(), known: {}, parked: new Set() };
 
 let saveTimer = null;
 function saveJob(now) {
@@ -1567,6 +1568,51 @@ function fiftyBeat(running) {
 const STOPPED = 'Stopped by you while this site was searching the photo';
 const STOPPED_BEFORE = 'Stopped by you before this site searched the photo';
 const byYou = r => r && r.state === 'skip' && /^Stopped/.test(r.why || '');
+// Skip (2026-12-02, Ben): a photo in a big search can be skipped from its square (or several at
+// once with the tick boxes). It is left out of THIS search only: not "Stop searching this photo"
+// (that is for good), and not Keep searching's "Skip for now". A photo being searched has its
+// search tabs closed at once and the search moves on to the next photo. The links its finished
+// sites already found are still checked. "Search it again" (once the search is done) puts it back.
+const SKIPPED = 'Skipped by you for this search';
+const skipMine = r => r && r.state === 'skip' && r.why === SKIPPED;
+const canSkip = p => !p.skipped && !picDone(p);
+function skipPics(ids) {
+  let n = 0;
+  for (const i of ids) {
+    const p = job.pics[i];
+    if (!p || !canSkip(p)) continue;
+    p.skipped = Date.now(); n++;
+    for (const e of job.engines) { const r = p.runs[e]; if (r.state === 'wait') { r.state = 'skip'; r.why = SKIPPED; r.at = Date.now(); } }
+    for (const t of [...R.tasks.values()]) if (t.p === p) finishTask(t, 'skip', SKIPPED);   // closes its search tabs
+  }
+  if (n) { PP_STATS.add('job.skipPhoto', n); saveJob(true); renderSoon(); }
+  return n;
+}
+function unskipPic(p) {
+  if (!p || !p.skipped || R.running || R.watch) return;
+  delete p.skipped;
+  for (const e of job.engines) { const r = p.runs[e]; if (skipMine(r)) { r.state = 'wait'; delete r.why; } }
+  saveJob(true); renderResults();
+}
+// From this page: the search runs here (or is finished), or in the small pinned tab, which is
+// asked to do it. A pinned-tab search that has not started yet is changed where it is saved.
+async function askSkip(ids) {
+  ids = ids.filter(i => job.pics[i] && canSkip(job.pics[i]));
+  if (!ids.length) return;
+  for (const i of ids) R.skipTick.delete(i);
+  if (!R.watch) { skipPics(ids); renderResults(); return; }
+  for (const i of ids) R.skipAsk.add(i);
+  renderResults();
+  let r = null;
+  try { r = await api.runtime.sendMessage({ type: 'ppBgSkip', job: job.id, pics: ids }); } catch (e) { /* nobody running it */ }
+  if (!r || r.skipped !== job.id) {
+    const fresh = await RS_DB.get('jobs', job.id).catch(() => null);
+    if (fresh) {
+      for (const i of ids) { const p = fresh.pics[i]; if (!p || p.skipped || picDone(p)) continue; p.skipped = Date.now(); for (const e of fresh.engines) { const x = p.runs[e]; if (x.state === 'wait') { x.state = 'skip'; x.why = SKIPPED; } } }
+      await RS_DB.put('jobs', fresh.id, fresh).catch(() => {});
+    }
+  }
+}
 const STAGGER = 6000;   // ms between one search site's page opening and the next
 async function runJob(onlyEngines) {
   R.running = true; R.stop = false; gentleTick().catch(() => {});
@@ -1588,6 +1634,7 @@ async function runJob(onlyEngines) {
           while (R.paused[e] && !R.stop && !R.gaveUp[e]) await sleep(500);
           const p = q.shift();
           if (!p || R.stop || R.gaveUp[e]) { if (p) q.unshift(p); break; }
+          if (p.runs[e].state !== 'wait') continue;      // skipped by you meanwhile (Skip on its square)
           await takeSlot();
           try { await runOne(p, e); } finally { giveSlot(); }
           if (q.length) await sleep(rand(sp.gap));
@@ -1881,6 +1928,7 @@ function sqState(q, kept) {
   const n = sameCount(q);
   if (n) return ['same', n + ' same' + (kept > n ? ' · ' + (kept - n) + ' maybe' : '')];
   if (kept) return ['maybe', kept + ' maybe'];
+  if (q.skipped) return ['skip', 'Skipped'];
   if (job.engines.some(e => byYou(q.runs[e]))) return ['bad', 'Stopped by you'];
   if (job.engines.some(e => ['skip', 'fail'].includes(q.runs[e].state))) return ['bad', 'Skipped'];
   return ['none', 'No copies'];
@@ -1933,10 +1981,14 @@ function renderResults() {
   if (!job) return;
   plain(true, true);
   const busy = R.running || (R.watch && !job.finished);
-  const total = job.pics.length, done = job.pics.filter(picDone).length, nBusy = job.pics.filter(picBusy).length;
+  for (const i of [...R.skipAsk]) if (!job.pics[i] || !canSkip(job.pics[i])) R.skipAsk.delete(i);
+  for (const i of [...R.skipTick]) if (!job.pics[i] || !canSkip(job.pics[i]) || R.skipAsk.has(i)) R.skipTick.delete(i);
+  const nSkip = job.pics.filter(q => q.skipped).length;
+  // Skipped photos are not part of "done": 48 of 48 once the rest is searched, with "2 skipped" beside it.
+  const total = job.pics.length - nSkip, done = job.pics.filter(q => picDone(q) && !q.skipped).length, nBusy = job.pics.filter(picBusy).length;
   const when = new Date(job.created);
   const whenTxt = (when.toDateString() === new Date().toDateString() ? '' : when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ') + when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const left = job.pics.filter(p => job.engines.some(e => ['wait', 'skip', 'fail'].includes(p.runs[e].state))).length;
+  const left = job.pics.filter(p => !p.skipped && job.engines.some(e => ['wait', 'skip', 'fail'].includes(p.runs[e].state))).length;
   const keptOf = q => visibleLinks(q, { raw: true, withHidden: false }).filter(l => ['same', 'maybe'].includes(verdict(l))).length;
   const outOf = q => visibleLinks(q, { raw: true, withHidden: false }).filter(l => ['no', 'cant'].includes(verdict(l))).length;
   const totalKept = job.pics.reduce((a, q) => a + keptOf(q), 0), totalOut = job.pics.reduce((a, q) => a + outOf(q), 0);
@@ -1948,13 +2000,13 @@ function renderResults() {
     R.stop = true; job.stoppedAt = new Date().toISOString(); for (const t of [...R.tasks.values()]) finishTask(t, 'skip', STOPPED);
   };
   const rest = () => {
-    for (const p of job.pics) for (const e of job.engines) if (['skip', 'fail'].includes(p.runs[e].state)) p.runs[e].state = 'wait';
+    for (const p of job.pics) if (!p.skipped) for (const e of job.engines) if (['skip', 'fail'].includes(p.runs[e].state)) p.runs[e].state = 'wait';
     // A pinned-tab search: back into the pinned tab's line, and this page watches it again.
     if (job.bg && !BG) { delete job.finished; saveJob(true).then(() => bgQueue(job.id)).then(() => watch()); return; }
     runJob();
   };
   const notYet = busy ? 'Ready when the search is done' : '';
-  const head = nhead('All searches', busy ? 'Searching ' + plural(total, 'photo') : plural(total, 'photo') + ' searched',
+  const head = nhead('All searches', busy ? 'Searching ' + plural(job.pics.length, 'photo') : plural(total, 'photo') + ' searched',
     h('div', { class: 'ncmd' },
       h('a', { class: 'nbtn acc', id: 'reviewBtn', href: appUrl('review'), onclick: e => goApp('review', e) }, ni('review'), 'Review new copies'),
       h('a', { class: 'nbtn', href: appUrl('found'), onclick: e => goApp('found', e) }, ni('copies'), 'Copies found'),
@@ -1976,7 +2028,7 @@ function renderResults() {
   // ---- one progress card: ring, numbers, search site lights
   const pc = searchPace(done, total);
   const lights = job.engines.map(e => {
-    const skipped = job.pics.some(p => ['skip', 'fail'].includes(p.runs[e].state));
+    const skipped = job.pics.some(p => !p.skipped && ['skip', 'fail'].includes(p.runs[e].state));
     if (R.gaveUp[e]) return [e, 'bad', 'Skipped'];
     if (R.paused[e] || job.pics.some(p => p.runs[e].state === 'captcha')) return [e, 'warn', 'Robot check'];
     if (job.pics.every(p => !['wait', 'go', 'captcha'].includes(p.runs[e].state))) return [e, skipped ? 'warn' : 'ok', skipped ? 'Some skipped' : 'Done'];
@@ -1988,7 +2040,7 @@ function renderResults() {
   const num = (c, ic, n, label, id) => h('div', { class: 'nnum', id }, nsq(c, ic), h('span', { class: 'kn1' }, h('b', { class: 'num', text: n }), h('span', { text: label })));
   const prog = h('section', { class: 'card nprog', id: 'progCard', 'aria-label': 'How far the search is' }, ringEl,
     h('div', { class: 'kn1 nbig' }, h('b', { text: done + ' of ' + total + ' photos done' }),
-      h('span', { text: busy ? nBusy + ' searching · ' + (total - done - nBusy) + ' waiting' : whenTxt + (stillChecking ? ' · still checking matches…' : allIn ? ' · the copies are in Copies found' : '') })),
+      h('span', { text: (busy ? nBusy + ' searching · ' + Math.max(0, total - done - nBusy) + ' waiting' : whenTxt + (stillChecking ? ' · still checking matches…' : allIn ? ' · the copies are in Copies found' : '')) + (nSkip ? ' · ' + nSkip + ' skipped' : '') })),
     num('#C42B1C', 'copies', totalKept.toLocaleString(), 'sent to Copies found', 'numKept'),
     num('#6E6E6E', 'clear', totalOut.toLocaleString(), 'thrown out by the checker', 'numOut'),
     busy && pc && pc.left ? num('#8764B8', 'clock', fmtDur(pc.left), 'left · ' + fmtDur(pc.per) + ' a photo', 'numTime')
@@ -1996,13 +2048,28 @@ function renderResults() {
     h('div', { class: 'nlights', role: 'list', 'aria-label': 'Search sites' }, lights.map(([e, c, t]) => h('div', { class: 'nlight', role: 'listitem' }, nbadge(e), kn1(ENGINES[e].short, t), h('i', { class: c })))));
   // ---- every photo in the search, as real pictures
   const used = new Set(job.pics.map(q => sqState(q, keptOf(q))[0]));
+  // Skip several at once: the tick box on each square that is still waiting or searching.
+  const skippable = job.pics.filter(q => canSkip(q) && !R.skipAsk.has(q.i));
+  const nTick = R.skipTick.size;
+  const skipBar = skippable.length > 1 ? h('span', { class: 'nfbulk', id: 'skipBulk' },
+    nTick ? [h('b', { text: nTick + ' ticked' }),
+      nbtn('skip', 'Skip ticked (' + nTick + ')', 'sm', { id: 'skipTicked', title: 'Leave the ticked photos out of this search', onclick: () => askSkip([...R.skipTick]) }),
+      h('button', { class: 'nlink', id: 'skipClear', text: 'Clear', onclick: () => { R.skipTick.clear(); renderResults(); } })]
+      : h('button', { class: 'nlink', id: 'skipAll', text: 'Tick all waiting', title: 'Tick every photo not searched yet, then press Skip ticked', onclick: () => { for (const q of skippable) if (!picBusy(q)) R.skipTick.add(q.i); renderResults(); } }),
+    h('span', { class: 'cmdsep' })) : null;
   const film = h('section', { class: 'card nfilm', 'aria-label': 'Photos in this search' },
     h('div', { class: 'nfh' }, h('h2', { class: 'kh2', text: 'Photos in this search' }), h('span', { class: 'sp' }),
-      [['same', 'Same photo'], ['maybe', 'Maybe'], ['none', 'No copies'], ['go', 'Searching'], ['wait', 'Waiting'], ['bad', 'Skipped']].filter(([k]) => k !== 'bad' || used.has('bad')).map(([k, t]) => h('span', { class: 'nkey' }, h('i', { class: 's-' + k }), t))),
+      skipBar,
+      [['same', 'Same photo'], ['maybe', 'Maybe'], ['none', 'No copies'], ['go', 'Searching'], ['wait', 'Waiting'], ['skip', 'Skipped by you'], ['bad', 'Skipped']].filter(([k]) => !['bad', 'skip'].includes(k) || used.has(k)).map(([k, t]) => h('span', { class: 'nkey' }, h('i', { class: 's-' + k }), t))),
     h('div', { class: 'nstrip' }, job.pics.map(q => {
-      const [k, t] = sqState(q, keptOf(q)), cap = runList(q).some(r => r.state === 'captcha');
-      return h('button', { class: 'nfp s-' + k + (q.i === R.sel ? ' on' : ''), 'data-i': q.i, 'aria-pressed': String(q.i === R.sel), title: (q.i + 1) + '. ' + q.name + ': ' + t + ' · ' + statusLine(q), onclick: () => pickPhoto(q.i) },
-        nthumb(q.thumb), h('span', { class: 'nfn', text: q.i + 1 }), h('span', { class: 'nfs' }, h('i'), cap ? 'Robot check' : t + (picDone(q) && checking(q) ? '…' : '')));
+      const asked = R.skipAsk.has(q.i);
+      const [k, t] = asked ? ['skip', 'Skipping…'] : sqState(q, keptOf(q)), cap = runList(q).some(r => r.state === 'captcha');
+      const can = canSkip(q) && !asked, tk = R.skipTick.has(q.i);
+      return h('div', { class: 'nfpw' + (tk ? ' tk' : ''), 'data-i': q.i },
+        h('button', { class: 'nfp s-' + k + (q.i === R.sel ? ' on' : ''), 'data-i': q.i, 'aria-pressed': String(q.i === R.sel), title: (q.i + 1) + '. ' + q.name + ': ' + t + ' · ' + statusLine(q), onclick: () => pickPhoto(q.i) },
+          nthumb(q.thumb), h('span', { class: 'nfn', text: q.i + 1 }), h('span', { class: 'nfs' }, h('i'), cap ? 'Robot check' : t + (picDone(q) && checking(q) ? '…' : ''))),
+        can ? h('label', { class: 'nftick', title: 'Tick to skip several photos at once' }, h('input', { type: 'checkbox', checked: tk, 'aria-label': 'Tick photo ' + (q.i + 1), onchange: e => { if (e.target.checked) R.skipTick.add(q.i); else R.skipTick.delete(q.i); renderResults(); } })) : null,
+        can ? h('button', { class: 'nfskip', 'data-skip': q.i, title: picBusy(q) ? 'Stop searching this photo now and go on to the next one (this search only)' : 'Leave this photo out of this search', onclick: () => askSkip([q.i]) }, ni('skip', 12), 'Skip') : null);
     })));
   // ---- the picked photo
   const p = job.pics[R.sel];
@@ -2021,10 +2088,11 @@ function renderResults() {
     } });
   };
   const stoppedE = job.engines.filter(e => byYou(p.runs[e])).map(e => ENGINES[e].short);
-  const problems = job.engines.map(e => p.runs[e]).filter(r => r.why && r.state !== 'done' && !byYou(r)).map(r => r.why);
+  const problems = job.engines.map(e => p.runs[e]).filter(r => r.why && r.state !== 'done' && !byYou(r) && !skipMine(r)).map(r => r.why);
   if (stoppedE.length) problems.unshift('You stopped this search, so ' + stoppedE.join(' and ') + ' did not search this photo. ' + (job.engines.some(e => p.runs[e].state === 'done') ? 'The links the other sites found are still checked. ' : '') + 'Press "Search the rest" to search it on ' + stoppedE.join(' and ') + ' too.');
   const good = kept && !searching && !nPend;
-  const state = searching ? 'Searching… ' + statusLine(p)
+  const state = p.skipped ? 'Skipped by you: left out of this search' + (kept || nPend ? '. What it found before is still checked.' : '')
+    : searching ? 'Searching… ' + statusLine(p)
     : stoppedE.length && !kept && !nPend ? 'Not finished: stopped by you'
     : nPend ? (stoppedE.length ? 'Stopped by you. ' : '') + 'Checking ' + plural(nPend, 'picture') + ' found against yours…'
       : kept ? plural(kept, 'copy', 'copies') + ' ' + (p.ingested ? 'sent to' : 'going to') + ' Copies found'
@@ -2036,7 +2104,9 @@ function renderResults() {
   const keptLinks = all.filter(l => ['same', 'maybe'].includes(verdict(l))).sort((a, b) => linkScore(b) - linkScore(a));
   const sel = h('section', { class: 'card nsel', id: 'selcard' },
     h('div', { class: 'nsh' }, nthumb(p.thumb, 'nbigp'), h('div', { class: 'kn1 nsm' },
-      h('h2', { text: (p.i + 1) + '. ' + p.name }),
+      h('div', { class: 'nselt' }, h('h2', { text: (p.i + 1) + '. ' + p.name }),
+        canSkip(p) && !R.skipAsk.has(p.i) ? nbtn('skip', 'Skip this photo', 'sm', { id: 'skipSel', title: searching && picBusy(p) ? 'Close its search tabs and go on to the next photo (this search only)' : 'Leave it out of this search', onclick: () => askSkip([p.i]) })
+          : p.skipped && !busy ? nbtn('again', 'Search it again', 'sm', { id: 'unskipSel', title: 'Put it back, then press Search the rest', onclick: () => unskipPic(p) }) : null),
       h('span', { class: 'nok' + (good ? ' ok' : '') }, good ? ni('check') : null, state, good ? h('span', { class: 'kfaint', text: ' · ' + nSame + ' same photo, ' + nMaybe + ' maybe' }) : null),
       h('dl', { class: 'nfacts' }, ...fact('Client', facts && facts.client), ...fact('Your file', p.w.toLocaleString() + ' × ' + p.h.toLocaleString() + (p.size ? ' · ' + Math.round(p.size / 1024).toLocaleString() + ' KB' : '')),
         ...fact('Folder', facts && facts.path), ...fact('Searched before', facts && facts.searches ? plural(facts.searches, 'time') + (facts.last ? ' · last ' + facts.last : '') : null),
@@ -2046,9 +2116,9 @@ function renderResults() {
     h('div', { class: 'nengs' }, job.engines.map(e => {
       const mine = all.filter(l => l.engines.includes(e)), r = p.runs[e];
       const ns = mine.filter(l => verdict(l) === 'same').length, nm = mine.filter(l => verdict(l) === 'maybe').length, no = mine.filter(l => ['no', 'cant'].includes(verdict(l))).length;
-      const st = byYou(r) ? 'Stopped by you' : { done: '', go: 'Searching', captcha: 'Robot check', wait: 'Waiting', skip: 'Skipped', fail: 'Failed' }[r.state] || '';
+      const st = byYou(r) ? 'Stopped by you' : skipMine(r) ? 'Skipped by you' : { done: '', go: 'Searching', captcha: 'Robot check', wait: 'Waiting', skip: 'Skipped', fail: 'Failed' }[r.state] || '';
       return h('div', { class: 'neng', title: ns + ' same · ' + nm + ' maybe · ' + no + ' thrown out' }, nbadge(e),
-        kn1(h('span', {}, ENGINES[e].short, st ? h('span', { class: 'ktag' + (['skip', 'fail', 'captcha'].includes(r.state) ? ' warn' : ''), text: st }) : null), r.state === 'done' ? mine.length + ' found · ' + (ns + nm) + ' kept' : mine.length ? mine.length + ' found so far' : 'Nothing yet'),
+        kn1(h('span', {}, ENGINES[e].short, st ? h('span', { class: 'ktag' + (['skip', 'fail', 'captcha'].includes(r.state) && !skipMine(r) ? ' warn' : ''), text: st }) : null), r.state === 'done' ? mine.length + ' found · ' + (ns + nm) + ' kept' : mine.length ? mine.length + ' found so far' : 'Nothing yet'),
         tabBtn(e),
         h('span', { class: 'nbar' }, h('b', { style: 'flex:' + ns }), h('em', { style: 'flex:' + nm }), h('u', { style: 'flex:' + (no || (mine.length ? 0 : 1)) })));
     })),
@@ -2283,8 +2353,9 @@ async function initResults() {
   // (shown on edge://extensions) when a page asks without that click. So it only asks after one.
   const clicked = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
   if (!BG) window.addEventListener('beforeunload', e => { if (R.running && clicked()) { e.preventDefault(); e.returnValue = ''; } });
-  if (BG) api.runtime.onMessage.addListener(msg => {
+  if (BG) api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === 'ppBgStop' && msg.job === job.id && R.running) { R.stop = true; job.stoppedAt = new Date().toISOString(); for (const t of [...R.tasks.values()]) finishTask(t, 'skip', STOPPED); }
+    if (msg && msg.type === 'ppBgSkip' && msg.job === job.id && Array.isArray(msg.pics)) { skipPics(msg.pics); sendResponse({ skipped: job.id }); }
     return false;
   });
   window.addEventListener('pagehide', () => { if (saveTimer) saveJob(true); });

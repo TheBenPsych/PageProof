@@ -448,3 +448,22 @@ body.plain #main:has(> .nnew){max-width:none;padding:22px 32px 48px 28px;gap:0}
 /* Keep searching paused holds big searches too: a yellow bar, not the blue info one */
 .nnew .kbar.pause{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .nnew .kbar.pause .nbi{color:var(--warn)}
+/* Skip photos in a big search (2026-12-02): Skip on each square, tick boxes and Skip ticked */
+.nfpw{position:relative;display:flex;min-width:0}
+.nfpw>.nfp{flex:1;min-width:0}
+.nftick{position:absolute;right:6px;top:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;background:rgba(0,0,0,.55);cursor:pointer}
+.nftick input{width:15px;height:15px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.nfpw.tk .nfp{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.nfskip{position:absolute;right:5px;bottom:4px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font:inherit;font-size:12px;font-weight:600;border-radius:5px;border:1px solid var(--line);background:var(--card,var(--bg));color:var(--ink);cursor:pointer;opacity:0;transition:opacity .12s}
+.nfpw:hover .nfskip,.nfpw:focus-within .nfskip{opacity:1}
+.nfskip:hover{border-color:var(--accent);color:var(--accent)}
+.nfskip:focus-visible{outline:2px solid var(--accent);outline-offset:1px;opacity:1}
+.s-skip i,.nkey i.s-skip{background:transparent;outline:1.5px dashed color-mix(in srgb,var(--ink) 45%,transparent)}
+.nfp.s-skip img{opacity:.3;filter:grayscale(1)}
+.nfp.s-skip .nfs{color:var(--muted);font-style:italic}
+.nfbulk{display:inline-flex;align-items:center;gap:10px;font-size:13.5px}
+.nfbulk .nlink{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer}
+.nfbulk .nlink:hover{text-decoration:underline}
+.nselt{display:flex;align-items:flex-start;gap:14px}
+.nselt h2{flex:1;min-width:0}
+.nselt .nbtn{flex:none}
