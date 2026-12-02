@@ -74,7 +74,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(s.drive.includes('Slow') && s.drive.includes('Fine') && s.helpers.join(',') === 'ok,warn' && s.extra === 3, 'Tables became status rows: Drive ' + s.drive.join('/') + ', helpers ' + s.helpers.join('/'));
   ok(s.whats && s.tables === 0 && s.cover, 'Every card has a "What is this?" fold and there is no table left');
   ok(s.weekly && s.weeklyOn && s.copy && !s.saveCard, 'The Save card is gone: the weekly file is a switch row, with Copy beside it');
-  ok(s.wide === 'ssFound,ssEngines,ssKeep', 'The three wide cards span both columns');
+  ok(s.wide === 'ssFound,ssEngines,ssPauses,ssKeep', 'The four wide cards span both columns (' + s.wide + ')');
 
   // What is this? opens; Show all opens; Jump to scrolls.
   await page.click('#ssDrops .ss-what summary'); await page.click('#ssDrops .ss-fold summary'); await page.waitForTimeout(300);
