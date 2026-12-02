@@ -130,7 +130,19 @@ const PP_WATCH = (() => {
     ? 'https://www.bing.com/search?q=' + encodeURIComponent(q2) + (f ? '' : '&filters=ex1%3a%22ez3%22')
     : 'https://www.google.com/search?q=' + encodeURIComponent(q2) + (f ? '' : '&tbs=qdr:m')))(q, first, eng);
   // Runs INSIDE the search tab: the result links, or a robot check.
-  function readResultsInTab(eng) {
+  // 4.110: Google's result links are coded now (google.com/goto?url=<code>): the background is
+  // asked where each one goes (it never opens the website), and those addresses are used.
+  async function readResultsInTab(eng) {
+    if (eng !== 'bing') {
+      try {
+        const api2 = globalThis.chrome || globalThis.browser;
+        const coded = [...document.querySelectorAll('#search a[href], #rso a[href], a[href]')].filter(a => { try { const u = new URL(a.href); return /google\./.test(u.hostname) && (u.pathname === '/goto' || u.pathname === '/url') && !/^https?:/.test(u.searchParams.get('q') || u.searchParams.get('url') || ''); } catch (e) { return false; } });
+        if (coded.length) {
+          const map = (await api2.runtime.sendMessage({ type: 'rsGoto', urls: [...new Set(coded.map(a => a.href))].slice(0, 30) })) || {};
+          for (const a of coded) if (map[a.href]) a.setAttribute('href', map[a.href]);
+        }
+      } catch (e) { /* read what is there */ }
+    }
     const body = (document.body ? document.body.innerText : '').slice(0, 4000);
     if (/\/sorry\/|\/challenge/.test(location.pathname) || /unusual traffic|not a robot|captcha|verify you are (a )?human/i.test(body) || document.querySelector('form#captcha-form, #recaptcha, iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare"], #b_captcha')) return { robot: true };
     const out = [];
@@ -143,6 +155,7 @@ const PP_WATCH = (() => {
     const unwrap = u => {
       try {
         const x = new URL(u);
+        if (/google\./.test(x.hostname) && x.pathname === '/url') { const q = x.searchParams.get('q') || x.searchParams.get('url') || ''; if (/^https?:/.test(q)) return q; }
         if (/bing\.com$/.test(x.hostname) && x.pathname.startsWith('/ck/')) {
           const v = (x.searchParams.get('u') || '').replace(/^a1/, '').replace(/-/g, '+').replace(/_/g, '/');
           return atob(v + '==='.slice((v.length + 3) % 4));
@@ -151,7 +164,7 @@ const PP_WATCH = (() => {
       return u;
     };
     if (eng === 'bing') for (const a of document.querySelectorAll('#b_results li.b_algo h2 a, li.b_algo h2 a')) { push(unwrap(a.href), a.textContent); if (out.length >= 20) break; }
-    else for (const h of document.querySelectorAll('#search a h3, #rso a h3, a h3')) { const a = h.closest('a'); push(a && a.href, h.textContent); if (out.length >= 20) break; }
+    else for (const h of document.querySelectorAll('#search a h3, #rso a h3, a h3')) { const a = h.closest('a'); push(a && unwrap(a.href), h.textContent); if (out.length >= 20) break; }
     return { links: out };
   }
   async function engineResting(eng) {
