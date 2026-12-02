@@ -1,0 +1,547 @@
+// Breaking News helper (Ben's picks, 2026-12-02). Every day the team searches each Breaking News
+// client's news sites for the day before, finds the client's credited photos in each article,
+// saves them with the firm's file names and enters a row per article in the firm's portal
+// (Client View › BN URLS › Add URLs), with a "No Image Found" row on days with nothing.
+//
+// PP_NEWS does the searching and keeps each day's results. The page is ui/pp-news.js.
+//  - Two ways in for each client and site: Google with the date set to that day ("Name" site:x),
+//    and the news site's own list of that day's articles (its sitemap). An article either finds
+//    is read once (without your cookies, at the calm page pace), for every client on that site.
+//  - In each article: the pictures whose caption carries the client's credit, the biggest copy
+//    of each, POOL in the caption, the published date (other days are left out), a hint when the
+//    picture looks like a photo the client already has, and credit wordings not on their list.
+//  - Nothing is ever written to Drive. Saved photos and proof PDFs go to Downloads › PageProof.
+const PP_NEWS = (() => {
+  const api = globalThis.browser || globalThis.chrome;
+  const DAY = 864e5;
+  const KEEP_DAYS = 60;            // days of results kept
+  const MAX_LIST = 250;            // articles taken from one site's daily list
+  const GOOGLE_PAGES = 2;          // result pages read per Google search (10 links each)
+  const late = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('no answer')), ms))]);
+  const get = async (url, kind = 'text', ms = 20000) => {
+    const r = await late(typeof ppCalmFetch === 'function' ? ppCalmFetch(url, kind) : fetch(url, { credentials: 'omit', redirect: 'follow' }), ms);
+    if (!r.ok) throw new Error('answered ' + r.status);
+    return kind === 'blob' ? r.blob() : r.text();
+  };
+  const stat = (k, n) => { if (typeof PP_STATS !== 'undefined') PP_STATS.add(k, n); };
+  const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } };
+  const cleanSite = s => String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');
+  const onSite = (u, site) => { const h = hostOf(u); return !!h && (h === site || h.endsWith('.' + site)); };
+  const linkKey = u => { try { const x = new URL(u); x.hash = ''; x.search = ''; return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '')).toLowerCase(); } catch (e) { return String(u || '').toLowerCase(); } };
+  const norm = s => String(s || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+
+  // ---------------------------------------------------------------- days
+  const pad = n => String(n).padStart(2, '0');
+  const dayStr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const dayOf = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  const yesterday = (now = new Date()) => dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const addDays = (s, n) => { const d = dayOf(s); return dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+  // 11.28.26 (the firm's file names: month.day.year, no leading zeros)
+  const dots = s => { const d = dayOf(s); return (d.getMonth() + 1) + '.' + d.getDate() + '.' + String(d.getFullYear()).slice(2); };
+  // 11/28/2026 (the portal's Search Date)
+  const slash = s => { const d = dayOf(s); return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.getFullYear(); };
+  const weekend = s => { const w = dayOf(s).getDay(); return w === 0 || w === 6; };
+
+  // ---------------------------------------------------------------- settings
+  // bnCfg: { auto, time 'HH:MM', proof, soon, portalHost, clients: { name: { on, sites[], words[], last,
+  //   weekdays, who, known: { linkKey: 1 }, lastEntered 'YYYY-MM-DD', suggest: { text: n }, no: [text] } } }
+  async function cfg() {
+    const c = (await FC.meta.get('bnCfg')) || {};
+    return { auto: c.auto !== false, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '07:00', proof: c.proof !== false, soon: c.soon !== false, portalHost: c.portalHost || '', clients: c.clients || {} };
+  }
+  async function setCfg(c) {
+    await FC.meta.set('bnCfg', c); FC.touch('bn');
+    // The background sets the morning alarm from this small copy.
+    try { await api.storage.local.set({ bnAuto: { on: !!c.auto && Object.values(c.clients).some(x => x.on !== false), time: c.time } }); } catch (e) { /* no storage */ }
+  }
+  const lastOf = name => { const w = String(name || '').replace(/\b(photo(graphy)?|studio|images?|media|llc|inc)\b/gi, '').trim().split(/\s+/); return (w.pop() || '').replace(/[^A-Za-z0-9-]/g, ''); };
+  const clientCfg = (c, name) => {
+    const x = c.clients[name] || {};
+    const sites = [...new Set((x.sites || []).map(cleanSite).filter(Boolean))];
+    const words = [...new Set([name, ...(x.words || [])].map(w => String(w).trim()).filter(Boolean))];
+    return { name, on: x.on !== false, sites, words, last: x.last || lastOf(name), weekdays: !!x.weekdays, who: x.who || '', known: x.known || {}, lastEntered: x.lastEntered || '', suggest: x.suggest || {}, no: x.no || [], portalNo: x.portalNo || '' };
+  };
+  async function clients() { const c = await cfg(); return Object.keys(c.clients).sort((a, b) => a.localeCompare(b)).map(n => clientCfg(c, n)); }
+  async function addClient(name) {
+    name = String(name || '').trim(); if (!name) return false;
+    const c = await cfg();
+    if (!c.clients[name]) c.clients[name] = { on: true, sites: [], words: [], added: Date.now() };
+    await setCfg(c); return true;
+  }
+  async function updClient(name, fn) { const c = await cfg(); const x = c.clients[name] || (c.clients[name] = { on: true, sites: [], words: [] }); fn(x); await setCfg(c); }
+  async function dropClient(name) { const c = await cfg(); delete c.clients[name]; await setCfg(c); }
+
+  // ---------------------------------------------------------------- results per day
+  // bnDay:YYYY-MM-DD { day, start, end, ms, by: 'auto'|'you', clients: { name: { sites, arts[], google, list, err } },
+  //   left[] (published on another day), entered: { rowKey: at } }
+  // art: { url, key, title, site, pub, via: ['google'|'list'], pics[], status, named, saved, proof }
+  // pic: { img, cap, desc, pool, file, status 'new'|'pool'|'rec'|'no', hint: { file, rel, reg } }
+  const dayKey = s => 'bnDay:' + s;
+  async function getDay(s) { return (await FC.meta.get(dayKey(s))) || null; }
+  async function putDay(d) {
+    await FC.meta.set(dayKey(d.day), d);
+    const idx = new Set((await FC.meta.get('bnDays')) || []); idx.add(d.day);
+    const keep = [...idx].sort().reverse();
+    for (const old of keep.slice(KEEP_DAYS)) { try { await FC.DB.del('meta', dayKey(old)); } catch (e) { /* gone */ } }
+    await FC.meta.set('bnDays', keep.slice(0, KEEP_DAYS)); FC.touch('bn');
+  }
+  async function dayList() { return (await FC.meta.get('bnDays')) || []; }
+
+  // ---------------------------------------------------------------- reading an article
+  const STOP = new Set('a an the of in on at to for and or but with by from as into over after before up out is are was were be been its it his her their they this that these those new nyc ny us says say said one two three more most just how why what who when where will can could would should may might has have had not no yes all any about off than then there here s'.split(' '));
+  // Subject for the file name: the first two real words of the headline, joined (NursingHome).
+  function subjectOf(title, url) {
+    let t = String(title || '');
+    if (!t.trim()) { try { t = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || '').replace(/[-_]+/g, ' '); } catch (e) { t = ''; } }
+    const w = t.replace(/[’']s\b/gi, '').split(/[^A-Za-z0-9]+/).filter(x => x.length > 1 && !STOP.has(x.toLowerCase()) && !/^\d+$/.test(x));
+    return w.slice(0, 2).map(x => x[0].toUpperCase() + x.slice(1).toLowerCase()).join('') || 'Photo';
+  }
+  // The firm's file name: 11.28.26_Subject_Seidman.jpg (POOL photos 11.28.26_POOL_Subject_Seidman.jpg).
+  const fileName = (day, subject, last, pool) => [dots(day), pool ? 'POOL' : '', String(subject || 'Photo').replace(/[^A-Za-z0-9-]/g, '') || 'Photo', String(last || '').replace(/[^A-Za-z0-9-]/g, '')].filter(Boolean).join('_') + '.jpg';
+  // The biggest copy of a picture: the widest srcset entry, else src / data-src.
+  function bigImg(el, base) {
+    const abs = u => { try { return new URL(String(u).trim().replace(/&amp;/g, '&'), base).href; } catch (e) { return ''; } };
+    const cands = [];
+    const fromSet = set => { for (const part of String(set || '').split(/,\s+(?=\S)/)) { const [u, w] = part.trim().split(/\s+/); if (u) cands.push({ u: abs(u), w: parseFloat(w) || 0 }); } };
+    const imgs = el.tagName === 'IMG' ? [el] : [...el.querySelectorAll('img, source')];
+    for (const i of imgs) {
+      fromSet(i.getAttribute('srcset')); fromSet(i.getAttribute('data-srcset')); fromSet(i.getAttribute('data-lazy-srcset'));
+      for (const a of ['data-src', 'data-lazy-src', 'data-original', 'src']) { const v = i.getAttribute(a); if (v && !/^data:/.test(v)) cands.push({ u: abs(v), w: parseFloat(i.getAttribute('width')) || 1 }); }
+    }
+    const ok = cands.filter(c => /^https?:/.test(c.u) && !/\.svg(\?|$)/i.test(c.u));
+    ok.sort((a, b) => b.w - a.w);
+    return ok.length ? ok[0].u : '';
+  }
+  // Every picture with a caption or credit on the article (figures, caption boxes, JSON-LD).
+  function picsOf(doc, base) {
+    const out = [], seen = new Set();
+    const add = (img, cap) => {
+      const k = linkKey(img); if (!img || seen.has(k)) return;
+      seen.add(k); out.push({ img, cap: String(cap || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
+    };
+    for (const f of doc.querySelectorAll('figure')) {
+      const cap = [...f.querySelectorAll('figcaption, [class*="caption" i], [class*="credit" i]')].map(x => x.textContent).join(' ');
+      const img = bigImg(f, base);
+      if (img) add(img, cap || (f.querySelector('img') || {}).getAttribute && f.querySelector('img').getAttribute('alt'));
+    }
+    for (const c of doc.querySelectorAll('[class*="caption" i], [class*="credit" i]')) {
+      if (c.closest('figure')) continue;
+      let box = c.parentElement, img = '';
+      for (let i = 0; i < 3 && box && !img; i++, box = box.parentElement) if (box.querySelector('img')) img = bigImg(box, base);
+      if (img) add(img, c.textContent);
+    }
+    const walk = (o, depth = 0) => {
+      if (!o || typeof o !== 'object' || depth > 6) return;
+      if (Array.isArray(o)) { o.forEach(x => walk(x, depth + 1)); return; }
+      if (/ImageObject/i.test(String(o['@type'] || '')) && (o.url || o.contentUrl)) {
+        const who = [o.caption, o.creditText, typeof o.author === 'object' ? o.author && o.author.name : o.author, typeof o.copyrightHolder === 'object' ? o.copyrightHolder && o.copyrightHolder.name : o.copyrightHolder].filter(x => typeof x === 'string').join(' ');
+        if (who) { try { add(new URL(o.url || o.contentUrl, base).href, who); } catch (e) { /* bad address */ } }
+      }
+      for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v, depth + 1);
+    };
+    for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) { try { walk(JSON.parse(s.textContent)); } catch (e) { /* not JSON */ } }
+    return out;
+  }
+  // A caption carries this client's credit when one of their wordings is in it.
+  const credits = (cap, cl) => { const c = norm(cap); return cl.words.some(w => w && c.includes(norm(w))); };
+  // A caption that names the client (last name) in a way not on their list: a wording to suggest.
+  function suggestion(cap, cl) {
+    if (!cl.last || cl.last.length < 3) return '';
+    const re = new RegExp('\\b' + cl.last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    if (!re.test(cap) || credits(cap, cl)) return '';
+    const parts = String(cap).split(/(?<=[a-z0-9)\]][.!?])\s+|\s*[|•]\s*|\n/).map(x => x.trim()).filter(Boolean);
+    const p = parts.find(x => re.test(x)) || '';
+    return p.length <= 70 ? p.replace(/^[(\[]|[)\]]$/g, '').trim() : '';
+  }
+  // Artwork Description: the caption without the credit.
+  function descOf(cap, cl) {
+    let d = String(cap || '');
+    for (const w of [...cl.words].sort((a, b) => b.length - a.length)) d = d.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s*(for|/)\\s*[A-Z][\\w. ]{0,25})?', 'gi'), '');
+    d = d.replace(/\b(photo|credit|photograph(ed)? by|courtesy of)\s*:?\s*$/i, '').replace(/[\s(|•–—:-]+$/, '').replace(/^[\s|•–—:-]+/, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+    return d.slice(0, 200);
+  }
+  const isPoolCap = cap => /\bpool\b/i.test(String(cap || ''));
+  // The whole article: title, published day and, per client on that site, their credited pictures.
+  function readArticle(html, url, cls) {
+    const doc = new DOMParser().parseFromString(typeof ppInertHtml === 'function' ? ppInertHtml(html) : html, 'text/html');
+    const t = (doc.querySelector('meta[property="og:title"]') || {}).content || (doc.querySelector('h1') || {}).textContent || (doc.querySelector('title') || {}).textContent || '';
+    const pubT = typeof PP_WATCH !== 'undefined' ? PP_WATCH.articleDay(html) : 0;
+    let pub = pubT ? dayStr(new Date(pubT)) : '';
+    if (!pub) { const m = /\/(20\d\d)\/(\d\d)\/(\d\d)\//.exec(url); if (m) pub = m[1] + '-' + m[2] + '-' + m[3]; }
+    const pics = picsOf(doc, url);
+    const text = norm(doc.body ? doc.body.textContent : '');
+    const per = {};
+    for (const cl of cls) {
+      const mine = pics.filter(p => credits(p.cap, cl));
+      const sugg = [...new Set(pics.map(p => suggestion(p.cap, cl)).filter(Boolean))];
+      per[cl.name] = { pics: mine.map(p => ({ img: p.img, cap: p.cap, pool: isPoolCap(p.cap), desc: descOf(p.cap, cl) })), named: !mine.length && cl.words.some(w => text.includes(norm(w))), sugg };
+    }
+    return { title: String(t).replace(/\s+/g, ' ').trim().slice(0, 200), pub, per, pics: pics.length };
+  }
+
+  // ---------------------------------------------------------------- finding the day's articles
+  // Google, with the date set to that one day: "Helayne Seidman" site:nypost.com. Tests point it at a local page.
+  const googleUrl = (q, day, start) => (globalThis.PP_NEWS_URL || ((q2, d, s) => {
+    const x = dayOf(d), md = (x.getMonth() + 1) + '/' + x.getDate() + '/' + x.getFullYear();
+    return 'https://www.google.com/search?q=' + encodeURIComponent(q2) + '&tbs=' + encodeURIComponent('cdr:1,cd_min:' + md + ',cd_max:' + md) + (s ? '&start=' + s : '');
+  }))(q, day, start);
+  async function googleDay(cl, site, day) {
+    if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.openQuiet || !api.scripting) return { why: 'no tabs here', links: [] };
+    const rest = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
+    if ((rest.google || 0) > Date.now()) return { resting: true, links: [] };
+    const links = [];
+    for (let p = 0; p < GOOGLE_PAGES; p++) {
+      let tab, res = null;
+      try {
+        tab = await PP_SOCIAL.openQuiet(googleUrl('"' + cl.name + '" site:' + site, day, p * 10));
+        await new Promise(r => setTimeout(r, 1200));
+        const [r] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] });
+        res = r && r.result;
+      } catch (e) { res = null; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
+      stat('bn.google');
+      if (!res) return { why: 'Google could not be read', links };
+      if (res.robot) {
+        rest.google = Date.now() + 3600000; await api.storage.local.set({ fcRest: rest }); stat('bn.google.robot');
+        return { robot: true, links };
+      }
+      const got = (res.links || []).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
+      links.push(...got);
+      if ((res.links || []).length < 10) break;
+    }
+    return { links };
+  }
+  // The news site's own list of the day: its sitemaps (robots.txt), the news sitemap first.
+  // A sitemap index names its parts; the parts with that day (or month) in their address are read.
+  const homeOf = site => (globalThis.PP_NEWS_HOME ? globalThis.PP_NEWS_HOME(site) : 'https://' + site);
+  function parseMap(xml) {
+    const locs = [], maps = [];
+    const isIndex = /<sitemapindex[\s>]/i.test(xml);
+    for (const m of xml.matchAll(/<(url|sitemap)>([\s\S]*?)<\/\1>/gi)) {
+      const b = m[2], loc = ((/<loc>\s*(?:<!\[CDATA\[)?([^<\]]+)/i.exec(b) || [])[1] || '').trim().replace(/&amp;/g, '&');
+      if (!loc) continue;
+      const pub = ((/<news:publication_date>\s*([^<]+)/i.exec(b) || [])[1] || '').trim();
+      const mod = ((/<lastmod>\s*([^<]+)/i.exec(b) || [])[1] || '').trim();
+      const title = ((/<news:title>\s*(?:<!\[CDATA\[)?([^<\]]+)/i.exec(b) || [])[1] || '').trim();
+      (isIndex || m[1].toLowerCase() === 'sitemap' ? maps : locs).push({ loc, pub, mod, title });
+    }
+    return { locs, maps };
+  }
+  const dayIn = (iso, day) => { const t = Date.parse(iso); return !!t && dayStr(new Date(t)) === day; };
+  async function listDay(site, day) {
+    const home = homeOf(site);
+    const [y, m, d] = day.split('-');
+    const dayTok = [y + '-' + m + '-' + d, y + '/' + m + '/' + d, 'yyyy=' + y + '&mm=' + m + '&dd=' + d, y + m + d];
+    const monTok = [y + '-' + m, y + '/' + m, 'yyyy=' + y + '&mm=' + m];
+    let roots = [];
+    try { roots = [...(await get(home + '/robots.txt', 'text', 10000)).matchAll(/^\s*sitemap:\s*(\S+)/gim)].map(x => x[1]); } catch (e) { /* none */ }
+    if (!roots.length) roots = [home + '/news-sitemap.xml', home + '/sitemap_index.xml', home + '/sitemap.xml'];
+    roots.sort((a, b) => (/news/i.test(b) ? 1 : 0) - (/news/i.test(a) ? 1 : 0));
+    const out = new Map(), done = new Set();
+    let reads = 0;
+    const take = list => {
+      for (const u of list) {
+        if (out.size >= MAX_LIST) break;
+        const path = /\/(20\d\d)\/(\d\d)\/(\d\d)\//.exec(u.loc);
+        const byPath = path ? path[1] + '-' + path[2] + '-' + path[3] === day : null;
+        const byDate = u.pub ? dayIn(u.pub, day) : null;
+        // The URL's own date wins; then the news publication date; a lastmod alone only when it is that day.
+        const yes = byPath != null ? byPath : byDate != null ? byDate : dayIn(u.mod, day);
+        if (yes && onSite(u.loc, site) || (yes && globalThis.PP_NEWS_HOME)) out.set(linkKey(u.loc), { url: u.loc, title: u.title });
+      }
+    };
+    const read = async (u, depth) => {
+      if (done.has(u) || reads >= 8 || depth > 2) return;
+      done.add(u); reads++;
+      let xml;
+      try { xml = await get(u, 'text', 20000); } catch (e) { return; }
+      const { locs, maps } = parseMap(xml);
+      take(locs);
+      if (!maps.length) return;
+      const has = t => x => t.some(k => x.loc.includes(k));
+      let pick = maps.filter(has(dayTok));
+      if (!pick.length) pick = maps.filter(has(monTok));
+      if (!pick.length) pick = maps.filter(x => /news/i.test(x.loc));
+      if (!pick.length) pick = maps.filter(x => x.mod && Date.parse(x.mod) >= dayOf(day).getTime()).slice(0, 3);
+      for (const x of pick.slice(0, 4)) await read(x.loc, depth + 1);
+    };
+    for (const r of roots.slice(0, 4)) { if (out.size >= MAX_LIST) break; await read(r, 0); }
+    stat('bn.list'); stat('bn.list.links', out.size);
+    return [...out.values()];
+  }
+
+  // ---------------------------------------------------------------- the search of one day
+  let RUN = null;
+  const RUN_KEY = 'bnRun', STOP_KEY = 'bnStop';
+  async function runInfo() { return (await api.storage.local.get(RUN_KEY).catch(() => ({})))[RUN_KEY] || null; }
+  async function runActive() { const r = await runInfo(); return !!(r && !r.end && Date.now() - (r.beat || 0) < 90000); }
+  async function stop() { if (RUN && !RUN.end) RUN.stop = true; await api.storage.local.set({ [STOP_KEY]: Date.now() }).catch(() => {}); }
+  const stopAsked = async r => r.stop || (((await api.storage.local.get(STOP_KEY).catch(() => ({})))[STOP_KEY] || 0) > r.start && (r.stop = true));
+  const dueFor = (cl, day) => cl.on && cl.sites.length && !(cl.weekdays && weekend(day));
+  // Recycled hint: the nearest of that client's photos to this picture's look.
+  async function hintFor(img, client) {
+    try {
+      const blob = await get(img, 'blob', 15000);
+      if (!blob || blob.size < 3000) return null;
+      const look = await FC.lookHash(blob);
+      const hit = PP_WATCH.nearest(await PP_WATCH.looks(), look, client);
+      if (!hit) return null;
+      const p = await FC.DB.get('photos', hit.photo);
+      if (!p) return null;
+      const rel = String(p.rel || p.id || '');
+      return { file: p.name, rel, reg: /registered|\bVA\s?\d/i.test(rel) && !/not registered/i.test(rel), dist: hit.dist };
+    } catch (e) { return null; }
+  }
+  // one: only this client (the Clients tab's Search now). Otherwise every client due that day.
+  async function runDay(day, opts = {}) {
+    if (RUN && !RUN.end) return RUN;
+    if (!opts.resume && await runActive()) return null;
+    const c = await cfg();
+    const cls = (await clients()).filter(cl => (opts.one ? cl.name === opts.one && cl.sites.length : dueFor(cl, day)));
+    const r = RUN = { day, start: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: cls.length, step: 'google', gDone: 0, gTotal: 0, read: 0, total: 0, found: 0, now: '', end: 0, why: '' };
+    const save = async () => { r.beat = Date.now(); await api.storage.local.set({ [RUN_KEY]: { ...r } }).catch(() => {}); };
+    await api.storage.local.remove(STOP_KEY).catch(() => {});
+    await save();
+    const tick = setInterval(save, 20000);
+    const old = (await getDay(day)) || { day, clients: {}, left: [], entered: {} };
+    const d = { ...old, day, start: r.start, by: r.by, clients: opts.one ? { ...old.clients } : {}, left: opts.one ? old.left || [] : [] };
+    try {
+      if (!cls.length) { r.why = 'none'; return r; }
+      // 1. Links: Google per client and site, the site's own list per site.
+      const bySite = new Map();
+      for (const cl of cls) for (const s of cl.sites) { if (!bySite.has(s)) bySite.set(s, []); bySite.get(s).push(cl); }
+      r.gTotal = cls.reduce((a, cl) => a + cl.sites.length, 0) + bySite.size;
+      const links = new Map();        // site -> Map(key -> { url, title, via:Set, for:Set(client) })
+      const addLink = (site, l, via, who) => {
+        const m = links.get(site) || new Map(); links.set(site, m);
+        const k = linkKey(l.url), e = m.get(k) || { url: l.url, title: l.title || '', via: new Set(), for: new Set() };
+        e.via.add(via); if (who) e.for.add(who); m.set(k, e);
+      };
+      let robot = false;
+      for (const cl of cls) {
+        d.clients[cl.name] = { sites: cl.sites, arts: [], google: 0, list: 0, sugg: [] };
+        for (const s of cl.sites) {
+          if (await stopAsked(r)) break;
+          r.now = 'Google: "' + cl.name + '" site:' + s; await save();
+          const g = robot ? { links: [], resting: true } : await googleDay(cl, s, day);
+          if (g.robot) robot = true;
+          for (const l of g.links) addLink(s, l, 'google', cl.name);
+          d.clients[cl.name].google += g.links.length;
+          r.gDone++; await save();
+        }
+      }
+      for (const s of bySite.keys()) {
+        if (await stopAsked(r)) break;
+        r.now = s + ': the day\'s list of articles'; await save();
+        let list = [];
+        try { list = await listDay(s, day); } catch (e) { list = []; }
+        for (const l of list) addLink(s, l, 'list');
+        for (const cl of bySite.get(s)) d.clients[cl.name].list += list.length;
+        r.gDone++; await save();
+      }
+      if (robot) r.robot = true;
+      // 2. Read each article once, for every client on that site.
+      r.step = 'read';
+      r.total = [...links.values()].reduce((a, m) => a + m.size, 0); await save();
+      const suggs = {};
+      for (const [site, m] of links) {
+        const here = bySite.get(site) || [];
+        for (const e of m.values()) {
+          if (await stopAsked(r)) break;
+          r.now = e.url; await save();
+          const known = here.filter(cl => cl.known[linkKey(e.url)]);
+          let html = '';
+          try { html = await get(e.url, 'text', 20000); } catch (err) { r.read++; stat('bn.page.fail'); continue; }
+          r.read++; stat('bn.page');
+          // Quick look first: an article that names none of the clients is not read further.
+          const low = norm(html);
+          const who = here.filter(cl => cl.words.some(w => low.includes(norm(w))) || (cl.last.length > 3 && low.includes(cl.last.toLowerCase())));
+          if (!who.length) continue;
+          const a = readArticle(html, e.url, who);
+          if (a.pub && a.pub !== day) { if (who.some(cl => a.per[cl.name].pics.length) && !d.left.some(l => linkKey(l.url) === linkKey(e.url))) d.left.push({ url: e.url, title: a.title, pub: a.pub, clients: who.filter(cl => a.per[cl.name].pics.length).map(cl => cl.name) }); stat('bn.otherDay'); continue; }
+          for (const cl of who) {
+            const p = a.per[cl.name];
+            for (const sg of p.sugg) (suggs[cl.name] || (suggs[cl.name] = new Set())).add(sg);
+            if (!p.pics.length || d.clients[cl.name].arts.some(x => x.key === linkKey(e.url))) continue;
+            const subject = subjectOf(a.title, e.url);
+            const pics = [];
+            for (const [i, pic] of p.pics.entries()) {
+              const hint = await hintFor(pic.img, cl.name);
+              pics.push({ ...pic, hint, status: pic.pool ? 'pool' : 'new', file: fileName(day, subject + (i ? i + 1 : ''), cl.last, pic.pool) });
+            }
+            d.clients[cl.name].arts.push({ url: e.url, key: linkKey(e.url), title: a.title, site, pub: a.pub, via: [...e.via], pics, subject, known: known.some(k => k.name === cl.name), status: 'look' });
+            r.found += pics.length; stat('bn.photos', pics.length);
+          }
+        }
+      }
+      // Wordings not on a client's list, counted across days (pick 21).
+      if (Object.keys(suggs).length) {
+        const c2 = await cfg();
+        for (const [n, set] of Object.entries(suggs)) {
+          const x = c2.clients[n]; if (!x) continue;
+          x.suggest = x.suggest || {};
+          for (const t of set) if (!(x.no || []).includes(t) && !(x.words || []).includes(t)) x.suggest[t] = (x.suggest[t] || 0) + 1;
+          d.clients[n].sugg = [...set];
+        }
+        await setCfg(c2);
+      }
+      r.why = (await stopAsked(r)) ? 'stopped' : '';
+    } catch (e) { r.why = r.why || String(e && e.message || e); console.warn('PageProof Breaking News:', e); }
+    finally {
+      clearInterval(tick);
+      r.end = Date.now(); r.step = 'done'; r.now = '';
+      if (r.why !== 'none') {
+        d.end = r.end; d.ms = (d.ms || 0) + (r.end - r.start); d.robot = !!r.robot; d.stopped = r.why === 'stopped';
+        d.done = opts.one ? !!old.done : !d.stopped;
+        await putDay(d);
+      }
+      await save();
+      stat('bn.run'); if (typeof PP_STATS !== 'undefined') PP_STATS.time('bn.run', r.end - r.start);
+    }
+    return r;
+  }
+
+  // ---------------------------------------------------------------- the morning run and catching up
+  // Days in the last week that no one searched (for clients due that day), oldest first.
+  async function missing(now = new Date()) {
+    const cls = await clients(), out = [];
+    for (let i = 7; i >= 1; i--) {
+      const day = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+      if (!cls.some(cl => dueFor(cl, day))) continue;
+      const d = await getDay(day);
+      if (!d || !d.done) out.push(day);
+    }
+    return out;
+  }
+  // By itself: yesterday, then up to 2 other missed days of the last week. Only one PageProof page runs it.
+  async function autoRun(why = 'auto') {
+    const c = await cfg();
+    if (!c.auto && why === 'auto') return null;
+    const go = async () => {
+      if (RUN && !RUN.end) return null;
+      const days = (await missing()).reverse().slice(0, 3).reverse();
+      let last = null;
+      for (const day of days) { last = await runDay(day, { by: 'auto' }); if (!last || last.why === 'stopped' || last.robot) break; }
+      return last;
+    };
+    if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('pageproof-bn-run', { ifAvailable: true }, lock => lock ? go() : null);
+    return go();
+  }
+  // A PageProof page opening after the morning time, with yesterday not searched yet: run it now.
+  async function autoDue(now = new Date()) {
+    const c = await cfg();
+    if (!c.auto || !Object.values(c.clients).some(x => x.on !== false && (x.sites || []).length)) return false;
+    const [h, m] = c.time.split(':').map(Number);
+    if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return false;
+    return (await missing(now)).includes(yesterday(now));
+  }
+
+  // ---------------------------------------------------------------- portal rows
+  // One row per article (its pictures' statuses together, as the portal's Found from URL allows
+  // several), and a "No Image Found" row for each client with nothing that day.
+  const STATUS = { new: 'New Image Found', pool: 'New Image-Pool', rec: 'Recycled Registered', recn: 'Recycled Not Registered', none: 'No Image Found' };
+  function rowsOf(d, cls) {
+    const rows = [];
+    if (!d) return rows;
+    const names = Object.keys(d.clients || {}).sort((a, b) => a.localeCompare(b));
+    for (const n of names) {
+      const x = d.clients[n], cl = (cls || []).find(c => c.name === n);
+      const arts = (x.arts || []).filter(a => a.status !== 'skip' && !a.known);
+      const used = arts.map(a => ({ a, pics: a.pics.filter(p => p.status !== 'no') })).filter(o => o.pics.length);
+      for (const { a, pics } of used) {
+        const nw = pics.filter(p => p.status === 'new'), pl = pics.filter(p => p.status === 'pool'), rc = pics.filter(p => p.status === 'rec');
+        const recReg = rc.filter(p => !p.hint || p.hint.reg !== false), recNot = rc.filter(p => p.hint && p.hint.reg === false);
+        const statuses = [nw.length && 'new', pl.length && 'pool', recReg.length && 'rec', recNot.length && 'recn'].filter(Boolean);
+        rows.push({ key: n + '|' + a.key, client: n, portalNo: cl ? cl.portalNo : '', date: slash(d.day), day: d.day, url: a.url, statuses, found: STATUS[statuses[0]],
+          news: nw.map(p => ({ img: p.img, file: p.file, desc: p.desc })), pools: pl.map(p => ({ img: p.img, file: p.file })),
+          recs: rc.map(p => ({ file: (p.hint && p.hint.file) || '', orig: '' })), recReg: recReg.length, recNot: recNot.length, note: '', title: a.title });
+      }
+      if (!used.length && !(x.arts || []).some(a => a.known)) rows.push({ key: n + '|none', client: n, portalNo: cl ? cl.portalNo : '', date: slash(d.day), day: d.day, url: '', statuses: ['none'], found: STATUS.none, news: [], pools: [], recs: [], note: '', title: '' });
+    }
+    for (const r of rows) r.entered = !!(d.entered || {})[r.key];
+    return rows;
+  }
+  const csvCell = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  function csv(rows) {
+    const head = ['Client', 'Search Date', 'URL Found', 'Found from URL', '#Found URL (New)', '#Found Image (New)', 'Image URLs', 'Upload Image files', 'Artwork Descriptions', '#Found URL (Pool)', '#Found Image (Pool)', 'Pool Image URLs', '#Found (Recycled)', 'Copyright File Names', 'Note', 'Entered'];
+    const lines = [head.join(',')];
+    for (const r of rows) lines.push([r.client, r.date, r.url, r.statuses.map(s => STATUS[s]).join('; '), r.news.length ? 1 : '', r.news.length || '', r.news.map(p => p.img).join(' '), r.news.map(p => p.file).join(' '), r.news.map(p => p.desc).join(' | '),
+      r.pools.length ? 1 : '', r.pools.length || '', r.pools.map(p => p.img).join(' '), r.recs.length || '', r.recs.map(p => p.file).join(' '), r.note, r.entered ? 'yes' : ''].map(csvCell).join(','));
+    return lines.join('\r\n');
+  }
+  async function markEntered(day, key, on = true) {
+    const d = await getDay(day); if (!d) return;
+    d.entered = d.entered || {};
+    if (on) d.entered[key] = Date.now(); else delete d.entered[key];
+    await putDay(d);
+    // The newest day entered, per client (the Past days tab and Learn from an export use it).
+    if (on) { const n = key.split('|')[0]; await updClient(n, x => { if (!x.lastEntered || x.lastEntered < day) x.lastEntered = day; }); }
+  }
+
+  // ---------------------------------------------------------------- learn from the portal's export
+  // The BN URLS tab's Export file (Excel or CSV): the news sites the client's articles came from,
+  // every article already entered (searches leave them out), and the newest Search Date.
+  function learn(rowsIn) {
+    const rows = rowsIn.filter(r => r && typeof r === 'object');
+    const keys = rows.length ? Object.keys(rows[0]) : [];
+    const col = re => keys.find(k => re.test(String(k)));
+    const cu = col(/url\s*found/i) || col(/^url$/i), cd = col(/search\s*date/i), cs = col(/found\s*from/i);
+    const sites = {}, known = {};
+    let last = '';
+    for (const r of rows) {
+      const u = String(r[cu] || '').trim();
+      if (/^https?:/i.test(u)) { const h = hostOf(u); if (h) sites[h] = (sites[h] || 0) + 1; known[linkKey(u)] = 1; }
+      const v = r[cd];
+      let t = v instanceof Date ? v : null;
+      if (!t && v) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(String(v)); if (m) t = new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1] - 1, +m[2]); else if (Date.parse(v)) t = new Date(Date.parse(v)); }
+      if (t && !isNaN(t)) { const s = dayStr(t); if (s > last) last = s; }
+    }
+    return { rows: rows.length, cols: { url: cu || '', date: cd || '', status: cs || '' }, sites: Object.entries(sites).sort((a, b) => b[1] - a[1]), known, last };
+  }
+  async function applyLearn(name, got) {
+    await updClient(name, x => {
+      x.sites = [...new Set([...(x.sites || []), ...got.sites.filter(([, n]) => n >= 3 || got.sites.length <= 3).map(([h]) => cleanSite(h))])];
+      x.known = { ...(x.known || {}), ...got.known };
+      if (got.last && (!x.lastEntered || got.last > x.lastEntered)) x.lastEntered = got.last;
+    });
+  }
+
+  // ---------------------------------------------------------------- search new photos soon (pick 19)
+  // The saved file names wait here (30 days). When the photo shows up in Drive under that name,
+  // Keep searching takes it first (fc-store.js plan).
+  async function searchSoon(names) {
+    const cur = (await api.storage.local.get('bnSoon').catch(() => ({}))).bnSoon || {};
+    const cut = Date.now() - 30 * DAY;
+    for (const [k, t] of Object.entries(cur)) if (t < cut) delete cur[k];
+    for (const n of names) cur[String(n).toLowerCase()] = Date.now();
+    await api.storage.local.set({ bnSoon: cur });
+  }
+
+  // ---------------------------------------------------------------- stats (pick 24)
+  async function stats(month) {
+    const m = month || dayStr(new Date()).slice(0, 7);
+    const out = { month: m, days: 0, ms: 0, new: 0, pool: 0, rec: 0, none: 0, arts: 0, listOnly: 0, googleOnly: 0, both: 0, entered: 0, rows: 0, clients: {} };
+    const cls = await clients();
+    for (const day of await dayList()) {
+      if (!day.startsWith(m)) continue;
+      const d = await getDay(day); if (!d) continue;
+      out.days++; out.ms += d.ms || 0;
+      for (const r of rowsOf(d, cls)) { out.rows++; if (r.entered) out.entered++; if (r.statuses[0] === 'none') { out.none++; const c = out.clients[r.client] || (out.clients[r.client] = { new: 0, pool: 0, rec: 0, none: 0 }); c.none++; } }
+      for (const [n, x] of Object.entries(d.clients || {})) {
+        const c = out.clients[n] || (out.clients[n] = { new: 0, pool: 0, rec: 0, none: 0 });
+        for (const a of x.arts || []) {
+          if (a.status === 'skip' || a.known) continue;
+          out.arts++;
+          const v = a.via || [];
+          if (v.includes('list') && !v.includes('google')) out.listOnly++; else if (v.includes('google') && !v.includes('list')) out.googleOnly++; else out.both++;
+          for (const p of a.pics) if (p.status === 'new') { out.new++; c.new++; } else if (p.status === 'pool') { out.pool++; c.pool++; } else if (p.status === 'rec') { out.rec++; c.rec++; }
+        }
+      }
+    }
+    return out;
+  }
+
+  return { DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
+    subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
+    missing, autoRun, autoDue, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
+})();
+if (typeof module !== 'undefined') module.exports = PP_NEWS;
