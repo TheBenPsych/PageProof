@@ -217,6 +217,7 @@ V.settings = async () => {
         row('key', 'Capture shortcut', 'Captures the page you are on straight away', '<span id="shortcut2" class="sx-keys1"><span class="sx-kbd">Alt</span><span class="sx-plus">+</span><span class="sx-kbd">Shift</span><span class="sx-plus">+</span><span class="sx-kbd">P</span></span><button class="btn kbtn" data-act="shortcuts">Change</button>', { id: 'sxShort' }) +
         fold('sxRc', 'menu', 'Right-click menu', 'Look for PageProof when you right-click',
           '<div class="sx-rc"><div><b>On a photo</b><span>Inspect this photo · Find copies of it (Google Lens, Yandex, Bing or all three) · Save biggest copy · Open biggest copy in a tab</span></div><div><b>Anywhere on the page</b><span>Capture this page</span></div><div><b>On a link</b><span>Capture the linked page</span></div></div>', true))}
+      ${typeof PP_TOUCH !== 'undefined' ? await PP_TOUCH.settingsGroup().catch(() => '') : ''}
       ${group('About', row('shield', 'PageProof ' + esc(VERSION), 'Your captures, settings and lists carry over when PageProof is updated', '<a class="btn kbtn" href="#whatsnew">What’s new</a>', { id: 'sxAbout' }))}
     </div></div></div>`;
 };
