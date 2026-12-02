@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.112.0** (2 Dec 2026).
+Last updated: version **4.112.1** (2 Dec 2026).
 
 ---
 
@@ -74,6 +74,7 @@ Last updated: version **4.112.0** (2 Dec 2026).
 - **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
 - **Case binder (PDF).** In All evidence › Group: Case number, one button makes an exhibit list for the lawyer: every pack as Exhibit A, B, C… with address, capture time, Capture ID, zip fingerprint and timestamps, then one page per exhibit with the first screen and both photos. (4.95)
 - **The picture's own page in the pack.** A capture from a copy also saves image-url.pdf and the picture itself, fingerprinted and timestamped. (4.99)
+- **Discovery date = report day.** The Evidence report and the portal card show the day the report is made as the Discovery date. (4.112.1)
 
 ## 3. Look closer at pictures
 
@@ -580,3 +581,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.110.2 | 2 Dec | Fix: Breaking News: Google only, Search again keeps your answers, Google link lookups can't get stuck |
 | 4.111 | 2 Dec | Pages that answer "not found" are no longer kept as copies; Gone pages and pages without the photo weeded out; adult, dangerous and gambling site lists |
 | 4.112 | 2 Dec | Space used shows Saved searches; Breaking News re-runs a day Google skipped; faster Watching checks |
+| 4.112.1 | 2 Dec | Fix: Discovery date = the day the report is made |
