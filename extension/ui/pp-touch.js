@@ -17,7 +17,7 @@
 const PP_TOUCH = (() => {
   const DAY = 864e5;
   const MSG = 'Hi {name}, hope all is well! We haven\'t seen any new photos from you since {date}. Do you have new work we should be watching for you? Add it to your Registered images folder whenever you\'re ready. Thanks!';
-  const DEF = { days: 31, day: 1, nodate: true, rhythm: false, msg: MSG };
+  const DEF = { days: 31, day: 1, nodate: true, rhythm: false, msg: MSG, talk: 30 };   // talk: monthly check-in also lists clients nobody spoke with for this many days (0 = off)
   const HOW = { email: ['Email', 'emailed'], call: ['Call', 'called'], text: ['Text', 'texted'], other: ['Other', 'reached out to'] };
   const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/><path d="M5.5 6.5h5M5.5 8.5h3"/></svg>';
   const COPY = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V3a1 1 0 0 1 1-1h6"/></svg>';
@@ -115,7 +115,7 @@ const PP_TOUCH = (() => {
     const D = await load();
     const names = Object.entries(D.clients).filter(([, v]) => v && v.on).map(([n]) => n);
     const known = new Set((await FC.DB.all('clients').catch(() => [])).map(c => c.name));
-    const rows = [];
+    const rows = [], ci = checkinNow(D.set.day);
     for (const name of names) {
       if (known.size && !known.has(name)) continue;
       const c = D.clients[name], st = await stats(name, c, D.set);
@@ -125,13 +125,19 @@ const PP_TOUCH = (() => {
       const mine = D.checks.filter(x => x.client === name);
       const last = [...mine].reverse().find(x => x.kind !== 'start') || null;
       const reached = [...mine].reverse().find(x => x.kind === 'reached') || null;
-      const hold = quiet && last && last.until && Date.parse(last.until) > Date.now() ? last : null;
+      // Ben 2026-12-02: once a month, also check in with a client who keeps sending work but
+      // nobody has spoken with lately (last Reached out by anyone, else when watching began).
+      const spokeAt = reached ? Date.parse(reached.at) : (Date.parse(c.since || '') || Date.now());
+      const talk = daysSince(spokeAt);
+      const later = last && last.until && Date.parse(last.until) > Date.now() ? last : null;
+      const due = !quiet && !!ci && +D.set.talk > 0 && talk >= +D.set.talk;
+      const hold = (quiet || due) && later ? later : null;
       const nodate = !st.newest || st.from === 'first seen';
       const lvl = nodate ? 'g' : days > 60 ? 'r' : 'w';
-      rows.push({ name, c, st, days, thr, quiet, hold, last, reached, nodate, lvl, checks: mine });
+      rows.push({ name, c, st, days, thr, quiet, due, talk, spokeAt, hold, last, reached, nodate, lvl, checks: mine });
     }
     rows.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
-    const out = { D, rows, quiet: rows.filter(r => r.quiet && !r.hold), held: rows.filter(r => r.hold), fine: rows.filter(r => !r.quiet) };
+    const out = { D, ci, rows, quiet: rows.filter(r => r.quiet && !r.hold), due: rows.filter(r => r.due && !r.hold).sort((a, b) => b.talk - a.talk), held: rows.filter(r => r.hold), fine: rows.filter(r => !r.quiet) };
     NQ = NQ.then(() => notice(out)).catch(e => console.warn('PageProof keep in touch:', e));   // one at a time, so an event is never noted twice
     return out;
   }
@@ -151,7 +157,7 @@ const PP_TOUCH = (() => {
         ev.push({ at: now, kind: 'back', client: r.name, n, newest: r.st.newest, after: re ? { by: re.by, how: re.how, days: Math.max(0, Math.round((now - Date.parse(re.at)) / DAY)) } : null });
       } else if (!was.q && r.quiet) ev.push({ at: now, kind: 'quiet', client: r.name, days: r.days });
     }
-    const cnt = { n: A.quiet.length, w: A.rows.length, at: now };
+    const cnt = { n: A.quiet.length + A.due.length, w: A.rows.length, at: now };
     const old = g.ppTouchCount || {};
     const put = {};
     if (JSON.stringify(next) !== JSON.stringify(seen)) put.ppTouchSeen = next;
@@ -191,7 +197,8 @@ const PP_TOUCH = (() => {
   const noDateWarn = r => r.st.noDate >= 5 ? `<div class="kt-warnbox"><b>${r.st.noDate} of their ${r.st.recent} newest files have no date in the name.</b> PageProof counts those by when it first saw them, so this client still shows up when nothing new arrives.</div>` : '';
   function card(r) {
     const hold = r.hold ? `<div class="kt-hold">${r.hold.kind === 'reached' ? 'Reached out, asking again ' : r.hold.kind === 'away' ? 'Away until ' : 'Snoozed until '}<b>${md(r.hold.until)}</b>${r.hold.why ? ' · ' + esc(r.hold.why) : ''}<button class="btn ghost" data-act="ktwake" data-v="${esc(r.name)}">Put back on the list</button></div>` : '';
-    return `<div class="kt-card" data-kt="${esc(r.name)}"><div class="top">${clAv(r.name, 32)}<b>${esc(r.name)}</b><span class="days ${r.lvl}">${r.nodate && !r.st.newest ? 'Can’t read a date' : plural(r.days, 'day') + ' quiet'}</span></div>
+    return `<div class="kt-card" data-kt="${esc(r.name)}"><div class="top">${clAv(r.name, 32)}<b>${esc(r.name)}</b>${r.due ? `<span class="days b">No talk for ${plural(r.talk, 'day')}</span>` : `<span class="days ${r.lvl}">${r.nodate && !r.st.newest ? 'Can’t read a date' : plural(r.days, 'day') + ' quiet'}</span>`}</div>
+      ${r.due ? `<div class="kt-due">Still sending work, but ${r.reached ? 'nobody has spoken with them since <b>' + md(r.spokeAt) + '</b>' : 'nobody has reached out since watching began (<b>' + md(r.spokeAt) + '</b>)'}. Time for a friendly check-in.</div>` : ''}
       ${newest(r)}${noDateWarn(r)}${rhythm(r)}${contact(r.c)}${hold}<div class="kt-last">${whoDid(r.last)}</div>
       <div class="kt-acts"><button class="btn primary" data-act="ktreach" data-v="${esc(r.name)}">Reached out</button><button class="btn kt-snz" data-act="ktsnooze" data-v="${esc(r.name)}" aria-haspopup="menu">Snooze ▾</button><a class="btn ghost" href="#photos?client=${enc(r.name)}">Open their photos</a></div></div>`;
   }
@@ -200,22 +207,23 @@ const PP_TOUCH = (() => {
   // ---------------------------------------------------------------- Home
   async function homeJob() {
     const A = await all();
-    if (!A.rows.length || !A.quiet.length) return null;
-    const ci = checkinNow(A.D.set.day), n = A.quiet.length;
-    const chips = A.quiet.slice(0, 8).map(r => `<a class="hchip kt-chip" href="#home?touch=1" data-act="ktopen" data-v="quiet">${esc(r.name)} <b class="${r.lvl}">${r.nodate && !r.st.newest ? 'no dates in names' : plural(r.days, 'day')}</b></a>`).join('') + (n > 8 ? `<span class="kfaint"> and ${n - 8} more</span>` : '');
+    if (!A.rows.length || !(A.quiet.length + A.due.length)) return null;
+    const ci = A.ci, list = [...A.quiet, ...A.due], n = list.length;
+    const chips = list.slice(0, 8).map(r => `<a class="hchip kt-chip" href="#home?touch=1" data-act="ktopen" data-v="quiet">${esc(r.name)} <b class="${r.due ? 'b' : r.lvl}">${r.due ? 'no talk ' + plural(r.talk, 'day') : r.nodate && !r.st.newest ? 'no dates in names' : plural(r.days, 'day')}</b></a>`).join('') + (n > 8 ? `<span class="kfaint"> and ${n - 8} more</span>` : '');
     return { lvl: 'warn', id: 'jobQuiet', icon: 'chat',
       title: ci ? `${ci.toLocaleDateString(undefined, { month: 'long' })} check-in: ${plural(n, 'client')} to reach out to` : `${plural(n, 'client has', 'clients have')} gone quiet`,
-      sub: (ci ? `Your monthly reminder (day ${A.D.set.day} of each month). Reach out, then press Reached out so your team knows.` : `No new work in their Registered images for over ${plural(A.D.set.days, 'day')}. Time to check in.`) + `<span class="hchips">${chips}</span>`,
+      sub: (ci ? `Your monthly reminder (day ${A.D.set.day} of each month). ${A.quiet.length ? plural(A.quiet.length, 'has', 'have') + ' gone quiet' : ''}${A.quiet.length && A.due.length ? ', and ' : ''}${A.due.length ? plural(A.due.length, 'is', 'are') + ' still sending work but nobody has spoken with them for over ' + plural(+A.D.set.talk, 'day') : ''}. Reach out, then press Reached out so your team knows.` : `No new work in their Registered images for over ${plural(A.D.set.days, 'day')}. Time to check in.`) + `<span class="hchips">${chips}</span>`,
       btn: { act: 'ktopen', v: 'quiet', label: 'See who' } };
   }
   async function panel() {
     const tab = state.ktOpen;
     if (!tab) return '';
     const A = await all();
-    const T = [['quiet', 'Gone quiet', A.quiet.length], ['held', 'Snoozed', A.held.length], ['all', 'All watched', A.rows.length], ['hist', 'History', '']];
+    const T = [['quiet', A.ci ? 'To reach out' : 'Gone quiet', A.quiet.length + A.due.length], ['held', 'Snoozed', A.held.length], ['all', 'All watched', A.rows.length], ['hist', 'History', '']];
     let body = '';
     if (!A.rows.length) body = `<div class="kt-empty">${ICON}<b>No clients are watched yet</b><span>Switch on <b>Keep in touch</b> on a client’s page, or tick clients in Clients and photos and press Keep in touch.</span><a class="btn" href="#clients">Clients and photos</a></div>`;
-    else if (tab === 'quiet') body = (A.quiet.map(card).join('') || `<div class="kt-empty">${ICON}<b>Nobody has gone quiet</b><span>Every watched client sent new work in the last ${plural(A.D.set.days, 'day')}.</span></div>`)
+    else if (tab === 'quiet') body = (A.quiet.map(card).join('') || (A.due.length ? '' : `<div class="kt-empty">${ICON}<b>Nobody has gone quiet</b><span>Every watched client sent new work in the last ${plural(A.D.set.days, 'day')}.</span></div>`))
+      + (A.due.length ? `<h3 class="kt-sec">Time for a check-in (${A.due.length})<span>Still sending work, but nobody has spoken with them for over ${plural(+A.D.set.talk, 'day')}</span></h3>` + A.due.map(card).join('') : '')
       + (A.fine.length ? `<div class="kt-fine"><h3>Doing fine (${A.fine.length})</h3>${A.fine.map(fineRow).join('')}</div>` : '');
     else if (tab === 'held') body = A.held.map(card).join('') || `<div class="kt-empty">${ICON}<b>Nothing snoozed</b><span>Clients you reached out to or snoozed wait here until their date comes.</span></div>`;
     else if (tab === 'all') body = `<div class="kt-all">${A.rows.map(r => `<a class="fr" href="#photos?client=${enc(r.name)}">${clAv(r.name, 28)}<b>${esc(r.name)}</b><span class="when">${r.st.newest ? 'newest ' + esc(dots(r.st.newest)) : 'no dates yet'}${r.st.usual ? ' · usually every ' + plural(r.st.usual, 'day') : ''}</span>${pill(r)}</a>`).join('')}</div>`;
@@ -344,6 +352,7 @@ const PP_TOUCH = (() => {
     const r = K.r;
     let bar = '';
     if (r.quiet && !r.hold) bar = `<div class="kt-bar" id="ktBar">${r.st.photo ? `<img src="${oursImg(r.st.photo)}" alt="">` : ''}<div><b>${r.nodate && !r.st.newest ? 'No dated work yet.' : 'Quiet for ' + plural(r.days, 'day') + '.'}</b> ${r.st.newest ? 'Newest work is ' + esc(r.st.photo.name) + (r.st.from === 'first seen' ? ', first seen ' : ', published ') + short(r.st.newest) + '.' : ''} <span class="m">${whoDid(r.last)}</span></div><span class="sp"></span><button class="btn primary" data-act="ktreach" data-v="${esc(name)}">Reached out</button><button class="btn" data-act="ktsnooze" data-v="${esc(name)}" aria-haspopup="menu">Snooze ▾</button></div>`;
+    else if (r.due && !r.hold) bar = `<div class="kt-bar due" id="ktBar"><div><b>Time for a check-in.</b> Still sending work, but ${r.reached ? 'nobody has spoken with them since ' + md(r.spokeAt) : 'nobody has reached out since watching began (' + md(r.spokeAt) + ')'}.</div><span class="sp"></span><button class="btn primary" data-act="ktreach" data-v="${esc(name)}">Reached out</button><button class="btn" data-act="ktsnooze" data-v="${esc(name)}" aria-haspopup="menu">Snooze ▾</button></div>`;
     else if (r.hold) bar = `<div class="kt-bar calm" id="ktBar"><div><b>${r.hold.kind === 'reached' ? 'Reached out' : r.hold.kind === 'away' ? 'Away' : 'Snoozed'}.</b> ${whoDid(r.hold)}. Back on the list ${md(r.hold.until)} if nothing new arrives.</div><span class="sp"></span><button class="btn ghost" data-act="ktwake" data-v="${esc(name)}">Put back on the list</button></div>`;
     const S = r.st.strip, mx = Math.max(1, ...S.map(s => s.photos)), lastAt = r.st.newest && r.st.from !== 'first seen' ? md(r.st.newest) : '';
     const strip = `<section class="card kt-cal" id="ktCal"><div class="kt-calh"><b>Photos published, last 12 months</b><span class="kfaint">${r.st.usual ? 'Usually new work every ' + plural(r.st.usual, 'day') + ' · ' : ''}${r.st.shoots ? plural(r.st.shoots, 'shoot day') + ' in 12 months' : 'No dates read yet'} · read from file names</span></div>
@@ -378,6 +387,7 @@ const PP_TOUCH = (() => {
       row('clock', 'Quiet after', 'A watched client with no new published work for this long goes on Home’s list', sel('sKtDays', 'ktsetdays', [14, 21, 31, 45, 60, 90].map(n => [n, n + ' days']), D.set.days, 'Quiet after'), { id: 'sxKtDays' }) +
       row('star', 'Monthly reminder', 'Home shows a check-in line on this day each month, for a week', sel('sKtDay', 'ktsetday', Array.from({ length: 28 }, (_, i) => [i + 1, ord(i + 1) + ' of the month']), D.set.day, 'Monthly reminder day'), { id: 'sxKtDay' }) +
       row('file', 'Files with no date in the name', 'Count them by the day PageProof first saw them (only files added after watching began)', sw('id="sKtNoDate" data-act="ktsetnodate"', D.set.nodate, 'Files with no date in the name'), { id: 'sxKtNoDate' }) +
+      row('team', 'Check in even when they send work', 'The monthly check-in also lists clients nobody has spoken with for this long', sel('sKtTalk', 'ktsettalk', [[0, 'Off'], ...[30, 45, 60, 90].map(n => [n, n + ' days'])], D.set.talk, 'Check in even when they send work'), { id: 'sxKtTalk' }) +
       row('repeat', 'Quiet after twice their usual gap', 'For clients who send work often: a weekly shooter shows up after 2 weeks, not a month', sw('id="sKtRhythm" data-act="ktsetrhythm"', D.set.rhythm, 'Quiet after twice their usual gap'), { id: 'sxKtRhythm' }) +
       fold('sxKtMsg', 'text', 'Check-in message', 'The ready message in Reached out. {name} and {date} are filled in',
         `<textarea id="sKtMsg" class="kt-msgin" rows="4" aria-label="Check-in message">${esc(D.set.msg || MSG)}</textarea><div class="kt-msgb"><button class="btn primary" data-act="ktsetmsg">Save</button><button class="btn ghost" data-act="ktsetmsg" data-v="reset">Back to the usual wording</button></div>`, false) +
@@ -397,6 +407,7 @@ const PP_TOUCH = (() => {
     ktdays: async (v, el) => { await setClient(v, { days: +el.value || 0 }); render(true); toast(el.value ? v + ' goes quiet after ' + el.value + ' days.' : v + ' uses the usual ' + 'number of days.'); },
     ktbulk: async () => { const ns = [...state.cPicked]; if (!ns.length) return; state.cPicked = []; await watch(ns, true); },
     ktsetdays: async (v, el) => { await setting('days', +el.value || 31); toast('Watched clients go quiet after ' + el.value + ' days.'); },
+    ktsettalk: async (v, el) => { await setting('talk', +el.value || 0); toast(+el.value ? 'The monthly check-in also lists clients nobody has spoken with for ' + el.value + ' days.' : 'The monthly check-in lists only quiet clients.'); },
     ktsetday: async (v, el) => { await setting('day', +el.value || 1); toast('Saved. The check-in comes on day ' + el.value + ' of each month.'); },
     ktsetnodate: async (v, el) => { await setting('nodate', !!el.checked); render(true); },
     ktsetrhythm: async (v, el) => { await setting('rhythm', !!el.checked); render(true); },
@@ -451,7 +462,7 @@ const PP_TOUCH = (() => {
   if (photosGuard) V.photos.guard = photosGuard;
 
   if (typeof SX !== 'undefined') SX.INDEX.push(['Keep in touch: quiet after', 'clients quiet reach out check in month', 'settings', 'sxKtDays'], ['Keep in touch: monthly reminder', 'check-in day month clients', 'settings', 'sxKtDay'],
-    ['Keep in touch: files with no date', 'no date first seen', 'settings', 'sxKtNoDate'], ['Keep in touch: twice their usual gap', 'rhythm often', 'settings', 'sxKtRhythm'], ['Keep in touch: check-in message', 'email text wording', 'settings', 'sxKtMsg']);
+    ['Keep in touch: files with no date', 'no date first seen', 'settings', 'sxKtNoDate'], ['Keep in touch: check in even when they send work', 'talk spoken monthly reminder', 'settings', 'sxKtTalk'], ['Keep in touch: twice their usual gap', 'rhythm often', 'settings', 'sxKtRhythm'], ['Keep in touch: check-in message', 'email text wording', 'settings', 'sxKtMsg']);
 
   return { forget: () => MEMO.clear(), load, all, stats, homeJob, sinceItems, listInfo, settingsGroup, watch, addCheck, nextCheckin, checkinNow, MSG, ICON };
 })();
