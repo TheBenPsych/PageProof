@@ -27,6 +27,42 @@ const PP_REPORT = (() => {
     ['hidden', 'On your hidden sites (not downloaded)'], ['different', 'Different photo'], ['logos', 'Only logos or the same place line up'], ['card', 'Link preview of another site'],
     ['notInPost', 'Not in the post or article itself'], ['forum', 'Forum (Reddit and others)'], ['removedBefore', 'You removed it before'], ['cant', 'Could not be checked'], ['other', 'Still checking when the search ended'],
   ];
+  // ---------------------------------------------------------------- pauses and cool-downs
+  // 2026-12-02 (Ben: "how often we have to pause or take a break"): pp-stats.js keeps one line per
+  // pause. Grouped here by site, with the searches in between and the speed setting at the time.
+  const PZ_KIND = {
+    robot: 'Robot check, rested', robotAsk: 'Robot check, waited for you to tick it', zeros: 'Found nothing many times in a row, rested',
+    noAnswer: 'No answer many times in a row, rested', slower: 'Speed ladder stepped down', 429: 'Too many requests, rested', guard: 'Robot guard or "access denied", rested',
+    dayCap: 'Reached the day\'s limit', busy: 'Computer busy', using: 'Waited while you used the PC', offline: 'Google Drive offline', resting: 'Every search site resting',
+    allow: 'Waiting for one click on Allow', paused: 'Paused by you',
+  };
+  const PZ_SRC = { google: 'Google Lens', yandex: 'Yandex', bing: 'Bing', keep: 'Keep searching breaks', web: 'Other websites', 'instagram.com': 'Instagram', 'threads.net': 'Threads', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'x.com': 'X', 'linkedin.com': 'LinkedIn', 'pinterest.com': 'Pinterest', 'tumblr.com': 'Tumblr', 'youtube.com': 'YouTube' };
+  const pzSrc = s => PZ_SRC[s] || s;
+  const pzKind = k => PZ_KIND[k] || k;
+  // The speed setting a pause happened at: Keep searching's pace (and the speed ladder's step) for
+  // Keep searching and Credit search, the big search speed for big searches.
+  function pzSpeed(e) {
+    const sp = e.sp; if (!sp) return 'not known';
+    if (e.job === 'new' || e.job === 'fifty') return 'Big search ' + (sp.big || 'normal');
+    return sp.keep === 'off' ? 'Keep searching off' : 'Keep ' + sp.keep + (sp.lad ? ' (ladder ' + sp.lad + ' s)' : '');
+  }
+  const mid = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : Math.round((b[h - 1] + b[h]) / 2); };
+  function pauses(st, keys) {
+    const from = new Date(keys[0] + 'T00:00').getTime(), P = st.pz || {};
+    const ev = (P.ev || []).filter(e => e && e.at >= from).sort((a, b) => a.at - b.at);
+    const by = {};
+    for (const e of ev) {
+      const g = by[e.src] || (by[e.src] = { src: e.src, name: pzSrc(e.src), n: 0, kinds: {}, ms: 0, since: [], last: 0, speeds: {} });
+      g.n++; g.kinds[e.kind] = (g.kinds[e.kind] || 0) + 1; g.ms += e.ms || 0; g.last = Math.max(g.last, e.at);
+      if (e.since != null) g.since.push(e.since);
+      const sl = pzSpeed(e), sp = g.speeds[sl] || (g.speeds[sl] = { n: 0, since: [] });
+      sp.n++; if (e.since != null) sp.since.push(e.since);
+    }
+    const groups = Object.values(by).map(g => ({ ...g, usual: mid(g.since), fewest: g.since.length ? Math.min(...g.since) : null,
+      speeds: Object.entries(g.speeds).map(([label, v]) => ({ label, n: v.n, usual: mid(v.since) })).sort((a, b) => b.n - a.n), since: undefined }))
+      .sort((a, b) => (a.src === 'keep') - (b.src === 'keep') || b.n - a.n);
+    return { ev, groups, run: P.run || {} };
+  }
   function browserName() {
     const u = navigator.userAgent;
     const m = /Edg\/(\d+)/.exec(u) || /Firefox\/(\d+)/.exec(u) || /Chrome\/(\d+)/.exec(u);
@@ -100,6 +136,7 @@ const PP_REPORT = (() => {
       firstDay: Object.keys(st.days).sort()[0] || null,
     };
     if (!opts.light) { m.copies = await copiesNow(); m.cover = await coverNow(); }
+    m.pz = pauses(st, keys);
     m.realtest = st.realtest || null;
     try { m.realPairs = typeof PP_CTESTS !== 'undefined' ? await PP_CTESTS.count() : 0; } catch (e) { m.realPairs = 0; }
     // 4.39: the error diary, saves that failed and how much is stored (pp-guard.js).
@@ -228,6 +265,21 @@ const PP_REPORT = (() => {
     for (const [k, l] of [['page', 'Their page check (during searches)'], ['own', 'No picture from the search site: read their page instead'], ['exact', 'Google said exact: read their page'], ['post', 'Post check (Copies found)'], ['acct', 'Account reader'], ['repost', 'Repost check'], ['owner', 'Who\'s behind this site']]) if (c(D, 'job.' + k + '.n')) L.push('  ' + l + ': ' + num(c(D, 'job.' + k + '.n')) + ' done, ' + ms(usual(D, 'job.' + k)) + ' usual, ' + num(c(D, 'job.' + k + '.fail')) + ' failed');
     const lim = Object.entries(D.c).filter(([k]) => k.startsWith('limit.'));
     if (lim.length) L.push('  Site limits: ' + lim.map(([k, n]) => k.replace('limit.rest.', 'rested ').replace('limit.held.', 'held for ') + ' ' + n).join(', '));
+    if (m.pz) {
+      const z = m.pz, at = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      L.push('', 'Pauses and cool-downs ("between" = searches on that site since its last pause)');
+      if (!z.groups.length) L.push('  None.');
+      for (const g of z.groups) {
+        L.push('  ' + g.name + ': ' + num(g.n) + (g.n === 1 ? ' pause' : ' pauses') + ' (' + Object.entries(g.kinds).map(([k, n]) => pzKind(k).toLowerCase() + ' ' + n).join(', ') + ')' + (g.ms ? ', ' + (g.ms / 3600000).toFixed(1) + ' h in all' : '') + (g.usual != null ? ', between: usual ' + num(g.usual) + ', fewest ' + num(g.fewest) : '') + ', last ' + at(g.last));
+        L.push('    by speed: ' + g.speeds.map(v => v.label + ' ' + v.n + 'x' + (v.usual != null ? ' (usual ' + num(v.usual) + ' between)' : '')).join(' · '));
+      }
+      const run = Object.entries(z.run).filter(([, n]) => n);
+      if (run.length) L.push('  Since the last pause, right now: ' + run.map(([s2, n]) => pzSrc(s2) + ' ' + num(n)).join(', '));
+      if (z.ev.length) {
+        L.push('  Each pause, newest first (up to 60):');
+        for (const e of z.ev.slice(-60).reverse()) L.push('    ' + at(e.at) + ' · ' + pzSrc(e.src) + (e.site ? ' (' + e.site + ')' : '') + ' · ' + pzKind(e.kind) + (e.ms ? ' ' + (e.ms < 3600000 ? Math.round(e.ms / 60000) + ' min' : (e.ms / 3600000).toFixed(1) + ' h') : '') + (e.n != null ? ' (' + (e.kind === 'dayCap' ? e.n + ' pages' : e.kind === 'zeros' || e.kind === 'noAnswer' ? e.n + ' in a row' : 'time ' + e.n + ' today') + ')' : '') + (e.from ? ' (' + e.from + ' s -> ' + e.to + ' s)' : '') + (e.since != null ? ' · after ' + num(e.since) + (e.src === 'keep' ? ' photos' : ' searches') : '') + ' · ' + pzSpeed(e) + (e.job ? ' · ' + e.job : ''));
+      }
+    }
     const km = keepMinutes(D);
     L.push('', 'Keep searching (hours)');
     L.push('  Working ' + (km.work / 60).toFixed(1) + ' · stopped ' + (km.stop / 60).toFixed(1) + ' · off or outside hours ' + (km.off / 60).toFixed(1));
@@ -273,7 +325,7 @@ const PP_REPORT = (() => {
   function json(m) {
     const days = {}; for (const k of m.keys) if (m.days[k]) days[k] = m.days[k];
     return { pageproof: m.version, browser: m.browser, made: new Date().toISOString(), range: m.range, computer: m.hw ? { level: m.hw.level, cores: m.hw.cores, memGB: m.hw.memGB, limits: m.hw.limits } : null,
-      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
+      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, pauses: m.pz ? { run: m.pz.run, ev: m.pz.ev } : null, copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
   }
   // Blanks anything that looks like one of your client names (and your own name), just in case.
   async function scrub(text) {
@@ -325,5 +377,5 @@ const PP_REPORT = (() => {
       return name;
     });
   }
-  return { model, alerts, lines, json, text, scrub, fileName, saveToDocs, weeklyMaybe, weeklyDue, keepMinutes, KEEP, DROP, ENG, ENGN, ms, num, usual, c, t, pct, lastDays };
+  return { model, alerts, lines, json, text, scrub, fileName, saveToDocs, weeklyMaybe, weeklyDue, keepMinutes, pauses, pzSrc, pzKind, pzSpeed, KEEP, DROP, ENG, ENGN, ms, num, usual, c, t, pct, lastDays };
 })();

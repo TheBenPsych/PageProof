@@ -529,6 +529,7 @@ function finishTask(t, state, why) {
 // Each search site, for How PageProof is doing: searches, how long, links, empty, no answer.
 function statEngine(t, state, why) {
   const k = 'eng.' + t.engine + '.';
+  if (state === 'done' || state === 'fail') PP_STATS.ran(t.engine);
   if (state === 'done') {
     const n = t.p.runs[t.engine].count || 0;
     PP_STATS.add(k + 'n'); PP_STATS.add(k + 'links', n); if (!n) PP_STATS.add(k + 'empty');
@@ -555,12 +556,14 @@ async function onCaptcha(t) {
     const rest = (await api.storage.local.get('fcRest')).fcRest || {};
     rest[t.engine] = Date.now() + 3600000;
     PP_STATS.add('eng.' + t.engine + '.restMin', 60);
+    PP_STATS.pause(t.engine, 'robot', { ms: 3600000, job: job.kind });
     await api.storage.local.set({ fcRest: rest });
     t.captcha = true;
     giveUp(t.engine);
     return;
   }
-  t.captcha = true;
+  t.captcha = true; t.captchaAt = Date.now();
+  PP_STATS.pause(t.engine, 'robotAsk', { job: job.kind });
   R.paused[t.engine] = true;
   R.captchas[t.engine] = (R.captchas[t.engine] || 0) + 1;
   t.p.runs[t.engine].state = 'captcha';
@@ -585,6 +588,7 @@ async function onCaptcha(t) {
 
 function captchaCleared(t) {
   t.captcha = false;
+  if (t.captchaAt) { PP_STATS.time('pz.' + t.engine + '.askMs', Date.now() - t.captchaAt); t.captchaAt = 0; }
   t.p.runs[t.engine].state = 'go';
   t.deadline = Date.now() + TASK_TIMEOUT;
   updatePause(t.engine);
