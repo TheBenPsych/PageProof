@@ -35,7 +35,9 @@ async function draw() {
   const [label, dot] = STATE[s] || ['Starting', ''];
   const today = store.fcToday && store.fcToday.day === new Date().toDateString() ? store.fcToday : { searched: 0, found: 0 };
   const site = canUse(tab) && /^https?:/.test(tab.url) ? RS_SITE.of(tab.url) : '';
-  const extra = await api.storage.local.get(['fcNeedsAllow', 'fcNeedsAllowWhy', 'fcDriveOk', 'ppVideo']);
+  const extra = await api.storage.local.get(['fcNeedsAllow', 'fcNeedsAllowWhy', 'fcDriveOk', 'ppVideo', 'ppTouchCount']);
+  // Keep in touch: watched clients with no new work for over a month (worked out by the full page).
+  const kt = extra.ppTouchCount && extra.ppTouchCount.w ? extra.ppTouchCount : null;
   const allowWhy = { update: 'after the update', restart: 'after the browser restarted' }[extra.fcNeedsAllowWhy] || 'to start searching';
   // Video controls (vidbar.js): its switch shows here on Instagram and Facebook tabs.
   const vidSite = canUse(tab) && /^https?:\/\/([^/]*\.)?(instagram|facebook)\.com\//i.test(tab.url || '');
@@ -60,7 +62,8 @@ async function draw() {
     ${drive.done ? `<div class="nrows" id="nums">
       ${row('review', 'i-new', 'eye', 'New copies', nNew)}
       ${row('found?filter=Not%20finished', 'i-cap', 'capture', 'To capture', nStolen)}
-      ${row('keep', 'i-srch', 'find', 'Searched today', today.searched)}</div>` : ''}
+      ${row('keep', 'i-srch', 'find', 'Searched today', today.searched)}
+      ${kt ? row('home?touch=1', 'i-kt' + (kt.n ? ' on' : ''), 'chat', 'Clients gone quiet', kt.n) : ''}</div>` : ''}
     <div class="ntools" id="tools">${TOOLS.map(t => `<button class="ntool" data-go="${t[0]}" title="${t[2]}" aria-label="${t[2]}"><span class="ti"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t[3]}</svg></span><span class="tl">${t[1]}</span></button>`).join('')}</div>
     <div class="msec">
       ${vidSite ? `<div class="krow vrow"><div class="kt"><b>Video controls</b><span>PageProof's bar on this site's videos</span></div><label class="switch"><input type="checkbox" id="vidon" ${vidOn ? 'checked' : ''} aria-label="Video controls"><span></span></label></div>` : ''}

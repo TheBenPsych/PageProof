@@ -27,6 +27,7 @@
     if (c && c.at > from && !c.ok) items.push(['bad', 'The check-up after the update found ' + plural(c.items.filter(i => !i[1]).length, 'problem'), '#health']);
     const w = typeof FC_RULES !== 'undefined' ? await FC_RULES.weakNote() : null;
     if (w && Date.parse(w.at) > from) items.push(['ok', plural(w.n, 'weak Maybe was', 'weak Maybes were') + ' put away by themselves', '#found?filter=Removed']);
+    if (typeof PP_TOUCH !== 'undefined') items.push(...await PP_TOUCH.sinceItems(from).catch(() => []));   // Keep in touch: sent new work / went quiet
     return items;
   }
   async function maybeSince() {

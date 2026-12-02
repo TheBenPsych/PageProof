@@ -236,17 +236,25 @@ const PP_CHECKS = (() => {
   // ---------------------------------------------------------------- dates and damages
   // The firm names files Month.Day.Year_Subject_Lastname (6.26.21_Concert_Smith.jpg).
   // Older folders hold a day folder named the same way, so the folder name is the second try.
-  function dateIn(s) {
+  // 4.104 (Keep in touch): more ways of writing the date. 7.7.20, 07.07.2020, 7-7-20, 7_7_20 and
+  // 7 7 20 (the same mark both times), 2020-07-07 and 2020.07.07, and 8 digits at the very start of
+  // the name: 11302026_Name.jpg (month-day-year) or 20261130_Name.jpg. Only real dates, never after
+  // tomorrow, never before 1990. Camera numbers later in the name (P6A0464) are never dates.
+  // dateHow(s) also says which way it was read, for Settings' "Try a file name".
+  function dateHow(s) {
     s = String(s || '');
-    let m = /(?:^|[^\d])(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})(?=$|[^\d])/.exec(s);
-    if (m) {
-      const mo = +m[1], d = +m[2], y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1990) { const dt = new Date(y, mo - 1, d); if (dt.getMonth() === mo - 1 && dt <= new Date(Date.now() + DAY)) return dt; }
-    }
-    m = /((?:19|20)\d{2})-(\d{2})-(\d{2})/.exec(s);
-    if (m) { const dt = new Date(+m[1], +m[2] - 1, +m[3]); if (dt.getMonth() === +m[2] - 1) return dt; }
+    const ok = (y, mo, d) => { if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1990) return null; const dt = new Date(y, mo - 1, d); return dt.getMonth() === mo - 1 && dt.getDate() === d && dt <= new Date(Date.now() + DAY) ? dt : null; };
+    let m = /^(\d{2})(\d{2})(\d{4})(?!\d)/.exec(s), dt;
+    if (m && (dt = ok(+m[3], +m[1], +m[2]))) return { date: dt, how: 'month-day-year from "' + m[0] + '" at the start' };
+    m = /^((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/.exec(s);
+    if (m && (dt = ok(+m[1], +m[2], +m[3]))) return { date: dt, how: 'year-month-day from "' + m[0] + '" at the start' };
+    const re = /(?:^|[^\d])(\d{1,2})([._\- ])(\d{1,2})\2(\d{2}|\d{4})(?=$|[^\d])/g;
+    while ((m = re.exec(s))) { const y = m[4].length === 2 ? 2000 + +m[4] : +m[4]; if ((dt = ok(y, +m[1], +m[3]))) return { date: dt, how: 'month-day-year from "' + m[1] + m[2] + m[3] + m[2] + m[4] + '"' }; re.lastIndex = m.index + 1; }
+    m = /(?:^|[^\d])((?:19|20)\d{2})([._\-])(\d{1,2})\2(\d{1,2})(?=$|[^\d])/.exec(s);
+    if (m && (dt = ok(+m[1], +m[3], +m[4]))) return { date: dt, how: 'year-month-day from "' + m[1] + m[2] + m[3] + m[2] + m[4] + '"' };
     return null;
   }
+  function dateIn(s) { const r = dateHow(s); return r ? r.date : null; }
   function pubDate(p) {
     if (!p) return null;
     const d = dateIn(p.name);
@@ -331,6 +339,6 @@ const PP_CHECKS = (() => {
   const POOL = /(^|[_\s.-])POOL([_\s.-]|$)/;
   const isPool = name => POOL.test(String(name || ''));
 
-  return { KINDS, KIND_NAME, LVL, guessKind, rules, readPage, onPurpose, pubDate, dateIn, damages, legal, captureOf, isPool, fmt, short, fileKey, creditNear, AGENCY };
+  return { KINDS, KIND_NAME, LVL, guessKind, rules, readPage, onPurpose, pubDate, dateIn, dateHow, damages, legal, captureOf, isPool, fmt, short, fileKey, creditNear, AGENCY };
 })();
 if (typeof module !== 'undefined') module.exports = PP_CHECKS;

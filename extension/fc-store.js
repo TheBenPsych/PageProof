@@ -622,7 +622,12 @@ const FC = (() => {
   const quarterOf = s => { const m = /(?:^|[^a-z0-9])q([1-4])(?:[^a-z0-9]|$)/i.exec(s) || /(?:^|\s)([1-4])(?:st|nd|rd|th)\s+quarter/i.exec(s); return m ? +m[1] : 0; };
   // "6.18.22", "11.18.26_Farrington", "2024-05-03", "May 3": a day, as a sortable number (month*40+day).
   function dayOf(s) {
-    let m = /(?:^|[^\d])(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{2}|\d{4})(?:[^\d]|$)/.exec(s);
+    // 4.104: 11302026_Name.jpg (month-day-year run together at the start) and 20261130_Name.jpg.
+    let m = /^(\d{2})(\d{2})(\d{4})(?!\d)/.exec(s);
+    if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) return +m[1] * 40 + +m[2];
+    m = /^(?:19|20)\d{2}(\d{2})(\d{2})(?!\d)/.exec(s);
+    if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) return +m[1] * 40 + +m[2];
+    m = /(?:^|[^\d])(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{2}|\d{4})(?:[^\d]|$)/.exec(s);
     if (m && +m[1] <= 12 && +m[2] <= 31) return +m[1] * 40 + +m[2];
     m = /((?:19|20)\d{2})[.\-_](\d{1,2})[.\-_](\d{1,2})/.exec(s);
     if (m && +m[2] <= 12) return +m[2] * 40 + +m[3];
@@ -981,6 +986,10 @@ const FC = (() => {
       const gen = Date.now();
       let added = 0, removed = 0, total = 0;
       const only = full ? null : recentQuarters();
+      // Keep in touch (2026-12-02): clients someone watches are read by the hourly look too, even when
+      // searching is off for them (this and last quarter's folders only, names only).
+      let watched = new Set();
+      try { const T = await api.storage.local.get(['ppTouch', 'ppTouchTeam']); const cs = { ...((T.ppTouchTeam || {}).clients || {}) }; for (const [n, v] of Object.entries((T.ppTouch || {}).clients || {})) if (!cs[n] || String(v.at) > String(cs[n].at)) cs[n] = v; watched = new Set(Object.entries(cs).filter(([, v]) => v && v.on).map(([n]) => n)); } catch (e) { /* none */ }
       for (const cf of folders) {
         cf.check = check;
         const old = known.get(cf.name);
@@ -992,7 +1001,7 @@ const FC = (() => {
         if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
-        if (!full && client.searching !== true && ![...known.values()].some(c => c.from === cf.name && c.searching === true)) continue;
+        if (!full && client.searching !== true && !watched.has(cf.name) && ![...known.values()].some(c => c.from === cf.name && (c.searching === true || watched.has(c.name)))) continue;
         // 4.64: a weekly check that was cut off carries on: clients already read all the way
         // through since it started are not read again.
         if (full && since && old && old.scanned && Date.parse(old.scanned) >= since) { pres.push('d:' + (cf.extra ? '+' : '') + cf.rel + '/'); total += old.photos || 0; continue; }
