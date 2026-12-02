@@ -1325,7 +1325,10 @@ async function pageCheck(l) {
     // and not at all while one rests after "too many requests". The search never waits for that: a
     // link whose site isn't free right now stays a Maybe, and Copies found checks the post later.
     // 4.94: every other website one page every 3 seconds (waits its turn), none while it rests.
-    const { html, final } = await readTheirPage(l.url);
+    const { html, final, status } = await readTheirPage(l.url);
+    // 2026-12-02 (Ben: copies whose page is a 404): a page that answers "not found" (404) or
+    // "gone" (410) has nothing on it, so the match is thrown out, not kept as a Maybe.
+    if (!social && (status === 404 || status === 410)) { state = 'notSeen'; PP_STATS.add('job.page.gone'); }
     if (html) {
       const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
       const pics = pagePictures(doc, final, social);
