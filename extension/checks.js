@@ -70,7 +70,10 @@ const PP_CHECKS = (() => {
   // The file name part of a picture address, without size endings like -1024x768 or @2x.
   const fileKey = u => {
     let s = ''; try { s = new URL(u).pathname; } catch (e) { s = String(u || '').split('?')[0]; }
-    s = decodeURIComponent(s.split('/').pop() || '').toLowerCase().replace(/\.(jpe?g|png|webp|gif|avif)$/, '').replace(/[-_](\d{2,4}x\d{2,4}|scaled|large|medium|small|thumb)$/g, '').replace(/@\dx$/, '');
+    // 2026-12-02: decoded first, so wp-content%2Fuploads%2F...%2Fphoto.jpg gives photo, and
+    // WordPress's edited-copy ending (photo-e1759519725465.jpg) is dropped too.
+    try { s = decodeURIComponent(s); } catch (e) { /* odd escapes */ }
+    s = (s.split('/').pop() || '').toLowerCase().replace(/\.(jpe?g|png|webp|gif|avif)$/, '').replace(/[-_](\d{2,4}x\d{2,4}|scaled|large|medium|small|thumb|e\d{9,})$/g, '').replace(/@\dx$/, '');
     return s.length >= 5 ? s : '';
   };
   function findImg(doc, want) {
@@ -110,7 +113,7 @@ const PP_CHECKS = (() => {
       const r = await fetch(c.url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
       clearTimeout(t);
       if (globalThis.PP_PACE) PP_PACE.note(r.url || c.url, r);
-      if (!r.ok) return { at, ok: false, why: 'The page answered ' + r.status, paced: r.status === 429 || r.status === 999 };
+      if (!r.ok) return { at, ok: false, status: r.status, why: 'The page answered ' + r.status, paced: r.status === 429 || r.status === 999 };
       if (!/html/i.test(r.headers.get('content-type') || 'html')) return { at, ok: false, why: 'Not a web page' };
       html = (await r.text()).slice(0, 3e6); final = r.url || c.url;
     } catch (e) { return { at, ok: false, why: 'The page did not answer' }; }
@@ -150,7 +153,7 @@ const PP_CHECKS = (() => {
     const soc = socTags(doc, html, final);
     const embeds = embedAccounts(doc);
     return {
-      soc, embeds,
+      soc, embeds, gone: softGone(doc), pics: ownPics(doc, final),
       at, ok: true, url: final, imgFound, credit, agency: am ? am[1].replace(/\b\w/g, x => x.toUpperCase()) : '',
       sells: { product, cart, price: price ? String(price).slice(0, 24) : '' }, ads, yt, embedPost,
       // 4.30: the page's own main picture (a post's photo or video cover), so a social match
@@ -161,6 +164,28 @@ const PP_CHECKS = (() => {
       card: linkCard(doc, html, final, meta('og:image') || meta('twitter:image')),
       siteName: meta('og:site_name'), title: clean(meta('og:title') || (doc.querySelector('title') || {}).textContent || '').slice(0, 160),
     };
+  }
+  // 2026-12-02 (Ben: pages that are a 404): a "Page not found" page that still answers OK (a
+  // site theme's own 404 page). The same test is in revsearch.js (softGone).
+  const GONE_TEXT = /(^|[^a-z0-9])(404|page not found|page (does not|doesn't|no longer) exists?|page (is )?no longer available|nothing (was )?found|error 404)([^a-z0-9]|$)/i;
+  function softGone(doc) {
+    const t = clean((doc.querySelector('title') || {}).textContent), h = clean((doc.querySelector('h1') || {}).textContent);
+    if (t && t.length < 120 && GONE_TEXT.test(t)) return true;
+    return !!h && h.length < 80 && GONE_TEXT.test(h) && !doc.querySelector('article p + p');
+  }
+  // The page's own big pictures (in the article, not menus, side boxes or comments), at most 6.
+  const NOT_OWN = 'aside, nav, footer, form, [class*="related" i], [class*="sidebar" i], [class*="widget" i], [class*="comment" i], [class*="recommend" i], [class*="trending" i], [class*="popular" i], [class*="advert" i], [class*="promo" i]';
+  function ownPics(doc, base) {
+    const out = [], add = u => { try { const h = new URL(String(u || '').trim().split(/\s+/)[0], base).href; if (/^https?:/i.test(h) && !/(\.svg|\.gif|logo|icon|avatar|sprite|placeholder|pixel|gravatar|emoji)/i.test(h) && !out.includes(h)) out.push(h); } catch (e) { /* not an address */ } };
+    const main = doc.querySelector('article, main, [role="main"], .entry-content, .post-content') || doc.body;
+    for (const im of main ? main.querySelectorAll('img') : []) {
+      if (out.length >= 6) break;
+      if (im.closest(NOT_OWN)) continue;
+      const w = parseInt(im.getAttribute('width'), 10), h = parseInt(im.getAttribute('height'), 10);
+      if ((w && w < 150) || (h && h < 150)) continue;
+      add(im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.getAttribute('data-original') || im.getAttribute('src'));
+    }
+    return out;
   }
   // 4.35 : a social post that shares an article shows a link preview card (the article's
   // title, picture and site). Its picture is the article's, not one the account posted. Returns

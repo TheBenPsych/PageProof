@@ -159,6 +159,8 @@ async function readFC() {
   for (const c of copies) c.spam = spam.get(c.id) || null;
   // Websites of new copies not checked yet: does the site still exist? Checked once each, in the background.
   FC.checkGone(copies).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
+  // 2026-12-02: each new website copy's page is read once: gone pages and pictures not on the page.
+  pageSweep(copies, photos).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
   return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, facts, owners: ownerList, ownerOf, ...soc };
@@ -357,6 +359,59 @@ async function readTheirPage(c, again) {
 // 4.30: is the photo really in the post? Google Lens can show your client's photo next to a
 // Facebook or Instagram link even when the post shows something else (a video, another picture):
 // it matched a picture elsewhere on that page. Only the post's own pictures count .
+// 2026-12-02 (Ben: many copies whose page is a 404, or a scraper page that never showed the
+// photo; the picture was another website's, like nypost.com's). Each new website copy's page is
+// read ONCE (the same calm read as the details panel's "their page", never again later):
+//   - it answers 404 / 410, or it is a "Page not found" page -> "Page gone" tag, hidden with the
+//     spam blogs (Show them brings it back); nothing is answered
+//   - "Shown from another site" copies: the page's code must name the picture's file, or one of
+//     the page's own pictures must be the photo. When its pictures were checked and none is,
+//     the copy moves to Removed by itself (Put back works). An unreadable page is left alone.
+// Stolen, Licensed and answered copies are never touched. A few dozen per visit, 2 at a time.
+const PAGESWEEP_V = 1, PAGESWEEP_MAX = 24;
+let PAGESWEEP_BUSY = false;
+async function pageSweep(copies, photos) {
+  if (PAGESWEEP_BUSY || typeof PP_CHECKS === 'undefined' || typeof PP_ALIGN === 'undefined') return 0;
+  const todo = copies.filter(c => c.status === 'new' && !isSoc(c) && c.pgChk !== PAGESWEEP_V && !/by hand/.test(c.by || '') && /^https?:/i.test(c.url || '') && !(globalThis.PP_PACE && PP_PACE.resting(c.url))).slice(0, PAGESWEEP_MAX);
+  if (!todo.length) return 0;
+  PAGESWEEP_BUSY = true;
+  let changed = 0, i = 0;
+  const ours = new Map();
+  const ourFor = async c => {
+    if (!ours.has(c.photo)) ours.set(c.photo, (async () => { try { return await bitmapOf(await ourBlob((photos && photos.get ? photos.get(c.photo) : null) || (FCD && FCD.photos.get(c.photo)))); } catch (e) { return null; } })());
+    return ours.get(c.photo);
+  };
+  const one = async c => {
+    const pf = c.pf && (c.pf.ok ? 'gone' in c.pf : c.pf.status) ? c.pf : await readTheirPage(c, true).catch(() => null);
+    if (!pf || pf.paced) return;
+    const res = { v: PAGESWEEP_V };
+    if (pf.status === 404 || pf.status === 410 || (pf.ok && pf.gone)) res.gone = 1;
+    else if (pf.ok && FC.useOf(c) === 'embedded' && !pf.imgFound) {
+      const pics = [...new Set([pf.pic, ...(pf.pics || [])].filter(u => /^https?:/i.test(u || '')))].slice(0, 4);
+      const mine = pics.length ? await ourFor(c) : null;
+      let n = 0, seen = false;
+      if (mine) for (const u of pics) { const m = await lineUpWith(mine, u); if (!m) continue; n++; if (m.state !== 'notSeen') { seen = true; break; } }
+      if (n && !seen) res.notOnPage = n;
+    }
+    const cc = await FC.DB.get('copies', c.id);
+    if (!cc) return;
+    cc.pgChk = c.pgChk = PAGESWEEP_V;
+    if (res.gone) { cc.pageGone = c.pageGone = new Date().toISOString(); changed++; }
+    await FC.DB.put('copies', cc);
+    if (res.notOnPage && cc.status === 'new') {
+      await FC.answer([c.id], 'removed', { removedBy: 'pagecheck' });
+      c.status = 'removed'; c.removedBy = 'pagecheck'; changed++;
+    }
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('job.sweep.' + (res.gone ? 'gone' : res.notOnPage ? 'notOnPage' : 'ok'));
+  };
+  try {
+    await Promise.all([0, 1].map(async () => { while (i < todo.length) { const c = todo[i++]; try { await one(c); } catch (e) { /* left for next time */ } } }));
+  } finally {
+    PAGESWEEP_BUSY = false;
+    for (const p of ours.values()) p.then(b => { try { b && b.close(); } catch (e) { /* freed */ } });
+  }
+  return changed;
+}
 // 4.35: first the post's main picture (or video cover) from its public page; if that isn't the
 // photo, the post is opened in your signed-in browser (a quiet pinned tab) and EVERY picture of it
 // is checked, so a photo that is the 3rd picture of an album is not missed. Comments, link
@@ -671,7 +726,7 @@ function signals(c) {
 // its pages, or the same owner) was marked Stolen or is on your list. The quick filter shows all of them.
 const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
 const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
-const spamTag = c => !c.spam ? '' : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
+const spamTag = c => !c.spam ? '' : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
 const sigIcons = c => { const s = signals(c); return knownTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
 // Before a copy is marked Stolen: the kind of site (once per site) and the rules that apply.
 // Resolves 'stolen', 'removed' (Remove instead) or null (cancelled).
@@ -762,7 +817,8 @@ async function drawer(list) {
   if (soc && c.rp && c.rp.state === 'repost') look.push(['warn', 'repeat', `${rpWord(c)} of ${origName(c)}'s post`, 'This account only passed someone else\'s post along. The original poster is the lead. See The post tab.', 'dtab', 'The post', 'page']);
   else if (soc && PP_REPOST.profileOnly(c) && !(c.rp && c.rp.post)) look.push(['warn', 'warn', 'Link goes to the account page, not the post', RP_BUSY.has(c.id) ? 'Finding the post now…' : 'PageProof looks for the exact post in your browser. See The post tab.', 'dtab', 'The post', 'page']);
   if (soc && !c.acct) look.push(['warn', 'who', 'Account not found yet', 'The link doesn\'t show who posted it. Set it in the Account tab.', 'dtab', 'Account', 'acct']);
-  if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
+  if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
+  else if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
   if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before.']);
   if (soc && c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Known account: marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before`, `You marked ${c.acct.handle}'s posts stolen before${c.repeatAt && c.repeatAt.length ? ' (' + c.repeatAt.slice(-3).map(shortDate).join(', ') + ')' : ''}.`, 'dtab', 'Account', 'acct']);
   else if (c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Repeat offender (${c.repeat} stolen before)`, `${c.knownN ? `${c.repeatWho} has ${c.knownN === 1 ? 'a link' : c.knownN + ' links'} on your stolen-before list.` : `You already marked copies on ${c.repeatWho} as Stolen.`}`]);
@@ -938,7 +994,7 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}</div>`}
       ${state.fDense ? '<span class="dline">' : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${state.fDense ? `<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ''}${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}
