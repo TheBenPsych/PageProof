@@ -1953,8 +1953,6 @@ async function saveSighting(p, l) {
       { caseNo, collector: (st.lastCase || {}).collector || '', owner: await FC.ownerFor(l.site) });
     download(r.blob, r.name);
     await FC.logReport({ id: r.id, file: r.name, url: l.url, site: l.site, photo: p.name, caseNo });
-    banner([h('b', { text: 'Saved. Getting trusted timestamps…' })], 'info');
-    try { const z = await PP_RSTAMP.stamp(r, { url: l.url }); download(z.blob, z.name); await FC.stampReport(r.id, z.stamps, z.name); } catch (e) { console.warn('PageProof report timestamps:', e); }
     banner(null);
   } catch (e) { banner([h('b', { text: 'The report could not be made: ' }), String(e && e.message || e)], 'bad'); }
 }

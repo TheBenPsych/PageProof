@@ -2050,21 +2050,9 @@ async function matchReport(c, caseNo) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     await FC.logReport({ id: r.id, file: r.name, url: c.url, site: c.site, photo: c.photoName, client: c.clientName, caseNo });
     if (r.credit) { const cc = await FC.DB.get('copies', c.id); if (cc) { cc.credit = r.credit; await FC.DB.put('copies', cc); } }
-    toast('Saved ' + r.name + '. Getting trusted timestamps…');
-    reportStamps(r, c.url);
+    toast('Saved ' + r.name);
     return r.name;
   } catch (e) { toast('The report could not be made: ' + (e.message || e)); }
-}
-// Big batch #15: the report's trusted timestamps, saved next to it as a small zip (in the
-// background, so the PDF is never held up). The report's line in All evidence lists who signed.
-async function reportStamps(r, url) {
-  if (typeof PP_RSTAMP === 'undefined') return;
-  try {
-    const z = await PP_RSTAMP.stamp(r, { url });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(z.blob); a.download = z.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    await FC.stampReport(r.id, z.stamps, z.name);
-    toast(z.stamps.length ? 'Timestamped by ' + z.stamps.join(', ') + ': saved ' + z.name : 'No timestamp service answered. The report is saved without timestamps.');
-  } catch (e) { toast('The timestamps could not be made: ' + (e.message || e)); }
 }
 // Capture a copy's page. PageProof remembers which copy it was, so when the evidence pack (zip)
 // is saved on the capture page, the match report PDF is saved next to it as its own file (4.5).
