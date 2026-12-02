@@ -43,6 +43,8 @@ const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
 
 // The nearest folder with a VA or 1-… number, like FC.regFor, from numbers already read.
 function regSync(p, regs) {
+  // 2026-12-02: also the names of the photo's folder and the folders above it (FC.regsAlong).
+  if (typeof FC !== 'undefined' && FC.regsAlong) { const f = FC.regsAlong(p && p.folder, regs); return f ? { va: f.va || '', app: f.app || '', date: f.date || '' } : null; }
   let rel = (p && p.folder) || '', va = '', app = '', date = '';
   while (rel && !(va && app && date)) { const r = regs[rel]; if (r) { va = va || r.va; app = app || r.app; date = date || r.date || ''; } rel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''; }
   return va || app || date ? { va, app, date } : null;

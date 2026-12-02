@@ -93,3 +93,4 @@ node run.js
 | `checks-calm19b.js` | Capture page: blue Save evidence pack, Copy / Mark up / PDF / HTML in one row under "Or just one part", no trusted timestamp shown as an amber bar with each service folded, Fit the window / Real size on the preview |
 | `checks-risk.js` | Worth a look made rarer: a hidden owner alone does not count, news18.com-style names are fine, top 100,000 sites are never yellow, and the tag says why in a few words |
 | `checks-calm20.js` | The calm look, step 20: the tour walks all six menu items with today's page names, Find a setting finds Health and Help and about by their old names, and no hint or menu line names an old Settings page |
+| `checks-regnames.js` | Registration dates in folder names (2026-12-02): every common way of writing the date after "reg" is read, shoot date ranges are not, and the number and date come from the photo's folder or any folder above it |
