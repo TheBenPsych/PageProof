@@ -658,6 +658,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Pauses and cool-downs in the stats', 'Settings › How PageProof is doing now lists every time a search site had to rest: robot checks, "too many requests", a site that stopped giving results, the speed ladder slowing down, a site\'s daily limit and Keep searching breaks. Each one shows when it happened, how long it rested, how many searches ran before it and which speed you had picked. Save stats for Claude includes them too, so the pace can be tuned from your stats.'],
   ['Skip the photo being searched', 'Keep searching › Now has a Skip for now button under the photo being searched. It stops that photo\'s search and goes straight to the next one. The photo is not stopped for good: it stays in the line and is searched again about an hour later.'],
   ['Google\'s blank pages are no longer "nothing found"', 'When Google limits your internet connection it can send empty results pages instead of asking "are you a robot". PageProof now spots those, rests Google Lens for an hour and says why, instead of saying Lens "found nothing" and "may have changed its page". Your photos are not marked as having no copies.'],
   ['Keep in touch is in the daily backup', 'The daily Google Drive backup now includes Keep in touch (watched clients, check-ins, contact details and its settings), so moving to a new computer or restoring a backup brings it all back.'],
