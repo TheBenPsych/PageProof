@@ -1178,15 +1178,23 @@ async function bnPicData(url) {
   let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return { ok: true, type: b.type || 'image/jpeg', data: btoa(bin) };
 }
-if (api.alarms) api.alarms.onAlarm.addListener(a => { if (a.name === 'bnMorning') bnMorning().catch(e => console.warn('PageProof Breaking News:', e)); });
+if (api.alarms) api.alarms.onAlarm.addListener(a => { if (a.name === 'bnMorning' || a.name === 'bnRetry') bnMorning().catch(e => console.warn('PageProof Breaking News:', e)); });
+// Pick 3 (2026-12-02): a Breaking News day Google skipped (robot check) runs again after its rest.
+async function bnRetrySchedule() {
+  if (!api.alarms) return;
+  const b = (await api.storage.local.get('bnRetry')).bnRetry;
+  if (!b || !(b.at > 0)) { await api.alarms.clear('bnRetry'); return; }
+  api.alarms.create('bnRetry', { when: Math.max(Date.now() + 60000, b.at) });
+}
 api.storage.onChanged.addListener(ch => {
   if (ch.bnAuto) bnSchedule();
+  if (ch.bnRetry) bnRetrySchedule();
   if (ch.fcKeep) { fiftySchedule(); driveNudge(false); }
   if (ch.fcNeedsAllow) newBadge();
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); bnSchedule(); keepAlive(false); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); keepAlive(false); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }

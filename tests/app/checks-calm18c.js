@@ -67,7 +67,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     note: /Copies you marked Stolen are never deleted here/.test(document.getElementById('sxFree').textContent), lights: document.querySelectorAll('.sx-light').length,
   }));
   ok(sp.hash === '#health?tab=space' && sp.on === 'space' && sp.lights === 0, 'Space used opens as its own tab');
-  ok(/\d/.test(sp.num) && /(KB|MB|GB|bytes)/i.test(sp.num) && sp.parts === 5, 'It shows the big number and the five things the space is used for');
+  ok(/\d/.test(sp.num) && /(KB|MB|GB|bytes)/i.test(sp.num) && sp.parts === 6, 'It shows the big number and the six things the space is used for (Saved searches added 2026-12-02)');
   ok(sp.opts === 3 && sp.boxes === 3 && sp.btn && sp.note, 'Free up space: three tick boxes, the button waits for a tick, Stolen copies are never deleted');
   ok(/Settings and lists/.test(sp.guard), 'The settings store line is there');
 

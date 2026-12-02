@@ -580,8 +580,8 @@ function sxSpace() {
   ];
   const chosen = opts.filter(o => pick[o[0]] && o[2]), total = chosen.reduce((a, o) => a + o[3], 0);
   const pct = s.quota ? Math.min(100, s.used / s.quota * 100) : 0;
-  const COL = { kept: '#0067C0', pages: '#00818A', prev: '#8250DF', caps: '#C27C00', rest: '#8A8A8A' };
-  const count = { kept: ' (' + s.kept.n.toLocaleString() + ')', pages: ' (' + s.pages.n.toLocaleString() + ')', prev: ' (' + s.prev.n.toLocaleString() + ')', caps: ' (' + s.caps.n + ' of the 10 most recent)' };
+  const COL = { kept: '#0067C0', pages: '#00818A', prev: '#8250DF', caps: '#C27C00', srch: '#7C3AED', rest: '#8A8A8A' };
+  const count = { kept: ' (' + s.kept.n.toLocaleString() + ')', pages: ' (' + s.pages.n.toLocaleString() + ')', prev: ' (' + s.prev.n.toLocaleString() + ')', caps: ' (' + s.caps.n + ' of the 10 most recent)', srch: s.srch ? ' (' + s.srch.n.toLocaleString() + ' searches, ' + s.srch.big.toLocaleString() + ' of them big)' : '' };
   const g = s.guard || { u: {} }, unl = (api.runtime.getManifest().permissions || []).includes('unlimitedStorage');
   const fail = g.fail ? `<div class="kbar sx-bar bad" role="alert" id="stFail"><span class="ksq" style="--c:#C42B1C;width:28px;height:28px">${ic('warn', 16)}</span><div><b>Some changes could not be saved</b><span>${g.fail.n} times, last ${esc(new Date(g.fail.at).toLocaleString())}${g.fail.quota ? '. The browser said its storage is full. Free up space below.' : '.'}</span></div><span class="sp"></span><button class="btn kbtn" data-act="stfailok">Got it</button></div>` : '';
   return `${fail}<div class="sx-cols" id="storage">

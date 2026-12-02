@@ -332,7 +332,7 @@ const PP_NEWS = (() => {
         const k = linkKey(l.url), e = m.get(k) || { url: l.url, title: l.title || '', via: new Set(), for: new Set() };
         e.via.add(via); if (who) e.for.add(who); m.set(k, e);
       };
-      let robot = false;
+      let robot = false, gSkip = false;
       for (const cl of cls) {
         d.clients[cl.name] = { sites: cl.sites, arts: [], google: 0, list: 0, sugg: [] };
         for (const s of cl.sites) {
@@ -340,6 +340,7 @@ const PP_NEWS = (() => {
           r.now = 'Google: "' + cl.name + '" site:' + s; await save();
           const g = robot ? { links: [], resting: true } : await googleDay(cl, s, day);
           if (g.robot) robot = true;
+          if (g.resting || g.robot) gSkip = true;
           for (const l of g.links) addLink(s, l, 'google', cl.name);
           d.clients[cl.name].google += g.links.length;
           r.gDone++; await save();
@@ -355,6 +356,7 @@ const PP_NEWS = (() => {
         r.gDone++; await save();
       }
       if (robot) r.robot = true;
+      if (gSkip) r.gSkip = true;
       // 2. Read each article once, for every client on that site.
       r.step = 'read';
       r.total = [...links.values()].reduce((a, m) => a + m.size, 0); await save();
@@ -408,6 +410,18 @@ const PP_NEWS = (() => {
       if (r.why !== 'none') {
         d.end = r.end; d.ms = (d.ms || 0) + (r.end - r.start); d.robot = !!r.robot; d.stopped = r.why === 'stopped';
         d.done = opts.one ? !!old.done : !d.stopped;
+        // Pick 3 (Ben, 2026-12-02): Google was resting (robot check) for some of this day, so it was
+        // not really searched. The day stays "to do" and runs again by itself once Google's rest is
+        // over (background alarm bnRetry), keeping everything found so far. At most 3 tries a day.
+        if (!opts.one && !d.stopped && r.gSkip) {
+          d.gTries = (old.gTries || 0) + 1;
+          if (d.gTries < 3) {
+            d.done = false;
+            const until = ((await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {}).google || 0;
+            d.retryAt = Math.max(until, Date.now()) + 2 * 60000;
+            await api.storage.local.set({ bnRetry: { at: d.retryAt, day } }).catch(() => {});
+          } else { d.retryAt = 0; d.gGaveUp = true; }
+        } else if (!opts.one && !d.stopped) { d.retryAt = 0; d.gGaveUp = false; }
         // Bug check 2026-12-02: "Search again" used to start the day from nothing, so your
         // answers (New / Pool / Recycled / Not hers, file names, descriptions, Saved, skipped
         // articles) were lost, and anything marked Entered while it ran was overwritten.
