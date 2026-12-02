@@ -138,7 +138,7 @@ const PP_SYNC = (() => {
   const slim = o => { if (!o || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) if (!(typeof v === 'string' && v.startsWith('data:'))) r[k] = v; return r; };
   async function snapshot() {
     await RS_LISTS.load();
-    const st = await api.storage.local.get(['log', 'fcReports', 'ppTeamMine', 'ppTeamSkip', 'ppTeamRes']);
+    const st = await api.storage.local.get(['log', 'fcReports', 'ppTeamMine', 'ppTeamSkip', 'ppTeamRes', 'ppTouch']);
     const copies = (await FC.DB.all('copies')).map(slim);
     const settings = await FC.settingsSnapshot();
     const log = (st.log || []).map(slim);
@@ -147,6 +147,7 @@ const PP_SYNC = (() => {
       counts: { copies: copies.length, stolen: copies.filter(c => c.status === 'stolen').length, hidden: RS_LISTS.hidden.length, allowed: RS_LISTS.allowed.length, rejected: RS_REJECT.items.length, clients: (settings.clients || []).length, captures: log.length },
       settings, copies, lists: { hidden: RS_LISTS.hidden, allowed: RS_LISTS.allowed }, rejected: RS_REJECT.items, log, reports: st.fcReports || [],
       team: { mine: st.ppTeamMine || null, skip: st.ppTeamSkip || [], resolved: st.ppTeamRes || null },
+      touch: st.ppTouch || null,   // Keep in touch: watched clients, check-ins, contacts, its settings
     };
   }
   async function counts() {
@@ -247,6 +248,16 @@ const PP_SYNC = (() => {
     if (Array.isArray(t.skip)) ch.ppTeamSkip = t.skip.map(str).filter(Boolean);
     if (t.mine && typeof t.mine === 'object' && !(await get('ppTeamMine'))) ch.ppTeamMine = t.mine;
     await set(ch);
+    // Keep in touch: nothing here is lost. Clients: the newest change wins; check-ins are joined;
+    // its settings come back only if this browser has none yet.
+    const k = j.touch;
+    if (k && typeof k === 'object') {
+      const here = (await get('ppTouch')) || {}, cl = { ...(here.clients || {}) };
+      for (const [n, v] of Object.entries(k.clients || {})) if (v && typeof v === 'object' && (!cl[n] || String(v.at || '') > String(cl[n].at || ''))) cl[n] = v;
+      const ids = new Set((here.checks || []).map(x => x.id));
+      const checks = (here.checks || []).concat((Array.isArray(k.checks) ? k.checks : []).filter(x => x && typeof x === 'object' && x.id && !ids.has(x.id))).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-2000);
+      await set({ ppTouch: { clients: cl, checks, set: here.set && Object.keys(here.set).length ? here.set : (k.set && typeof k.set === 'object' ? k.set : {}) }, ppTouchDirty: true });
+    }
     FC.backupCopiesSoon(); FC.backupSoon(true);
     await set({ fcChanged: { what: 'restore', at: Date.now() }, ppRestoredAt: Date.now() });
     return { copies: copies.length, before: !empty };
