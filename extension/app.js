@@ -1344,6 +1344,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   FC.mergeSamePages().then(n => { if (n) { toast(plural(n, 'copy was', 'copies were') + ' the same page as another copy (phone version or tracking bits on the address), so they are now one row each.'); render(true); } }).catch(e => console.warn('PageProof: same pages', e));
   // Once: TIFF and HEIC photos skipped before PageProof could read them go back to the line.
   FC.rawOnce().then(n => { if (n) { toast(plural(n, 'TIFF or HEIC photo goes', 'TIFF and HEIC photos go') + ' to the line. PageProof now reads these itself (read only, nothing in Drive changes).'); render(true); } }).catch(e => console.warn('PageProof: TIFF and HEIC photos', e));
+  FC.rumbleToSocial().then(n => { if (n) { toast(plural(n, 'Rumble copy moved', 'Rumble copies moved') + ' to the Social media tab.'); render(true); } }).catch(e => console.warn('PageProof: Rumble to social', e));
   FC.dropDotMatches().then(n => { if (n) { toast(plural(n, 'wrong match was', 'wrong matches were') + ' moved to Removed (the photo check had scored them too high). Put back is still there.'); render(true); } }).catch(e => console.warn('PageProof: wrong matches', e));
 });
 

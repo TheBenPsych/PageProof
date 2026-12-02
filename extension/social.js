@@ -11,6 +11,7 @@ const PP_SOCIAL = (() => {
   // 4.25.0: the team lead's fixed list. ONLY these platforms count as social media (14: Reddit was taken
   // out because it is a forum, and the team lead never pursues forums; Pinterest and Substack were taken
   // out on 2026-12-02 as not worth it. Their links are dropped entirely, see RS_FORUM in rs-store.js).
+  // Rumble joined on 2026-12-02, so the list is 15 again.
   // Every other site (Naver Blog, note, Twitch, Quora, Medium, Flickr, chat apps...) is a normal website.
   const SITES = {
     'youtube.com': ['YouTube', 'YT', '#C22222'], 'youtu.be': ['YouTube', 'YT', '#C22222'], 'youtube-nocookie.com': ['YouTube', 'YT', '#C22222'],
@@ -27,6 +28,8 @@ const PP_SOCIAL = (() => {
     'truthsocial.com': ['Truth Social', 'TS', '#3F4FA8'],
     'vimeo.com': ['Vimeo', 'VI', '#1A7FB0'],
     'behance.net': ['Behance', 'BE', '#1F4FCF'],
+    // 2026-12-02: Rumble added (the team lead's ask). Accounts are channels: rumble.com/c/name or /user/name.
+    'rumble.com': ['Rumble', 'RU', '#4A7F12'],
   };
   // Nextdoor has one site per country (nextdoor.co.uk); Tumblr has one sub-site per blog.
   const SITE_RX = [[/(^|\.)nextdoor\.(com?\.)?[a-z]{2,3}$/, 'nextdoor.com'], [/(^|\.)tumblr\.com$/, 'tumblr.com']];
@@ -185,7 +188,7 @@ const PP_SOCIAL = (() => {
       const d = listed(siteOfCopy) || siteOfCopy;
       const name = t.replace(/^@/, '');
       const shape = { 'tiktok.com': '@', 'threads.net': '@', 'youtube.com': '@', 'bsky.app': 'profile/@' }[d];
-      t = 'https://' + d + '/' + (shape ? shape.replace('@', '') + '@' : d === 'reddit.com' ? 'user/' : '') + name;
+      t = 'https://' + d + '/' + (shape ? shape.replace('@', '') + '@' : d === 'reddit.com' ? 'user/' : d === 'rumble.com' ? 'c/' : '') + name;
     }
     if (!/^[a-z]+:\/\//i.test(t)) t = 'https://' + t;
     return fromUrl(t);
@@ -205,6 +208,8 @@ const PP_SOCIAL = (() => {
     'vimeo.com': u => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(u),
     'dailymotion.com': u => 'https://www.dailymotion.com/services/oembed?url=' + encodeURIComponent(u),
     'bsky.app': u => 'https://embed.bsky.app/oembed?url=' + encodeURIComponent(u),
+    // A Rumble video page (rumble.com/v6abc-title.html) does not show its channel; this answers with it.
+    'rumble.com': u => 'https://rumble.com/api/Media/oembed.json?url=' + encodeURIComponent(u),
   };
   async function get(url, ms = 12000) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
@@ -216,7 +221,7 @@ const PP_SOCIAL = (() => {
   }
   const strip = html => String(html || '').replace(/<a [^>]*>(pic\.twitter\.com|https?:)[^<]*<\/a>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&mdash;.*$/s, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
   // The site's public "who posted this" answer. Works without signing in for TikTok, YouTube,
-  // X, Tumblr, Flickr, Vimeo, Dailymotion and Bluesky (not Instagram or
+  // X, Tumblr, Flickr, Vimeo, Dailymotion, Bluesky and Rumble (not Instagram or
   // Facebook: theirs needs a business app key).
   async function publicInfo(url) {
     const d = listed(host(url));
