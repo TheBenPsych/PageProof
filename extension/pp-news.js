@@ -4,8 +4,8 @@
 // (Client View › BN URLS › Add URLs), with a "No Image Found" row on days with nothing.
 //
 // PP_NEWS does the searching and keeps each day's results. The page is ui/pp-news.js.
-//  - Two ways in for each client and site: Google with the date set to that day ("Name" site:x),
-//    and the news site's own list of that day's articles (its sitemap). An article either finds
+//  - For each client and site: Google with the date set to that day ("Name" site:x). (The news
+//    site's own list of the day, its sitemap, is off since 2026-12-02: too slow.) An article found
 //    is read once (without your cookies, at the calm page pace), for every client on that site.
 //  - In each article: the pictures whose caption carries the client's credit, the biggest copy
 //    of each, POOL in the caption, the published date (other days are left out), a hint when the
@@ -47,7 +47,7 @@ const PP_NEWS = (() => {
   //   weekdays, who, known: { linkKey: 1 }, lastEntered 'YYYY-MM-DD', suggest: { text: n }, no: [text] } } }
   async function cfg() {
     const c = (await FC.meta.get('bnCfg')) || {};
-    return { auto: c.auto !== false, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '07:00', proof: c.proof !== false, soon: c.soon !== false, portalHost: c.portalHost || '', clients: c.clients || {} };
+    return { lists: c.lists === true, auto: c.auto !== false, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '07:00', proof: c.proof !== false, soon: c.soon !== false, portalHost: c.portalHost || '', clients: c.clients || {} };
   }
   async function setCfg(c) {
     await FC.meta.set('bnCfg', c); FC.touch('bn');
@@ -195,7 +195,8 @@ const PP_NEWS = (() => {
       try {
         tab = await PP_SOCIAL.openQuiet(googleUrl('"' + cl.name + '" site:' + site, day, p * 10));
         await new Promise(r => setTimeout(r, 1200));
-        const [r] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] });
+        // A time limit (bug check 2026-12-02): a results tab that never answers no longer holds the whole morning search.
+        const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] }), 90000);
         res = r && r.result;
       } catch (e) { res = null; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
       stat('bn.google');
@@ -277,13 +278,24 @@ const PP_NEWS = (() => {
   async function stop() { if (RUN && !RUN.end) RUN.stop = true; await api.storage.local.set({ [STOP_KEY]: Date.now() }).catch(() => {}); }
   const stopAsked = async r => r.stop || (((await api.storage.local.get(STOP_KEY).catch(() => ({})))[STOP_KEY] || 0) > r.start && (r.stop = true));
   const dueFor = (cl, day) => cl.on && cl.sites.length && !(cl.weekdays && weekend(day));
+  // Speed (bug check 2026-12-02): only that client's photos are read for the hint, not the whole
+  // library (85,000 photos on a big Drive), and kept for 10 minutes.
+  const LOOKS_BY = new Map();
+  async function clientLooks(client) {
+    const m = LOOKS_BY.get(client);
+    if (m && Date.now() - m.at < 10 * 60000) return m.list;
+    const list = [];
+    for (const p of await FC.DB.by('photos', 'client', client)) if (p.look && !p.gone && p.look.length === 16) list.push({ id: p.id, client: p.client || '', a: parseInt(p.look.slice(0, 8), 16) >>> 0, b: parseInt(p.look.slice(8), 16) >>> 0 });
+    LOOKS_BY.set(client, { at: Date.now(), list });
+    return list;
+  }
   // Recycled hint: the nearest of that client's photos to this picture's look.
   async function hintFor(img, client) {
     try {
       const blob = await get(img, 'blob', 15000);
       if (!blob || blob.size < 3000) return null;
       const look = await FC.lookHash(blob);
-      const hit = PP_WATCH.nearest(await PP_WATCH.looks(), look, client);
+      const hit = PP_WATCH.nearest(await clientLooks(client), look, client);
       if (!hit) return null;
       const p = await FC.DB.get('photos', hit.photo);
       if (!p) return null;
@@ -309,7 +321,11 @@ const PP_NEWS = (() => {
       // 1. Links: Google per client and site, the site's own list per site.
       const bySite = new Map();
       for (const cl of cls) for (const s of cl.sites) { if (!bySite.has(s)) bySite.set(s, []); bySite.get(s).push(cl); }
-      r.gTotal = cls.reduce((a, cl) => a + cl.sites.length, 0) + bySite.size;
+      // Ben 2026-12-02: reading each news site's whole list of the day (250 NY Post articles
+      // after Google was done) took far too long for what it added, and Google is consistent
+      // enough. So it is off: only Google's results are read. (bnCfg.lists = true brings it back.)
+      const useLists = !!c.lists;
+      r.gTotal = cls.reduce((a, cl) => a + cl.sites.length, 0) + (useLists ? bySite.size : 0);
       const links = new Map();        // site -> Map(key -> { url, title, via:Set, for:Set(client) })
       const addLink = (site, l, via, who) => {
         const m = links.get(site) || new Map(); links.set(site, m);
@@ -329,7 +345,7 @@ const PP_NEWS = (() => {
           r.gDone++; await save();
         }
       }
-      for (const s of bySite.keys()) {
+      for (const s of useLists ? bySite.keys() : []) {
         if (await stopAsked(r)) break;
         r.now = s + ': the day\'s list of articles'; await save();
         let list = [];
@@ -392,12 +408,41 @@ const PP_NEWS = (() => {
       if (r.why !== 'none') {
         d.end = r.end; d.ms = (d.ms || 0) + (r.end - r.start); d.robot = !!r.robot; d.stopped = r.why === 'stopped';
         d.done = opts.one ? !!old.done : !d.stopped;
+        // Bug check 2026-12-02: "Search again" used to start the day from nothing, so your
+        // answers (New / Pool / Recycled / Not hers, file names, descriptions, Saved, skipped
+        // articles) were lost, and anything marked Entered while it ran was overwritten.
+        // Now the day as it is right now is read again and kept, with the new finds added.
+        try { keepReview(d, (await getDay(day)) || old, opts.one); } catch (e) { console.warn('PageProof Breaking News keep answers:', e); }
         await putDay(d);
       }
       await save();
       stat('bn.run'); if (typeof PP_STATS !== 'undefined') PP_STATS.time('bn.run', r.end - r.start);
     }
     return r;
+  }
+
+  // What you already did on a day stays when it is searched again: your answers on each article
+  // and picture, Entered marks, and articles found before that this search did not find again
+  // (a stopped search, or Google resting). Clients this search did not cover keep their rows.
+  function keepReview(d, cur, one) {
+    if (!cur) return;
+    d.entered = { ...(d.entered || {}), ...(cur.entered || {}) };
+    for (const [n, was] of Object.entries(cur.clients || {})) {
+      const x = d.clients[n];
+      if (!x || (one && n !== one)) { d.clients[n] = was; continue; }
+      const prev = new Map((was.arts || []).map(a => [a.key, a]));
+      for (const a of x.arts || []) {
+        const p = prev.get(a.key); if (!p) continue;
+        prev.delete(a.key);
+        for (const f of ['saved', 'savedAt', 'proof', 'subject']) if (p[f] != null) a[f] = p[f];
+        if (p.status && p.status !== 'look') a.status = p.status;
+        const pics = new Map((p.pics || []).map(q => [linkKey(q.img), q]));
+        for (const q of a.pics || []) { const o = pics.get(linkKey(q.img)); if (o) { q.status = o.status; q.file = o.file; q.desc = o.desc; if (o.hint && !q.hint) q.hint = o.hint; } }
+      }
+      for (const p of prev.values()) x.arts.push(p);
+      if (!x.sugg || !x.sugg.length) x.sugg = was.sugg || [];
+    }
+    for (const l of cur.left || []) if (!(d.left || (d.left = [])).some(m => linkKey(m.url) === linkKey(l.url))) d.left.push(l);
   }
 
   // ---------------------------------------------------------------- the morning run and catching up
@@ -542,6 +587,6 @@ const PP_NEWS = (() => {
 
   return { DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
     subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
-    missing, autoRun, autoDue, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
+    missing, autoRun, autoDue, keepReview, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
 })();
 if (typeof module !== 'undefined') module.exports = PP_NEWS;
