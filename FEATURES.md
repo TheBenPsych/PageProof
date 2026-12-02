@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.105.0** (2 Dec 2026).
+Last updated: version **4.105.1** (2 Dec 2026).
 
 ---
 
@@ -545,3 +545,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.103.2 | 1 Dec | Fix: Copies from one site all show |
 | 4.104 | 2 Dec | Keep in touch: quiet clients on Home, monthly check-in, rhythm per client |
 | 4.105 | 2 Dec | Page walk: Home client lines, menu headings, Compact rows, zoom lens, How it works folds, Health list |
+| 4.105.1 | 2 Dec | Fix: Menu headings stand out |
