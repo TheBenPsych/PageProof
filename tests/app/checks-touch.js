@@ -164,6 +164,20 @@ const shot = (pg, n) => (process.env.SHOT_DIR ? pg.screenshot({ path: process.en
   const off = await page.evaluate(async () => (await PP_TOUCH.all()).due.length);
   ok(off === 0, 'Settings can switch it off');
 
+  // 10c) Ben: everything is kept. The daily backup carries Keep in touch, and restoring it on a
+  //     fresh browser brings back watched clients, check-ins, contacts and settings.
+  const bk = await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory(), my = await root.getDirectoryHandle('My Drive', { create: true });
+    await RS_DB.put('handles', 'bkDir', await my.getDirectoryHandle('PageProof Backup', { create: true }));
+    const snap = await PP_SYNC.snapshot();
+    const before = (await chrome.storage.local.get('ppTouch')).ppTouch;
+    await chrome.storage.local.remove(['ppTouch', 'ppTouchTeam']);
+    await PP_SYNC.restore(JSON.parse(JSON.stringify(snap)));
+    const after = (await chrome.storage.local.get('ppTouch')).ppTouch || {};
+    return { inSnap: !!(snap.touch && snap.touch.clients), clients: Object.keys(after.clients || {}).length === Object.keys(before.clients).length, checks: (after.checks || []).length === before.checks.length, contact: ((after.clients || {})['Client A Media'] || {}).contact, talk: (after.set || {}).talk };
+  });
+  ok(bk.inSnap && bk.clients && bk.checks && bk.contact && bk.contact.email === 'jordan@example.com' && bk.talk === 0, 'the backup carries Keep in touch and a restore brings it all back: ' + JSON.stringify(bk));
+
   // 11) Pop-up: "Clients gone quiet" row opens Home's list.
   const sp = await ctx.newPage(); await sp.setViewportSize({ width: 400, height: 760 });
   sp.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });

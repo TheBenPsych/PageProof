@@ -495,9 +495,24 @@ api.storage.onChanged.addListener(ch => {
     // photo took to start, so Resume looked like it had done nothing.
     else { S.held = null; status('waiting', 'Carrying on where it stopped…'); bgNext(); }
   }
+  // Skip (Keep searching › Now): the photo being searched stops and the line moves straight on.
+  // FC.next leaves it out for an hour; it is still due, so it comes back after that.
+  if (ch.fcSkipLater && ch.fcSkipLater.newValue) skipNow(ch.fcSkipLater.newValue);
   if (ch.fcAcctRead) { S.acct = ch.fcAcctRead.newValue; if (S.lastSt && !S.ticking) status(S.lastSt.state, S.lastText, S.lastExtra || {}); }
   if (ch.fcKeep || ch.fcPause) tick();
 });
+async function skipNow(g) {
+  const now = Date.now(), hit = S.jobs.filter(j => g[j.photoId] > now);
+  if (!hit.length) return;
+  for (const j of hit) {
+    await stopJob('skipped for now', j);
+    S.skip.delete(j.photoId);
+    // Its lane is free at once, so the next photo starts straight away (not after the pace's wait).
+    if (j.engines.includes('google')) S.lastG = 0; else S.lastF = 0;
+  }
+  await status(S.jobs.length ? 'running' : 'waiting', 'Skipped ' + hit.map(j => j.current.name).join(', ') + ' for now. It comes back later. Starting the next photo…', { current: firstCurrent() });
+  tick();
+}
 // Every hour the line is worked out again from scratch.
 // The "every photo once" count is redone too, so Home and the client-finished note stay fresh.
 setInterval(() => { FC.resetQueue(); S.skip = new Set(S.jobs.map(j => j.photoId)); FC.coverage().catch(() => {}); }, 3600000);

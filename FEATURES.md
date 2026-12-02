@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.106.0** (2 Dec 2026).
+Last updated: version **4.107.0** (2 Dec 2026).
 
 ---
 
@@ -159,6 +159,7 @@ Last updated: version **4.106.0** (2 Dec 2026).
 - **Client rhythm.** Each watched client's page shows photos and shoot days published per month for the last 12 months, and a history card with check-ins and contact details. Optional: quiet after twice their usual gap. (4.104)
 - **More dates in file names.** Dates like 11302026, 20261130, 07.07.2020, 7-7-20 and 2020-07-07 are read (also for the damages check). Camera numbers and dates in the future are ignored. (4.104)
 - **Check in even when they send work.** During the monthly check-in week, Keep in touch also lists watched clients nobody has reached out to for 30 days (Settings: 30, 45, 60, 90 days or Off), under "Time for a check-in" in the panel and on their page, with Reached out and Snooze. (4.106)
+- **Skip for now.** Keep searching › Now: skip the photo being searched and go straight to the next one. It comes back about an hour later (Stop searching this photo is still the for-good choice). (4.107)
 
 ## 5. Review the copies found
 
@@ -339,6 +340,8 @@ Last updated: version **4.106.0** (2 Dec 2026).
 - **"Drive needs one click" clears itself.** Once a PageProof page reads Google Drive, the pop-up, Health and Keep searching stop asking for Allow. (4.101.1)
 - **Team folder pick fixed.** My Drive, a shortcut or a PageProof Team shared drive can be picked; folders inside the photos drives are still refused. Team lists shows the folder with Change folder. (4.101.2)
 - **Google Drive comes first in setup.** Install Google Drive for desktop is step 3, before any Drive folder is picked, with a "Check that Drive is installed" button that says "Install Google Drive first" when it isn't there. (4.101.5)
+- **Keep in touch in the backup.** Watched clients, check-ins, contacts and Keep in touch settings are in the daily backup; a restore joins them with what is already there. (4.106.1)
+- **Google's blank pages spotted.** A blank Google results page means Google is limiting your connection: Lens rests an hour, and the photo is not marked "nothing found". (4.106.2)
 
 ---
 
@@ -548,3 +551,6 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.105 | 2 Dec | Page walk: Home client lines, menu headings, Compact rows, zoom lens, How it works folds, Health list |
 | 4.105.1 | 2 Dec | Fix: Menu headings stand out |
 | 4.106 | 2 Dec | Monthly check-in also lists clients nobody has spoken with lately |
+| 4.106.1 | 2 Dec | Fix: Keep in touch is in the daily backup |
+| 4.106.2 | 2 Dec | Fix: Google's blank pages spotted as limiting, not "nothing found" |
+| 4.107 | 2 Dec | Skip for now on the photo being searched |

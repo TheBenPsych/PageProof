@@ -74,7 +74,7 @@ const PP_STATS = (() => {
     } catch (e) { return null; }
   }
   // A pause. kind: robot (rested after an "are you a robot" check), robotAsk (a search you watch
-  // waited for you to tick the box), zeros / noAnswer (found nothing or no answer many times in a
+  // waited for you to tick the box), blank (Google sent a blank page: limiting), zeros / noAnswer (found nothing or no answer many times in a
   // row: rested as broken), slower (the speed ladder stepped down), 429 (too many requests),
   // guard (a website's robot guard or "access denied"), dayCap (the day's limit for that site),
   // or a Keep searching break (busy, using, offline, resting, allow, paused).

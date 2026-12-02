@@ -380,6 +380,7 @@
 .keng.big{width:36px;height:36px;border-radius:8px;font-size:16px}
 .keng.ig{background:linear-gradient(45deg,#F09433,#DC2743 50%,#BC1888)}.keng.fb{background:#1877F2;font-size:20px}.keng.x{background:#111;outline:1px solid #555}.keng.tt{background:#111;font-size:12px}
 .keng.g{background:#1A73E8}.keng.y{background:#E0301E}.keng.b{background:#00809D}
+.kskip{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kmeta{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:14.5px;margin-top:6px}
 .kmeta span{display:flex;align-items:center;gap:8px}
 .kmeta svg{color:var(--faint)}
