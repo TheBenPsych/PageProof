@@ -159,7 +159,7 @@ function timeSlowest(t) {
 // ---------------------------------------------------------------- how much room PageProof takes
 // Measured only when this page is open (it reads every stored picture's size, which takes a
 // moment on a big list). Copies marked Stolen are never offered for clearing.
-const STORE_PARTS = [['kept', 'Kept copies of their pictures', '#2563EB'], ['pages', 'Pictures of their pages', '#0EA5E9'], ['prev', 'Preview pictures', '#93C5FD'], ['caps', 'Captures waiting in the browser', '#15803D'], ['rest', 'Lists and settings', '#94A3B8']];
+const STORE_PARTS = [['kept', 'Kept copies of their pictures', '#2563EB'], ['pages', 'Pictures of their pages', '#0EA5E9'], ['prev', 'Preview pictures', '#93C5FD'], ['caps', 'Captures waiting in the browser', '#15803D'], ['srch', 'Saved searches (your photo\'s search copy and the results)', '#7C3AED'], ['rest', 'Lists and settings', '#94A3B8']];
 const sizeText = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n ? '1 KB' : '0 KB';
 async function ppStorage() {
   const [kept, pages, prev, est, capKeys] = await Promise.all([FC.kept.stats(), FC.pages.stats(), FC.pics.stats(), navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => ({})) : {}, PP_DB.keys().catch(() => [])]);
@@ -172,6 +172,17 @@ async function ppStorage() {
     caps.n++; caps.bytes += b;
     if (new Date(rec.time).getTime() < dayAgo) { caps.old.push(k); caps.oldBytes += b; }
   }
+  // Pick 1 (bug check 3, 2026-12-02): saved searches. Each keeps a 2000-pixel copy of every photo
+  // it searched, plus the results with their small pictures (All searches keeps big searches 90 days).
+  const srch = { n: 0, bytes: 0, pics: 0, big: 0 };
+  try {
+    for (const j of await RS_DB.all('jobs')) {
+      if (!j || !j.id) continue;
+      srch.n++; if (!(j.kind === 'keep' && (j.pics || []).length <= 1)) srch.big++;
+      for (const p of [...(j.pics || []), ...(j.alike || [])]) if (p && p.blob && p.blob.size) { srch.bytes += p.blob.size; srch.pics++; }
+      try { srch.bytes += JSON.stringify(j, (k, v) => (v instanceof Blob ? undefined : v)).length; } catch (e) { /* counted without its text */ }
+    }
+  } catch (e) { /* not measured */ }
   // What may be cleared: only things that belong to copies you did NOT mark Stolen.
   const ids = [...new Set([...kept.ids, ...pages.ids])];
   const recs = await FC.DB.getMany('copies', ids);
@@ -184,10 +195,10 @@ async function ppStorage() {
     if (['licensed', 'removed', 'gone'].includes(st)) { ans.pages.push(id); ans.bytes += b; }
     else if (st !== 'stolen' && at && at < cut) { old.pages.push(id); old.bytes += b; }
   }
-  const known = kept.bytes + pages.bytes + prev.bytes + caps.bytes;
+  const known = kept.bytes + pages.bytes + prev.bytes + caps.bytes + srch.bytes;
   const used = Math.max(est.usage || 0, known);
   const guard = typeof PP_GUARD !== 'undefined' ? { u: await PP_GUARD.usage().catch(() => ({})), fail: await PP_GUARD.lastFail().catch(() => null) } : { u: {}, fail: null };
-  return { guard, kept, pages, prev, caps, ans, old, used, quota: est.quota || 0, sizes: { kept: kept.bytes, pages: pages.bytes, prev: prev.bytes, caps: caps.bytes, rest: Math.max(0, used - known) }, at: Date.now() };
+  return { guard, kept, pages, prev, caps, srch, ans, old, used, quota: est.quota || 0, sizes: { kept: kept.bytes, pages: pages.bytes, prev: prev.bytes, caps: caps.bytes, srch: srch.bytes, rest: Math.max(0, used - known) }, at: Date.now() };
 }
 // The Space used tab itself is drawn in ui/pp-settings.js (sxSpace).
 

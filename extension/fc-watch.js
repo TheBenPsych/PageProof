@@ -28,11 +28,24 @@ const PP_WATCH = (() => {
 
   // ---------------------------------------------------------------- looks of your photos
   // Kept as two 32-bit numbers each, so a whole library compares fast.
+  // Pick 4 (Ben, 2026-12-02): faster. Watching (any client) uses the fingerprint list the Whole
+  // library check already keeps (FC.libLooks: two number arrays, shared by every page), instead of
+  // reading all the photo records every 10 minutes. A credit search (one client) reads only that
+  // client's photos. Kept for 10 minutes.
   let LOOKS = null;
-  async function looks() {
+  const BY = new Map();
+  const toList = ps => ps.filter(p => p.look && !p.gone && p.look.length === 16).map(p => ({ id: p.id, client: p.client || '', a: parseInt(p.look.slice(0, 8), 16) >>> 0, b: parseInt(p.look.slice(8), 16) >>> 0 }));
+  async function looks(client) {
+    if (client) {
+      const m = BY.get(client);
+      if (m && Date.now() - m.at < 10 * 60000) return m.list;
+      const list = toList(await FC.DB.by('photos', 'client', client));
+      BY.set(client, { at: Date.now(), list });
+      return list;
+    }
     if (LOOKS && Date.now() - LOOKS.at < 10 * 60000) return LOOKS.list;
-    const list = [];
-    for (const p of await FC.DB.all('photos')) if (p.look && !p.gone && p.look.length === 16) list.push({ id: p.id, client: p.client || '', a: parseInt(p.look.slice(0, 8), 16) >>> 0, b: parseInt(p.look.slice(8), 16) >>> 0 });
+    let list;
+    try { const L = await FC.libLooks(); list = { lib: true, a: L.a, b: L.b, ids: L.ids }; } catch (e) { list = toList(await FC.DB.all('photos')); }
     LOOKS = { at: Date.now(), list };
     return list;
   }
@@ -41,6 +54,11 @@ const PP_WATCH = (() => {
   function nearest(list, look, client) {
     const a = parseInt(look.slice(0, 8), 16) >>> 0, b = parseInt(look.slice(8), 16) >>> 0;
     let best = null, bd = 99;
+    if (list && list.lib) {          // the whole library's kept fingerprint list (no client filter needed)
+      let bi = -1;
+      for (let i = 0; i < list.ids.length; i++) { const d = bits((list.a[i] ^ a) >>> 0) + bits((list.b[i] ^ b) >>> 0); if (d < bd) { bd = d; bi = i; if (!d) break; } }
+      return bi >= 0 && bd <= CLOSE ? { photo: list.ids[bi], dist: bd } : null;
+    }
     for (const p of list) {
       if (client && p.client !== client) continue;
       const d = bits((p.a ^ a) >>> 0) + bits((p.b ^ b) >>> 0);
@@ -243,7 +261,7 @@ const PP_WATCH = (() => {
     stat('credit.page');
     let html;
     try { html = await get(q.url, 'text', 15000); } catch (e) { stat('credit.pageFail'); return 'fail'; }
-    const list = await looks();
+    const list = await looks(q.client);
     const pics = FC_RULES.pagePics(html, q.url).slice(0, 8);
     let found = 0, known = 0;
     for (const { img } of pics) {
@@ -822,6 +840,6 @@ const PP_WATCH = (() => {
     } finally { busy = false; }
   }
 
-  return { articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; } };
+  return { articleDay, photoDay, creditFull, DEFAULT_WORDS, usualWords, quoteWord, wordStats, creditStop, ENGINES, ENG_NAME, creditRun, resumeRun, runInfo, runActive, live: () => RUN, creditCfg, setCreditCfg, creditState, wordsFor, creditStep, creditNow, readResultsInTab, readFeed, findFeed, watchList, watchAdd, watchOff, watchNow, watchDrop, watchStop, watchStep, watchCfg, setWatchList, listCount, turnOf, TURN_DAYS, TURN_POSTS, TURN_NAME, slot, slotAdd, slotInfo, slotOK, setWatchCap, step, nearest, looks, dropLooks: () => { LOOKS = null; BY.clear(); } };
 })();
 if (typeof module !== 'undefined') module.exports = PP_WATCH;
