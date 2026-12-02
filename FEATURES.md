@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.111.0** (2 Dec 2026).
+Last updated: version **4.112.0** (2 Dec 2026).
 
 ---
 
@@ -166,6 +166,7 @@ Last updated: version **4.111.0** (2 Dec 2026).
 - **Pinterest and Substack never show.** Like Reddit, every Pinterest link (pinterest.com and its country sites, pin.it, pinimg.com pictures) and every Substack link (substack.com and its blogs) is dropped from searches, and older copies from them stay off Copies found. Stolen ones stay. (4.109.6)
 - **Breaking News reads Google only.** The news sites' own lists of the day are no longer read (too slow), and Search again keeps everything you already answered. (4.110.2)
 - **Their page must show the photo.** When the picture lives on another website, the copy's page is read once and kept only if the photo is on it; "Page not found" pages are thrown out (Page gone tag for older copies). (4.111)
+- **Breaking News tries again.** A day Google skipped after a robot check stays "to do" and runs again by itself after Google's rest (at most 3 tries). (4.112)
 
 ## 5. Review the copies found
 
@@ -353,6 +354,7 @@ Last updated: version **4.111.0** (2 Dec 2026).
 - **Google's coded links read.** When Google hides its results behind coded links, PageProof reads the real pages from Google's own page details, or asks Google where each link goes. (4.109.4)
 - **Search site changes spotted early.** A daily check with a famous test photo, results pages that can't be read flagged after 2 photos, and a copy of the page saved in Documents › PageProof › problems. (4.110)
 - **A page that answers "not found" is not a copy.** A 404 or 410 page found during a search is thrown out instead of kept as a Maybe. (4.111)
+- **Saved searches in Space used.** Settings › Space used shows how much room saved searches take. (4.112)
 
 ---
 
@@ -577,3 +579,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.110.1 | 2 Dec | Fix: Evidence reports save just the PDF (no timestamps zip) |
 | 4.110.2 | 2 Dec | Fix: Breaking News: Google only, Search again keeps your answers, Google link lookups can't get stuck |
 | 4.111 | 2 Dec | Pages that answer "not found" are no longer kept as copies; Gone pages and pages without the photo weeded out; adult, dangerous and gambling site lists |
+| 4.112 | 2 Dec | Space used shows Saved searches; Breaking News re-runs a day Google skipped; faster Watching checks |
