@@ -658,6 +658,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Google Lens results read again', 'Google started hiding every result behind a coded link, so PageProof read nothing off Google pages full of results and rested Google Lens as "found nothing". PageProof now reads each result\'s page, title and full-size picture from Google\'s own page details, and works out any coded link by asking Google where it goes (the website itself is not opened). Credit search and Breaking News read Google\'s coded links too.'],
   ['Reinstalling keeps your ticked client folders', 'After a reinstall, picking the same top photos folder again now keeps the client folders brought back from your backup, instead of starting the ticks over.'],
   ['Google Lens tabs opened the way Google expects', 'PageProof now moves between Google\'s Exact matches and Visual matches using Google\'s own tab links, like you do by hand. When Google still gives no links, Copy details for support (Settings › Is everything working) lists what those pages looked like (counts only), so the cause can be found.'],
   ['Google Drive download link goes straight to the installer', 'The "Install Google Drive for desktop" step in first-time setup (and the moving-computers and help steps) now links to Google\'s Drive for desktop download page, which has the download button and doesn\'t ask you to sign in to Google first.'],
