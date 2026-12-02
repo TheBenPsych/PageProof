@@ -4,6 +4,12 @@
 //     phishing lists, about once a week
 //   - URLhaus by abuse.ch: sites spreading malware right now, about once a day
 //   - OpenPhish (free feed): phishing pages right now, about once a day
+//   2026-12-02 (Ben's picks 5, 6, 7):
+//   - The Block List Project (porn) and HaGeZi NSFW: adult sites, once a week
+//   - HaGeZi Threat Intelligence Feeds (medium): scam, phishing, malware and fake sites, every 3 days
+//   - UT1 (Universite Toulouse Capitole) gambling and dating lists (via the GitHub copy at
+//     github.com/olbat/ut1-blacklists), once a week. UT1's own adult list is 4.6 million sites,
+//     too big for a browser, so the two adult lists above cover that.
 // A site on one of them gets a red tag on its copies ("Known piracy site", ...) and counts as a
 // Suspicious site. Big shared platforms (Blogger, Google Sites ...) are only flagged by their exact
 // address, never as a whole.
@@ -11,7 +17,11 @@ const PP_BAD = (() => {
   const DAY = 864e5, RETRY = 6 * 36e5;
   const BLP = k => 'https://raw.githubusercontent.com/blocklistproject/Lists/master/alt-version/' + k + '-nl.txt';
   // bit, key, label, why
-  const KIND = { piracy: [1, 'Known piracy site', 'Piracy or illegal streaming'], scam: [2, 'Known scam site', 'Scam or fraud'], phish: [4, 'Known phishing site', 'Phishing: fake log-in or bank pages'], malware: [8, 'Known malware site', 'Spreads harmful downloads'] };
+  const KIND = { piracy: [1, 'Known piracy site', 'Piracy or illegal streaming'], scam: [2, 'Known scam site', 'Scam or fraud'], phish: [4, 'Known phishing site', 'Phishing: fake log-in or bank pages'], malware: [8, 'Known malware site', 'Spreads harmful downloads'],
+    adult: [32, 'Known adult site', 'Adult (porn) site'], threat: [64, 'Known dangerous site', 'Scam, phishing, malware or fake shop'], gamble: [128, 'Gambling or dating site', 'Gambling, betting or dating site'] };
+  const KINDS = 1 | 2 | 4 | 8 | 32 | 64 | 128;     // 16 = "exact address only" (not a kind)
+  const HGZ = k => 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/' + k + '-onlydomains.txt';
+  const UT1 = k => 'https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/' + k + '/domains';
   const SOURCES = [
     { id: 'blp-piracy', name: 'The Block List Project (piracy)', url: BLP('piracy'), kind: 'piracy', every: 7 * DAY, form: 'domains' },
     { id: 'blp-scam', name: 'The Block List Project (scam)', url: BLP('scam'), kind: 'scam', every: 7 * DAY, form: 'domains' },
@@ -19,6 +29,11 @@ const PP_BAD = (() => {
     { id: 'blp-phishing', name: 'The Block List Project (phishing)', url: BLP('phishing'), kind: 'phish', every: 7 * DAY, form: 'domains' },
     { id: 'urlhaus', name: 'URLhaus (abuse.ch)', url: 'https://urlhaus.abuse.ch/downloads/hostfile/', kind: 'malware', every: DAY, form: 'hosts', exact: true },
     { id: 'openphish', name: 'OpenPhish', url: 'https://openphish.com/feed.txt', kind: 'phish', every: DAY, form: 'urls', exact: true },
+    { id: 'blp-porn', name: 'The Block List Project (adult)', url: BLP('porn'), kind: 'adult', every: 7 * DAY, form: 'domains' },
+    { id: 'hagezi-nsfw', name: 'HaGeZi (adult)', url: HGZ('nsfw'), kind: 'adult', every: 7 * DAY, form: 'domains' },
+    { id: 'hagezi-tif', name: 'HaGeZi Threat Intelligence', url: HGZ('tif.medium'), kind: 'threat', every: 3 * DAY, form: 'domains' },
+    { id: 'ut1-gambling', name: 'UT1 Toulouse (gambling)', url: UT1('gambling'), kind: 'gamble', every: 7 * DAY, form: 'domains' },
+    { id: 'ut1-dating', name: 'UT1 Toulouse (dating)', url: UT1('dating'), kind: 'gamble', every: 7 * DAY, form: 'domains' },
   ];
 
   let dbP = null;
@@ -86,7 +101,7 @@ const PP_BAD = (() => {
   }
   // What a code means: the worst kind first.
   function meaning(code) {
-    for (const k of ['malware', 'phish', 'scam', 'piracy']) if (code & KIND[k][0]) return { kind: k, label: KIND[k][1], why: KIND[k][2] };
+    for (const k of ['malware', 'phish', 'threat', 'scam', 'piracy', 'adult', 'gamble']) if (code & KIND[k][0]) return { kind: k, label: KIND[k][1], why: KIND[k][2] };
     return null;
   }
   const baseOf = s => (typeof FC !== 'undefined' && FC.baseOf ? FC.baseOf(s) : s.split('.').slice(-2).join('.'));
@@ -108,7 +123,7 @@ const PP_BAD = (() => {
       // A sub-site of a listed site counts too (pirate.example.to -> example.to), but never the
       // whole of a shared platform, and never for a list of exact addresses (URLhaus, OpenPhish).
       if (!code) { const b = baseOf(s); if (b !== s && !isPlatform(s)) { const bc = find(L, b); if (bc && !(bc & 16)) code = bc; } }
-      MAP[s] = code & 15;
+      MAP[s] = code & KINDS;
     }
     clearTimeout(dropT); dropT = setTimeout(() => { LIST = null; }, 60000);
     await put('cache', { ver: i.ver, map: MAP }).catch(() => {});
@@ -118,7 +133,8 @@ const PP_BAD = (() => {
   // big real site on a malware or phishing list was usually hacked for a day, not a bad site.
   function of(site, rank) {
     let code = MAP[clean(site)] || 0;
-    if (rank && rank <= 10000) code &= 1;
+    // (an adult or gambling site stays one however big it is)
+    if (rank && rank <= 10000) code &= 1 | 32 | 128;
     const m = meaning(code);
     if (!m) return null;
     const src = SOURCES.filter(x => code & KIND[x.kind][0]).map(x => x.name.replace(/ \(.*\)$/, ''));

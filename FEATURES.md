@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.110.2** (2 Dec 2026).
+Last updated: version **4.111.0** (2 Dec 2026).
 
 ---
 
@@ -165,6 +165,7 @@ Last updated: version **4.110.2** (2 Dec 2026).
 - **Site bar on top.** The Fold / All stolen / All licensed / Remove all bar heads each site or account group. (4.109.5)
 - **Pinterest and Substack never show.** Like Reddit, every Pinterest link (pinterest.com and its country sites, pin.it, pinimg.com pictures) and every Substack link (substack.com and its blogs) is dropped from searches, and older copies from them stay off Copies found. Stolen ones stay. (4.109.6)
 - **Breaking News reads Google only.** The news sites' own lists of the day are no longer read (too slow), and Search again keeps everything you already answered. (4.110.2)
+- **Their page must show the photo.** When the picture lives on another website, the copy's page is read once and kept only if the photo is on it; "Page not found" pages are thrown out (Page gone tag for older copies). (4.111)
 
 ## 5. Review the copies found
 
@@ -227,6 +228,7 @@ Last updated: version **4.110.2** (2 Dec 2026).
 - **Nothing folds by itself.** Copies from one site all show, with a bar to fold them or answer them together. (4.103.2)
 - **Zoom lens in One at a time.** Point at either picture and a round lens shows both at the same spot, 3x; scroll for up to 8x, hold Z to keep it. (4.105)
 - **Roomy / Compact rows in All copies.** Compact shows smaller pictures and puts the file name on the link line, about half again as many copies on the screen. Remembered on this computer. (4.105)
+- **More bad-site lists.** Adult (Block List Project, HaGeZi), dangerous sites (HaGeZi Threat Intelligence) and gambling or dating sites (UT1 Toulouse) get red tags and count as Suspicious sites. (4.111)
 
 ## 6. Social media accounts
 
@@ -350,6 +352,7 @@ Last updated: version **4.110.2** (2 Dec 2026).
 - **Pauses and cool-downs in the stats.** Every robot check, "too many requests", broken-site rest, speed ladder step down, daily limit and Keep searching break is kept (when, how long, searches in between, speed setting at the time) and shown per site in How PageProof is doing and in the Save stats for Claude file. Pacing is not changed by it. (4.108)
 - **Google's coded links read.** When Google hides its results behind coded links, PageProof reads the real pages from Google's own page details, or asks Google where each link goes. (4.109.4)
 - **Search site changes spotted early.** A daily check with a famous test photo, results pages that can't be read flagged after 2 photos, and a copy of the page saved in Documents › PageProof › problems. (4.110)
+- **A page that answers "not found" is not a copy.** A 404 or 410 page found during a search is thrown out instead of kept as a Maybe. (4.111)
 
 ---
 
@@ -573,3 +576,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.110 | 2 Dec | Search site changes spotted early (daily check, unreadable pages, problems folder) |
 | 4.110.1 | 2 Dec | Fix: Evidence reports save just the PDF (no timestamps zip) |
 | 4.110.2 | 2 Dec | Fix: Breaking News: Google only, Search again keeps your answers, Google link lookups can't get stuck |
+| 4.111 | 2 Dec | Pages that answer "not found" are no longer kept as copies; Gone pages and pages without the photo weeded out; adult, dangerous and gambling site lists |
