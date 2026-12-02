@@ -63,7 +63,7 @@ const shot = (pg, n) => (process.env.SHOT_DIR ? pg.screenshot({ path: process.en
   ok(/Client B Media/.test(p.fine), 'Client B Media is under Doing fine');
   ok(/published/.test(p.a) && /Usually sends new work every/.test(p.a) && /jordan@example.com/.test(p.a) && /Nobody has reached out yet/.test(p.a), 'a card shows the newest publish date, usual rhythm, contact and last check-in: ' + p.a.replace(/\s+/g, ' ').slice(0, 300));
   ok(/Can’t read a date/.test(p.dd) && /when Keep in touch was switched on/.test(p.dd), 'a client with no dates in names says so');
-  ok(p.tabs.join('|').startsWith('Gone quiet 3|Snoozed 0|All watched 4|History'), 'panel tabs: ' + p.tabs.join(' | '));
+  ok(/^(Gone quiet|To reach out) 3\|Snoozed 0\|All watched 4\|History/.test(p.tabs.join('|')), 'panel tabs: ' + p.tabs.join(' | '));
   await shot(page, 'panel');
 
   // 5) Reached out on Client A: saved with your name, the client moves to Snoozed.
@@ -147,6 +147,22 @@ const shot = (pg, n) => (process.env.SHOT_DIR ? pg.screenshot({ path: process.en
   });
   ok(w.a === false && w.items.some(i => i[0] === 'ok' && /Client A Media sent new work: 3 photos/.test(i[1]) && /(after|day) .*called them/.test(i[1]) && /Off the quiet list/.test(i[1])), 'While you were away: "sent new work … after X called them. Off the quiet list.": ' + JSON.stringify(w.items));
   ok(w.count && w.count.w >= 5, 'the pop-up number is kept: ' + JSON.stringify(w.count));
+
+  // 10b) Ben: in the monthly check-in, also list clients who still send work but nobody has
+  //     spoken with for a month (last Reached out, else when watching began).
+  await page.evaluate(async () => { const t = (await chrome.storage.local.get('ppTouch')).ppTouch; t.set.day = Math.min(28, new Date().getDate()); t.clients['Client B Media'].since = new Date(Date.now() - 40 * 864e5).toISOString(); t.clients['Client B Media'].at = new Date().toISOString(); await chrome.storage.local.set({ ppTouch: t }); PP_TOUCH.forget(); });
+  await page.goto('about:blank'); await page.goto(url('app.html#home')); await page.waitForSelector('#jobQuiet', { timeout: 30000 }); await page.waitForTimeout(800);
+  const due = await page.evaluate(() => ({ title: document.querySelector('#jobQuiet .jt b').textContent, sub: document.querySelector('#jobQuiet .jt span').textContent, chips: [...document.querySelectorAll('#jobQuiet .kt-chip')].map(c => c.textContent.trim()) }));
+  ok(/check-in: \d+ clients? to reach out to/.test(due.title) && due.chips.some(c => /^Client B Media no talk 40 days$/.test(c)) && /still sending work but nobody has spoken with them for over 30 days/.test(due.sub), 'the monthly check-in lists a client still sending work that nobody spoke with for 40 days: ' + JSON.stringify(due));
+  await page.click('#jobQuiet .jb .btn'); await page.waitForSelector('#ktPanel'); await page.waitForTimeout(400);
+  const dp = await page.evaluate(() => ({ sec: (document.querySelector('#ktPanel .kt-sec') || {}).textContent || '', b: (document.querySelector('#ktPanel .kt-card[data-kt="Client B Media"]') || {}).innerText || '', tab: document.querySelector('#ktPanel .kt-seg button').textContent }));
+  ok(/Time for a check-in \(1\)/.test(dp.sec) && /No talk for 40 days/.test(dp.b) && /Still sending work/.test(dp.b) && /^To reach out/.test(dp.tab), 'the panel has a Time for a check-in section: ' + JSON.stringify(dp).replace(/\s+/g, ' ').slice(0, 300));
+  await shot(page, 'due');
+  await page.click('#ktPanel .kt-card[data-kt="Client B Media"] [data-act=ktreach]'); await page.waitForSelector('dialog.kt-modal[open]'); await page.click('#ktSave'); await page.waitForTimeout(1200);
+  ok(!(await page.$('#ktPanel .kt-card[data-kt="Client B Media"]')), 'after Reached out it leaves the check-in list');
+  await page.evaluate(async () => { const t = (await chrome.storage.local.get('ppTouch')).ppTouch; t.set.talk = 0; await chrome.storage.local.set({ ppTouch: t }); PP_TOUCH.forget(); });
+  const off = await page.evaluate(async () => (await PP_TOUCH.all()).due.length);
+  ok(off === 0, 'Settings can switch it off');
 
   // 11) Pop-up: "Clients gone quiet" row opens Home's list.
   const sp = await ctx.newPage(); await sp.setViewportSize({ width: 400, height: 760 });

@@ -142,3 +142,11 @@ dialog.kt-modal::backdrop{background:rgba(0,0,0,.25)}
 /* Settings */
 .kt-sel{min-width:170px}
 .kt-msgin{min-height:96px;resize:vertical;margin-bottom:4px}
+
+/* Check in even when they send work (Ben, 2026-12-02) */
+.kt-card .top .days.b,.kt-chip b.b{color:var(--kt)}
+.kt-card .top .days.b{background:color-mix(in srgb,var(--kt) 14%,transparent)}
+.kt-due{margin-top:10px;font-size:13.5px;color:var(--muted)}.kt-due b{color:var(--ink)}
+.kt-sec{display:flex;flex-direction:column;gap:2px;font-size:15px;font-weight:600;margin:10px 0 0}
+.kt-sec span{font-size:13px;font-weight:400;color:var(--faint)}
+.kt-bar.due{background:color-mix(in srgb,var(--kt) 9%,var(--surface));border-color:color-mix(in srgb,var(--kt) 30%,transparent)}
