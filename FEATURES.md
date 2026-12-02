@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.108.0** (2 Dec 2026).
+Last updated: version **4.109.0** (2 Dec 2026).
 
 ---
 
@@ -160,6 +160,9 @@ Last updated: version **4.108.0** (2 Dec 2026).
 - **More dates in file names.** Dates like 11302026, 20261130, 07.07.2020, 7-7-20 and 2020-07-07 are read (also for the damages check). Camera numbers and dates in the future are ignored. (4.104)
 - **Check in even when they send work.** During the monthly check-in week, Keep in touch also lists watched clients nobody has reached out to for 30 days (Settings: 30, 45, 60, 90 days or Off), under "Time for a check-in" in the panel and on their page, with Reached out and Snooze. (4.106)
 - **Skip for now.** Keep searching › Now: skip the photo being searched and go straight to the next one. It comes back about an hour later (Stop searching this photo is still the for-good choice). (4.107)
+- **Breaking News.** Copies found › Breaking News: per client news sites, credit wordings and who does it. One press (or every morning at a set time) searches the day before on Google with the date set ("Name" site:paper.com) and on each news site's own list of that day, reads each article once and keeps only the pictures with the client's credit (biggest copy). Articles published on another day are left out, a caption saying pool makes it New Image-Pool, and a picture that lines up with one of the client's own photos is hinted as recycled (you decide). Missed days show yellow on a 7-day strip with Catch up. Keys N, P, R, X, J and K. (4.109)
+- **Breaking News photos saved the firm's way.** Save puts the photos in Downloads › PageProof › Breaking News › client › date as 11.28.26_Subject_Lastname.jpg (POOL in the name for pool photos), with the caption as Artwork Description, and can save a proof PDF of the article beside them. Saved photos can go to the front of Keep searching once they are in Google Drive. Nothing is written to Drive. (4.109)
+- **Portal rows.** One row per article in the portal's Add URLs order (Search Date, URL Found, Found from URL, images), plus a No Image Found row for each client with nothing that day, with copy buttons, Mark entered and a spreadsheet download. Fill the portal for me types a row into the open Add URLs form and attaches the photos; it never presses ADD URL. Learn from a portal export reads the BN URLS Export file (news sites, articles already entered). New credit wordings seen in captions are suggested. A Stats tab counts each month. (4.109)
 
 ## 5. Review the copies found
 
@@ -556,3 +559,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.106.2 | 2 Dec | Fix: Google's blank pages spotted as limiting, not "nothing found" |
 | 4.107 | 2 Dec | Skip for now on the photo being searched |
 | 4.108 | 2 Dec | Stats: pauses and cool-downs per search site, with the speed setting |
+| 4.109 | 2 Dec | Breaking News helper: daily search of yesterday, credited photos, portal rows and portal fill |
