@@ -668,9 +668,43 @@ async function saveDiag(engine, kind, diag) {
     await api.storage.local.set({ fcEngineDiag: list.slice(-6) });
   } catch (e) { /* only for support */ }
 }
+// 4.111 (pick 4): a copy of a results page PageProof could not read goes to Documents ›
+// PageProof › problems (at most one per site every 3 hours, the newest 12 kept), for Claude.
+async function saveProblemPage(engine, html) {
+  if (!html) return '';
+  try {
+    const st = (await api.storage.local.get('ppProblemAt')).ppProblemAt || {};
+    if (Date.now() - (st[engine] || 0) < 3 * 3600000) return '';
+    if ((await RS_DOCS.state()) !== 'granted') return '';
+    const d = await RS_DOCS.dir(); if (!d) return '';
+    const dir = await d.getDirectoryHandle('problems', { create: true });
+    const n = new Date(), two = x => String(x).padStart(2, '0');
+    const name = engine + '-page-' + n.getFullYear() + '-' + two(n.getMonth() + 1) + '-' + two(n.getDate()) + '-' + two(n.getHours()) + two(n.getMinutes()) + '.html';
+    const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await w.write(html); await w.close();
+    st[engine] = Date.now(); await api.storage.local.set({ ppProblemAt: st });
+    const names = []; for await (const [k, h] of dir.entries()) if (h.kind === 'file' && /-page-\d{4}-\d\d-\d\d-\d{4}\.html$/.test(k)) names.push(k);
+    names.sort((a, b) => a.slice(-20).localeCompare(b.slice(-20)));
+    for (const old of names.slice(0, Math.max(0, names.length - 12))) await dir.removeEntry(old).catch(() => {});
+    return name;
+  } catch (e) { return ''; }
+}
 function onResults(t, msg) {
   const p = t.p;
-  if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, 'empty', msg.diag);
+  if (job.selftest && !msg.unreadable) {            // the daily check only counts the links
+    p.runs[t.engine].count = (msg.links || []).length; p.runs[t.engine].pageUrl = msg.pageUrl;
+    finishTask(t, 'done');
+    return;
+  }
+  if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, msg.unreadable ? 'unreadable' : 'empty', msg.diag);
+  if (msg.unreadable) {
+    // Results on the page, none read: the site changed its page. Not "found nothing".
+    PP_STATS.add('eng.' + t.engine + '.unread');
+    p.runs[t.engine].unread = true; p.runs[t.engine].pageUrl = msg.pageUrl;
+    saveProblemPage(t.engine, msg.page);
+    finishTask(t, 'fail', ENGINES[t.engine].short + ' showed results that PageProof could not read: its page has changed. A copy of the page is saved for Claude.');
+    return;
+  }
   for (const l of (msg.links || []).slice(0, 150)) addLink(p, l, t.engine);
   const run = p.runs[t.engine];
   run.count = (msg.links || []).length;
@@ -1507,11 +1541,38 @@ const BY = { keep: 'Keep searching', fifty: 'the daily batch', new: 'a search' }
 // searching photos and none of a 10-photo daily batch, because autoDone closed the page while the
 // last photos' copies and numbers were still being saved. Not saved with the search.
 const INGESTING = new Set();
+// 4.111 (pick 3): the daily check's answer. Every site should find many pages with the test photo:
+// one that finds nothing, can't be read or gives no answer is reported straight away, and its
+// result counts toward "has this site changed?" (a working one comes back from resting).
+async function selfTestDone(p) {
+  p.ingested = true;
+  const res = {}, health = {};
+  for (const e of job.engines) {
+    const r = p.runs[e];
+    res[e] = r.state === 'done' ? (r.count || 0) : r.unread ? -2 : r.state === 'fail' ? -1 : -3;   // -3: robot check or limiting, not a fault
+    if (res[e] >= 0 || res[e] === -2) health[e] = res[e];
+  }
+  try {
+    const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
+    await api.storage.local.set({ ppSelfTest: { ...old, at: Date.now(), res } });
+    PP_STATS.add('selftest.runs');
+    const bad = Object.entries(res).filter(([, n]) => n === 0 || n === -2 || n === -1);
+    for (const [e] of bad) PP_STATS.add('selftest.bad.' + e);
+    if (Object.keys(health).length) await FC.engineResults(health, null, false);
+    if (bad.length && api.notifications) {
+      const say = ([e, n]) => ENGINES[e].short + (n === -2 ? ' showed results PageProof could not read' : n === 0 ? ' found nothing' : ' gave no answer');
+      api.notifications.create('ppSelfTest', { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'Daily check: ' + (bad.length === 1 ? ENGINES[bad[0][0]].short + ' needs a look' : bad.length + ' search sites need a look'),
+        message: bad.map(say).join('. ') + ' for the test photo (the Earth from space), which is on thousands of pages. It may have changed its page: see Settings › Health.', priority: 1 });
+    }
+  } catch (e) { console.warn('PageProof daily check:', e); }
+  saveJob(true); autoDone();
+}
 function maybeIngest(p) {
+  if (job && job.selftest && p && !p.ingested && picDone(p)) { selfTestDone(p); return; }
   if (!p || p.ingested || !picDone(p) || R.watch) return;
   // What each search site gave back, for "is this site still working?" (-1 = no answer).
   const health = {};
-  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = -1; }
+  for (const e of job.engines) { const st = p.runs[e].state; if (st === 'done') { const n = p.links.filter(l => (l.engines || []).includes(e)).length; if (n || !p.runs[e].pageOk) health[e] = n; } else if (st === 'fail') health[e] = p.runs[e].unread ? -2 : -1; }
   if (!job.engines.some(e => p.runs[e].state === 'done')) {                // nothing actually searched
     if (!p.healthNoted && Object.keys(health).length) { p.healthNoted = true; FC.engineResults(health, null, false).catch(() => {}); }
     return;
@@ -2160,7 +2221,7 @@ async function initResults() {
 async function renderPast() {
   plain(true, true);
   const me = ++PAST.n;
-  const jobs = (await RS_DB.all('jobs')).sort((a, b) => b.created.localeCompare(a.created));
+  const jobs = (await RS_DB.all('jobs')).filter(j => !j.selftest).sort((a, b) => b.created.localeCompare(a.created));   // the daily check is not one of your searches
   await RS_LISTS.load();
   if (me !== PAST.n) return;
   const KIND = { new: ['New search', 'search', '#005FB8'], fifty: ['Daily batch', 'cal', '#8764B8'], keep: ['Keep searching', 'loop', '#0F7B0F'] };

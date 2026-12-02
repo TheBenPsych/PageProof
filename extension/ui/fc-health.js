@@ -14,7 +14,7 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 // ---------------------------------------------------------------- the lights
 // Each light: [colour, title, what it says, optional button html]
 async function healthLights() {
-  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff']);
+  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
   const [k, d, ds, docs, eng, rs, skipped, moved] = [await FC.keep(), await FC.drive(), await FC.driveStateSoft(true), await RS_DOCS.state(), await FC.engines(), await RS_JOB.settings(), await FC.skipped(), await FC.meta.get('picsMoved')];
   const perf = st.fcPerf || {}, now = Date.now(), L = [];
   // Google Drive
@@ -46,10 +46,20 @@ async function healthLights() {
   for (const e of RS_JOB.ENGINES) {
     const h = eng[e] || {}, name = FC.ENGINE_NAME[e];
     if (!rs.engines[e]) L.push(['grey', name, 'Switched off in New search.']);
+    else if (h.until > now && h.why === 'unread') L.push(['bad', name, 'Changed its page: it showed results that PageProof could not read. Resting until ' + clock(h.until) + '. A copy of the page is in Documents › PageProof › problems: tell Claude, who can fix it from that.', `<button class="btn sm" data-act="engretry" data-v="${e}">Try it now</button>`]);
     else if (h.until > now) L.push(['bad', name, (h.why === 'fails' ? 'Gave no answer for several photos in a row' : 'Found nothing at all for several photos in a row') + ', so it may have changed its page. Resting until ' + clock(h.until) + '. Those empty results were not counted against your photos.', `<button class="btn sm" data-act="engretry" data-v="${e}">Try it now</button>`]);
     else if ((st.fcRest || {})[e] > now) L.push(['warn', name, 'Resting until ' + clock(st.fcRest[e]) + ((st.fcRestWhy || {})[e] === 'blank' ? '. It sent blank pages, which means it is limiting searches from your internet connection for now. Not counted as "nothing found".' : ' after an "are you a robot" check.')]);
     else if (h.ok) L.push(['ok', name, 'Last gave results ' + agoText(h.ok) + '.' + (h.zeros >= 3 ? ' Nothing for the last ' + h.zeros + ' photos.' : '')]);
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried).' : 'Not used yet.']);
+  }
+  // 4.111 (pick 3): the daily check with a test photo (the Earth from space, on thousands of pages).
+  {
+    const t = st.ppSelfTest || {}, res = t.res || {};
+    const say = (e, n) => FC.ENGINE_NAME[e] + (n > 0 ? ' ' + n + ' results' : n === 0 ? ' found nothing' : n === -2 ? ' could not be read' : n === -3 ? ' was resting' : ' gave no answer');
+    const bad = Object.values(res).some(n => n === 0 || n === -1 || n === -2);
+    if (t.off) L.push(['grey', 'Daily check', 'Switched off.']);
+    else if (!t.at) L.push(['grey', 'Daily check', 'Once a day, before your first photo, a famous test photo goes to each search site to make sure it still works. Not run yet.']);
+    else L.push([bad ? 'bad' : 'ok', 'Daily check', agoText(t.at) + ': ' + Object.entries(res).map(([e, n]) => say(e, n)).join(', ') + '.' + (bad ? ' A site that finds nothing for this photo has probably changed its page: tell Claude.' : '')]);
   }
   // 4.37.2: signed in to the social sites? Only whether the site's sign-in cookie is there is
   // looked at, never what is in it, and nothing is saved or sent anywhere.

@@ -30,10 +30,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(p1.site === 'instagram.com' && p1.th === 'threads.net', 'instagr.am and threads.com count as Instagram and Threads');
   const p1b = await page.evaluate(async () => ({
     gaps: ['facebook.com', 'x.com', 'tiktok.com', 'linkedin.com', 'youtube.com'].map(s => PP_PACE.GAP[s] / 1000),
-    sites: ['https://m.facebook.com/a', 'https://twitter.com/a', 'https://www.pinterest.co.uk/pin/1', 'https://youtu.be/x', 'https://www.linkedin.com/in/a'].map(PP_PACE.siteOf),
+    sites: ['https://m.facebook.com/a', 'https://twitter.com/a', 'https://www.tumblr.com/a', 'https://youtu.be/x', 'https://www.linkedin.com/in/a'].map(PP_PACE.siteOf),
     news: PP_PACE.GAP['nytimes.com'] || 0,
   }));
-  ok(p1b.gaps.join() === '20,15,15,30,5' && p1b.sites.join() === 'facebook.com,x.com,pinterest.com,youtube.com,linkedin.com' && !p1b.news, 'other social sites have their own pace, news sites none: ' + JSON.stringify(p1b));
+  ok(p1b.gaps.join() === '20,15,15,30,5' && p1b.sites.join() === 'facebook.com,x.com,tumblr.com,youtube.com,linkedin.com' && !p1b.news, 'other social sites have their own pace, news sites none: ' + JSON.stringify(p1b));
   const p1c = await page.evaluate(async () => {
     globalThis.PP_PACE_GAP = 60000;
     const a = await PP_PACE.turn('https://www.tiktok.com/@a/video/1', 0);

@@ -33,7 +33,7 @@ const WAI = (() => {
 const WA_PLAT = {
   Website: ['#0067C0', WAI.s('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14M8 2C6 4 5.4 6 5.4 8S6 12 8 14"/>', 18)],
   Instagram: ['linear-gradient(135deg,#F58529,#DD2A7B 55%,#8134AF)', WAI.s('<rect x="2.5" y="2.5" width="11" height="11" rx="3.2"/><circle cx="8" cy="8" r="2.6"/><circle cx="11.3" cy="4.7" r=".5" fill="currentColor"/>', 18)],
-  Facebook: ['#1877F2', '<b class="pgl">f</b>'], X: ['#000000', '<b class="pgl">𝕏</b>'], TikTok: ['#111111', '<b class="pgl">♪</b>'], Pinterest: ['#E60023', '<b class="pgl">P</b>'],
+  Facebook: ['#1877F2', '<b class="pgl">f</b>'], X: ['#000000', '<b class="pgl">𝕏</b>'], TikTok: ['#111111', '<b class="pgl">♪</b>'],
   Threads: ['#111111', '<b class="pgl">@</b>'], YouTube: ['#FF0000', '<b class="pgl">▶</b>'], Reddit: ['#FF4500', '<b class="pgl">r</b>'],
 };
 const waPic = (it, z = 36) => { const [c, g] = (it.kind === 'site' ? WA_PLAT.Website : WA_PLAT[it.plat]) || ['#6E6E6E', WAI.person]; return `<span class="wpi" style="--c:${c};width:${z}px;height:${z}px" aria-hidden="true">${g}</span>`; };

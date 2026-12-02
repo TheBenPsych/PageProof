@@ -338,7 +338,7 @@ function typeSetter(c) {
 
 // ---------------------------------------------------------------- finding the account
 // Steps, in order (the team lead's design, 4.9): A the link, or a short link's real address; B the site's
-// public post info (TikTok, YouTube, X, Reddit, Pinterest...); C the post page's own tags.
+// public post info (TikTok, YouTube, X, Tumblr...); C the post page's own tags.
 // D (your signed-in browser) and E (you type it) are buttons, never automatic.
 const FIND_BUSY = new Set();
 async function findAcct(c, again) {

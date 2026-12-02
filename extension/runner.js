@@ -271,6 +271,13 @@ async function step() {
   const broken = await FC.brokenEngines();
   const restingNow = on.filter(e => rest[e] || broken[e]);
   const restText = restingNow.map(e => NAMES[e] + (broken[e] ? ' looks broken and is resting until ' + time(broken[e]) : ' is resting until ' + time(rest[e]))).join('. ');
+  // 4.111 (pick 3): the daily check. Once a day, before the first photo, a famous test photo
+  // goes to every search site that is switched on (a site resting after a robot check is left
+  // alone; one resting because it looked broken is tried, so it comes back as soon as it works).
+  if (!S.jobs.length && await selfTestDue()) {
+    const engines = on.filter(e => !rest[e]);
+    if (engines.length && await selfTestStart(engines, tally)) return;
+  }
   if (on.length && restingNow.length === on.length && !S.jobs.length) return status('resting', restText + '. A search site rests for an hour after an "are you a robot" check (PageProof never tries to get past it), and for 6 hours if it stops giving results.');
   // The pace: minutes between photos (never faster than this computer allows), or the pace the
   // goal needs (4.42). Half speed while a big search runs.
@@ -365,6 +372,43 @@ async function step() {
   // The other lane may be free straight away (Google busy, Yandex and Bing due). It starts 8
   // seconds later (pick, 2026-11-30), so two search pages don't load at the same moment.
   if (S.jobs.length < most) RCLOCK.after(8000, tick);
+}
+
+// ---------------------------------------------------------------- the daily check (4.111, pick 3)
+// The Earth seen from Apollo 17 (NASA, public domain): one of the most copied photos there is,
+// so every search site should always find many pages with it. Not one of your photos: nothing
+// it finds goes to Copies found.
+const SELFTEST_PICS = ['https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/The_Earth_seen_from_Apollo_17.jpg/500px-The_Earth_seen_from_Apollo_17.jpg',
+  'https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/The_Earth_seen_from_Apollo_17.jpg/330px-The_Earth_seen_from_Apollo_17.jpg'];
+async function selfTestDue() {
+  const t = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
+  if (t.off) return false;
+  if (t.day === new Date().toDateString()) return false;
+  return !(t.tryAt > Date.now());                      // the test photo could not be fetched: an hour later
+}
+async function selfTestStart(engines, tally) {
+  let blob = null;
+  for (const u of SELFTEST_PICS) {
+    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok && /^image\//.test(r.headers.get('content-type') || '')) { blob = await r.blob(); break; } } catch (e) { /* try the next */ }
+  }
+  const old = (await api.storage.local.get('ppSelfTest')).ppSelfTest || {};
+  if (!blob) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 3600000 } }); return false; }
+  let pic;
+  try { pic = await RS_JOB.prepare(new File([blob], 'photo.jpg', { type: blob.type }), { selftest: true }); } catch (e) { pic = { error: String(e) }; }
+  if (!pic || pic.error) { await api.storage.local.set({ ppSelfTest: { ...old, tryAt: Date.now() + 3600000 } }); return false; }
+  const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, selftest: true });
+  if (!job) return false;
+  await api.storage.local.set({ ppSelfTest: { ...old, day: new Date().toDateString(), started: Date.now(), tryAt: 0, job: job.id, engines: job.engines } });
+  const j = { id: job.id, tab: null, started: Date.now(), photoId: 'selftest', engines: job.engines,
+    current: { id: 'selftest', name: 'Daily check (a test photo, not yours)', sub: 'Making sure ' + job.engines.map(e => NAMES[e]).join(', ') + ' still work', thumb: pic.thumb } };
+  S.jobs.push(j);
+  if (job.engines.includes('google')) S.lastG = Date.now();
+  if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();
+  try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }
+  const t = await ppOpenSearchTab(api.runtime.getURL('revsearch.html?job=' + job.id), S.win);
+  j.tab = t.id;
+  await status('running', runningText(tally), { current: firstCurrent() });
+  return true;
 }
 
 // ---------------------------------------------------------------- big searches (4.11)

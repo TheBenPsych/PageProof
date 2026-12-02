@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.109.4** (2 Dec 2026).
+Last updated: version **4.110.0** (2 Dec 2026).
 
 ---
 
@@ -162,6 +162,8 @@ Last updated: version **4.109.4** (2 Dec 2026).
 - **Breaking News.** Copies found › Breaking News: per client news sites, credit wordings and who does it. One press (or every morning at a set time) searches the day before on Google with the date set ("Name" site:paper.com) and on each news site's own list of that day, reads each article once and keeps only the pictures with the client's credit (biggest copy). Articles published on another day are left out, a caption saying pool makes it New Image-Pool, and a picture that lines up with one of the client's own photos is hinted as recycled (you decide). Missed days show yellow on a 7-day strip with Catch up. Keys N, P, R, X, J and K. (4.109)
 - **Breaking News photos saved the firm's way.** Save puts the photos in Downloads › PageProof › Breaking News › client › date as 11.28.26_Subject_Lastname.jpg (POOL in the name for pool photos), with the caption as Artwork Description, and can save a proof PDF of the article beside them. Saved photos can go to the front of Keep searching once they are in Google Drive. Nothing is written to Drive. (4.109)
 - **Portal rows.** One row per article in the portal's Add URLs order (Search Date, URL Found, Found from URL, images), plus a No Image Found row for each client with nothing that day, with copy buttons, Mark entered and a spreadsheet download. Fill the portal for me types a row into the open Add URLs form and attaches the photos; it never presses ADD URL. Learn from a portal export reads the BN URLS Export file (news sites, articles already entered). New credit wordings seen in captions are suggested. A Stats tab counts each month. (4.109)
+- **Site bar on top.** The Fold / All stolen / All licensed / Remove all bar heads each site or account group. (4.109.5)
+- **Pinterest and Substack never show.** Like Reddit, every Pinterest link (pinterest.com and its country sites, pin.it, pinimg.com pictures) and every Substack link (substack.com and its blogs) is dropped from searches, and older copies from them stay off Copies found. Stolen ones stay. (4.109.6)
 
 ## 5. Review the copies found
 
@@ -236,7 +238,7 @@ Last updated: version **4.109.4** (2 Dec 2026).
 - **Real names on accounts.** "Jamie Rivera" (made-up example) instead of the number from the link, with the handle small beside it (Facebook numbers, YouTube channel IDs and more). Country filled from Facebook Page transparency or the place on the profile. (4.27)
 - **Never your own name on someone else's account.** Instagram, Threads and TikTok pages also carry the signed-in person's own details (name, followers). PageProof now reads only the viewed account's own part of the page, and Facebook's hidden page data is not used at all. Accounts read before this fix are read again by themselves. (4.30.1)
 - **Only the post's own picture counts.** Google Lens can show your client's photo next to a Facebook or Instagram link when the post itself shows something else (a video, another photo). PageProof now lines up the post's own picture (or video cover) with your client's photo; a clearly different picture sends the match to Removed by itself ("Not seen in the post", Put back still works). The panel also says where "Theirs" came from: the search site's small preview or a picture from their page. (4.30)
-- **Social media means the 16 main platforms only** (YouTube, Facebook, Instagram, TikTok, X, LinkedIn, Pinterest, Threads, Snapchat, Tumblr, Bluesky, Substack, Nextdoor, Truth Social, Vimeo, Behance). Every other site is a normal website again, so country filters and whole-site hiding work on it. No more "is this social?" questions. (4.25)
+- **Social media means the 14 main platforms only** (YouTube, Facebook, Instagram, TikTok, X, LinkedIn, Threads, Snapchat, Tumblr, Bluesky, Nextdoor, Truth Social, Vimeo, Behance; Pinterest and Substack taken out in December). Every other site is a normal website again, so country filters and whole-site hiding work on it. No more "is this social?" questions. (4.25)
 - **Reposts and shares spotted and hidden.** Facebook shares, X reposts and quotes, Instagram, Threads, TikTok and Bluesky reposts and Tumblr reblogs are tagged "Share of …" / "Repost of …", hidden until you tick Show reposts and shares, and point to the original post and account as the lead. Never answered for you. (4.32)
 - **Exact post found when the link is only an account page.** PageProof scrolls the account page in a quiet background tab (following Pause, hours and per-site limits), lines each post's pictures up with your client's photo and links the post that holds it. Capture captures that post. (4.32)
 - **Every picture of a social post checked.** When a post's main picture isn't the photo, the post is opened in your signed-in browser and every picture (albums, video covers) is looked at, leaving out comments, replies, link previews and "More posts" grids. Only then is a match moved to Removed (Put back works). (4.35)
@@ -346,13 +348,14 @@ Last updated: version **4.109.4** (2 Dec 2026).
 - **Google's blank pages spotted.** A blank Google results page means Google is limiting your connection: Lens rests an hour, and the photo is not marked "nothing found". (4.106.2)
 - **Pauses and cool-downs in the stats.** Every robot check, "too many requests", broken-site rest, speed ladder step down, daily limit and Keep searching break is kept (when, how long, searches in between, speed setting at the time) and shown per site in How PageProof is doing and in the Save stats for Claude file. Pacing is not changed by it. (4.108)
 - **Google's coded links read.** When Google hides its results behind coded links, PageProof reads the real pages from Google's own page details, or asks Google where each link goes. (4.109.4)
+- **Search site changes spotted early.** A daily check with a famous test photo, results pages that can't be read flagged after 2 photos, and a copy of the page saved in Documents › PageProof › problems. (4.110)
 
 ---
 
 ## Things we tried and took out
 
 So nobody asks for them again by accident:
-PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "_timestamps.zip" saved next to each evidence report (the report PDF is enough), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found).
+PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "_timestamps.zip" saved next to each evidence report (the report PDF is enough), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found), Pinterest and Substack (Dec 2026, not worth it).
 
 ---
 
@@ -564,3 +567,6 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.109.2 | 2 Dec | Fix: Google tabs opened through Google's own links, empty pages noted for support |
 | 4.109.3 | 2 Dec | Fix: Reinstall keeps ticked client folders |
 | 4.109.4 | 2 Dec | Fix: Google's coded result links read (Lens, credit search, Breaking News) |
+| 4.109.5 | 2 Dec | Fix: Site bar sits above its copies |
+| 4.109.6 | 2 Dec | Fix: Pinterest and Substack dropped from social media and every search |
+| 4.110 | 2 Dec | Search site changes spotted early (daily check, unreadable pages, problems folder) |
