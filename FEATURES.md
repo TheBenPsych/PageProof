@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.110.1** (2 Dec 2026).
+Last updated: version **4.110.2** (2 Dec 2026).
 
 ---
 
@@ -164,6 +164,7 @@ Last updated: version **4.110.1** (2 Dec 2026).
 - **Portal rows.** One row per article in the portal's Add URLs order (Search Date, URL Found, Found from URL, images), plus a No Image Found row for each client with nothing that day, with copy buttons, Mark entered and a spreadsheet download. Fill the portal for me types a row into the open Add URLs form and attaches the photos; it never presses ADD URL. Learn from a portal export reads the BN URLS Export file (news sites, articles already entered). New credit wordings seen in captions are suggested. A Stats tab counts each month. (4.109)
 - **Site bar on top.** The Fold / All stolen / All licensed / Remove all bar heads each site or account group. (4.109.5)
 - **Pinterest and Substack never show.** Like Reddit, every Pinterest link (pinterest.com and its country sites, pin.it, pinimg.com pictures) and every Substack link (substack.com and its blogs) is dropped from searches, and older copies from them stay off Copies found. Stolen ones stay. (4.109.6)
+- **Breaking News reads Google only.** The news sites' own lists of the day are no longer read (too slow), and Search again keeps everything you already answered. (4.110.2)
 
 ## 5. Review the copies found
 
@@ -571,3 +572,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.109.6 | 2 Dec | Fix: Pinterest and Substack dropped from social media and every search |
 | 4.110 | 2 Dec | Search site changes spotted early (daily check, unreadable pages, problems folder) |
 | 4.110.1 | 2 Dec | Fix: Evidence reports save just the PDF (no timestamps zip) |
+| 4.110.2 | 2 Dec | Fix: Breaking News: Google only, Search again keeps your answers, Google link lookups can't get stuck |
