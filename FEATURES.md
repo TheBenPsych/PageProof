@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.109.2** (2 Dec 2026).
+Last updated: version **4.109.3** (2 Dec 2026).
 
 ---
 
@@ -562,3 +562,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.109 | 2 Dec | Breaking News helper: daily search of yesterday, credited photos, portal rows and portal fill |
 | 4.109.1 | 2 Dec | Fix: Google Drive download link goes straight to the installer |
 | 4.109.2 | 2 Dec | Fix: Google tabs opened through Google's own links, empty pages noted for support |
+| 4.109.3 | 2 Dec | Fix: Reinstall keeps ticked client folders |

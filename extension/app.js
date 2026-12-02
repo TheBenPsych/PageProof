@@ -658,6 +658,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Reinstalling keeps your ticked client folders', 'After a reinstall, picking the same top photos folder again now keeps the client folders brought back from your backup, instead of starting the ticks over.'],
   ['Google Lens tabs opened the way Google expects', 'PageProof now moves between Google\'s Exact matches and Visual matches using Google\'s own tab links, like you do by hand. When Google still gives no links, Copy details for support (Settings › Is everything working) lists what those pages looked like (counts only), so the cause can be found.'],
   ['Google Drive download link goes straight to the installer', 'The "Install Google Drive for desktop" step in first-time setup (and the moving-computers and help steps) now links to Google\'s Drive for desktop download page, which has the download button and doesn\'t ask you to sign in to Google first.'],
   ['Breaking News helper', 'New page Copies found › Breaking News. Each morning it searches yesterday for every Breaking News client (Google with the date set to that day, plus each news site\'s own list of the day), finds the photos with their credit, saves them with the firm\'s file names, and gets the portal rows ready. Fill the portal for me types each row into the portal\'s Add URLs form; you check it and press ADD URL yourself.'],
