@@ -98,15 +98,21 @@ async function ntPortalValues(c, p, reg) {
   const imgs = [...new Set([c.img, ...(c.alts || []).filter(u => /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u))].filter(u => /^https?:/.test(u || '')))];
   const page = (c.rp && c.rp.post) || c.url || '';
   const e = typeof entOf === 'function' ? entOf(c.site) || {} : {};
+  // Discovery date = when the evidence report was made (the day the team reviews it and enters it
+  // in the portal), the same date the report prints. No report yet: today.
+  const reps = (await api.storage.local.get('fcReports').catch(() => ({}))).fcReports || [];
+  const bare = u => String(u || '').replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+  const rep = [...reps].reverse().find(r => r && r.at && (bare(r.url) === bare(c.url) || bare(r.url) === bare(page)));
+  const disc = ntDate(rep ? rep.at : Date.now());
   const note = [
-    'Found ' + ntDate(c.firstSeen) + ' by PageProof, ' + NT_METHOD(c).replace(/^./, x => x.toLowerCase()) + '.',
+    'Discovered ' + disc + ' by PageProof, ' + NT_METHOD(c).replace(/^./, x => x.toLowerCase()) + '.',
     c.pct != null ? 'Match ' + c.pct + '%' + (c.match === 'same' ? ' (same photo)' : '') + '.' : '',
     e.entity ? 'Company: ' + e.entity + (e.state ? ', ' + e.state : '') + (e.status ? ' (' + e.status + ')' : '') + '.' : '',
     cap && cap.captureId ? 'PageProof capture ' + cap.captureId + (save && save.at ? ', saved ' + ntDate(save.at) : '') + '.' : '',
   ].filter(Boolean).join(' ');
   return {
     artwork: (p && p.name) || c.photoName || '', cert: (reg && reg.va) || '', app: (reg && reg.app) || '',
-    discDate: ntDate(c.firstSeen), discMethod: 'Reverse Image Search', infDate: their && their.ms ? ntDate(new Date(their.ms).toISOString()) : '', infDateWhy: their && their.ms ? 'When their post went up, ' + PP_POSTDATE.said(their) : '',
+    discDate: disc, discMethod: 'Reverse Image Search', infDate: their && their.ms ? ntDate(new Date(their.ms).toISOString()) : '', infDateWhy: their && their.ms ? 'When their post went up, ' + PP_POSTDATE.said(their) : '',
     infType: useKind === 'social' ? 'Social Media' : useKind === 'embedded' ? 'Embed' : c.site ? 'Website' : '', domain: FC.baseOf(c.site || ''), page,
     use: commercial ? 'Commercial' : editorial ? 'Editorial' : '', ads: pf ? (pf.ads && pf.ads.length ? 'Yes' : 'No') : '', adsWhy: pf && pf.ads && pf.ads.length ? pf.ads.join(', ') : '',
     sells: pf ? (sells ? 'Yes' : 'No') : '', sellsWhy: sells && pf.sells.price ? 'Price ' + pf.sells.price : '',
