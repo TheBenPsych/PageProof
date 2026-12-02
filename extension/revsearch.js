@@ -444,7 +444,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
   else if (msg.type === 'rsCaptcha') onCaptcha(t);
-  else if (msg.type === 'rsLimited') onLimited(t);
+  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); onLimited(t); }
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail') finishTask(t, 'fail', msg.why || 'Something went wrong on the page');
   return false;
@@ -659,8 +659,18 @@ function addLink(p, l, engine) {
   if (cur.sv !== SCORE_VERSION && !knownScore(p, cur) && !R.scoreQ.includes(cur)) R.scoreQ.push(cur);
 }
 
+// 4.106.3: the last few Google pages PageProof read no links off (counts only), for Copy details for support.
+async function saveDiag(engine, kind, diag) {
+  if (!diag) return;
+  try {
+    const list = (await api.storage.local.get('fcEngineDiag')).fcEngineDiag || [];
+    list.push({ engine, kind, ...diag });
+    await api.storage.local.set({ fcEngineDiag: list.slice(-6) });
+  } catch (e) { /* only for support */ }
+}
 function onResults(t, msg) {
   const p = t.p;
+  if (msg.diag && !(msg.links || []).length) saveDiag(t.engine, 'empty', msg.diag);
   for (const l of (msg.links || []).slice(0, 150)) addLink(p, l, t.engine);
   const run = p.runs[t.engine];
   run.count = (msg.links || []).length;
