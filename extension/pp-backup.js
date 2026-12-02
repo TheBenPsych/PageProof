@@ -280,7 +280,9 @@ const PP_SYNC = (() => {
       const dir = await handle('team');
       const m = await me();
       await RS_LISTS.load();
-      const S = await api.storage.local.get(['ppTeamMine', 'ppTeamLast', 'ppTeamRes', 'ppTeamSkip', 'ppTeamDirty']);
+      const S = await api.storage.local.get(['ppTeamMine', 'ppTeamLast', 'ppTeamRes', 'ppTeamSkip', 'ppTeamDirty', 'ppTouch', 'ppTouchDirty']);
+      // 4.104 Keep in touch: clients watched, contact details and check-ins go in your team file too.
+      const touch = S.ppTouch ? { clients: S.ppTouch.clients || {}, checks: (S.ppTouch.checks || []).slice(-2000) } : null;
       const mine = S.ppTeamMine || {}, res = S.ppTeamRes || {}, skip = new Set(S.ppTeamSkip || []);
       const nowIso = new Date().toISOString();
       // 1. What you changed here since last time becomes your newest answers.
@@ -297,8 +299,8 @@ const PP_SYNC = (() => {
       if (!fs) throw Object.assign(new Error('The team folder did not answer.'), { name: 'Offline' });
       const myFile = 'team-' + m.id + '.json';
       let wrote = true;
-      if (mineChanged || S.ppTeamDirty || !fs.some(f => f.name === myFile)) {
-        wrote = await writeFile(dir, myFile, JSON.stringify({ app: 'PageProof', kind: 'team', id: m.id, by: m.name, saved: nowIso, version: api.runtime.getManifest().version, events: mine, resolved: res }));
+      if (mineChanged || S.ppTeamDirty || S.ppTouchDirty || !fs.some(f => f.name === myFile)) {
+        wrote = await writeFile(dir, myFile, JSON.stringify({ app: 'PageProof', kind: 'team', id: m.id, by: m.name, saved: nowIso, version: api.runtime.getManifest().version, events: mine, resolved: res, ...(touch ? { touch } : {}) }));
       }
       const people = [{ id: m.id, by: m.name, me: true, saved: nowIso, events: mine, resolved: res }];
       for (const f of fs) {
@@ -308,7 +310,7 @@ const PP_SYNC = (() => {
         if (!file || file.size > 50e6) continue;
         try {
           const j = JSON.parse(await LATE(file.text(), 15000, ''));
-          if (j && j.app === 'PageProof' && j.kind === 'team' && j.events && typeof j.events === 'object') people.push({ id, by: str(j.by).slice(0, 80) || 'Someone', saved: str(j.saved), modified: file.lastModified, events: j.events, resolved: j.resolved && typeof j.resolved === 'object' ? j.resolved : {} });
+          if (j && j.app === 'PageProof' && j.kind === 'team' && j.events && typeof j.events === 'object') people.push({ id, by: str(j.by).slice(0, 80) || 'Someone', saved: str(j.saved), modified: file.lastModified, events: j.events, resolved: j.resolved && typeof j.resolved === 'object' ? j.resolved : {}, touch: j.touch && typeof j.touch === 'object' ? j.touch : null });
         } catch (e) { /* half-synced or broken file: try again next time */ }
       }
       // 3. Newest answer wins. Also: who disagrees (one hid it, another approved it).
@@ -351,6 +353,14 @@ const PP_SYNC = (() => {
         team.applying = true;
         try { await RS_LISTS.save(); } finally { team.applying = false; }
       }
+      // Keep in touch from the team: newest entry per client, every check-in (newest change wins).
+      const tc = {}, tk = new Map();
+      for (const p of people) {
+        if (p.me || !p.touch) continue;
+        for (const [n, v] of Object.entries(p.touch.clients || {})) if (v && typeof v === 'object' && typeof v.at === 'string' && (!tc[n] || v.at > tc[n].at)) tc[n] = v;
+        for (const c of Array.isArray(p.touch.checks) ? p.touch.checks : []) if (c && typeof c.id === 'string' && typeof c.at === 'string' && (!tk.has(c.id) || String(c.ch || c.at) > String(tk.get(c.id).ch || tk.get(c.id).at))) tk.set(c.id, c);
+      }
+      await set({ ppTouchTeam: { clients: tc, checks: [...tk.values()].slice(-4000), at: Date.now() }, ...(wrote ? { ppTouchDirty: false } : {}) });
       team.who = new Map(Object.entries(who));
       await set({
         ppTeamMine: mine, ppTeamDirty: !wrote, ppTeamLast: { hidden: RS_LISTS.hidden, allowed: RS_LISTS.allowed }, ppTeamWho: who,
