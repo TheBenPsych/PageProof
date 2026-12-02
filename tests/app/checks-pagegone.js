@@ -95,6 +95,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     await FC.DB.putMany('copies', xs);
     const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
     window.ourBlob = async () => new Blob([bytes], { type: 'image/jpeg' });
+    globalThis.PP_SWEEP_ON = true;
     for (let i = 0; i < 300 && PAGESWEEP_BUSY; i++) await new Promise(r => setTimeout(r, 200));   // the sweep Copies found started by itself
     const all = (await FC.allCopies()).filter(c => /^g\d$/.test(c.id));
     const n = await pageSweep(all, new Map([[p, photo]]));

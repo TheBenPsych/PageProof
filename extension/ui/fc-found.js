@@ -372,6 +372,7 @@ const PAGESWEEP_V = 1, PAGESWEEP_MAX = 24;
 let PAGESWEEP_BUSY = false;
 async function pageSweep(copies, photos) {
   if (PAGESWEEP_BUSY || typeof PP_CHECKS === 'undefined' || typeof PP_ALIGN === 'undefined') return 0;
+  if (navigator.webdriver && !globalThis.PP_SWEEP_ON) return 0;     // the automatic checks never read real websites (checks-pagegone.js turns it on)
   const todo = copies.filter(c => c.status === 'new' && !isSoc(c) && c.pgChk !== PAGESWEEP_V && !/by hand/.test(c.by || '') && /^https?:/i.test(c.url || '') && !(globalThis.PP_PACE && PP_PACE.resting(c.url))).slice(0, PAGESWEEP_MAX);
   if (!todo.length) return 0;
   PAGESWEEP_BUSY = true;
