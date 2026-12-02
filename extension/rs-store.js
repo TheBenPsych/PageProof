@@ -234,8 +234,11 @@ const RS_DOCS = {
 //    Simple Machines pages (viewtopic.php, viewforum.php, showthread.php, forumdisplay.php,
 //    index.php?topic=), or a Discourse topic (/t/some-title/123).
 // Copies you already marked Stolen always stay.
+// Also sites the team lead decided are not worth pursuing (Pinterest and Substack, 2026-12-02):
+// their links are dropped the same way, and copies found before stay off Copies found (Stolen stays).
 const RS_FORUM = {
   HOST: /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|reddituploads\.com)$/,
+  NEVER: /(^|\.)(pinterest\.(com?\.)?[a-z]{2,3}|pin\.it|pinimg\.com|substack\.com|substackcdn\.com)$/,
   SUB: /^(forum|forums|boards)\./,
   PATH: /\/(forum|forums|threads)\/|\/(viewtopic|viewforum|showthread|forumdisplay|showpost)\.php|\/index\.php\?topic=|\/t\/[^/?#]+\/\d+(\/|$|\?|#)/i,
   is(site, url) {
@@ -243,7 +246,7 @@ const RS_FORUM = {
     try { const u = new URL(url); h = h || u.hostname.toLowerCase(); path = u.pathname + u.search; } catch (e) { /* no address */ }
     h = h.replace(/^www\d?\./, '');
     if (!h) return false;
-    if (RS_FORUM.HOST.test(h) || RS_FORUM.SUB.test(h)) return true;
+    if (RS_FORUM.HOST.test(h) || RS_FORUM.NEVER.test(h) || RS_FORUM.SUB.test(h)) return true;
     // Threads (the Meta app) is social media, not a forum.
     if (/(^|\.)threads\.(net|com)$/.test(h)) return false;
     return !!path && RS_FORUM.PATH.test(path);

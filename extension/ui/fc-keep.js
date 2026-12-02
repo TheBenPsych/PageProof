@@ -50,7 +50,7 @@ const kSeg = (label, act, opts, cur, v = x => x) => `<div class="wseg kseg" role
 const kSwitch = (attrs, on, label) => `<label class="switch"><input type="checkbox" ${attrs} aria-label="${esc(label)}" ${on ? 'checked' : ''}><span></span></label><span class="wswl">${on ? 'On' : 'Off'}</span>`;
 const KEEP_TABS = ['now', 'progress', 'clients', 'settings'];
 const KENG = { google: ['g', 'G'], yandex: ['y', 'Y'], bing: ['b', 'B'] };
-const KSOC = { 'instagram.com': ['ig', 'IG'], 'facebook.com': ['fb', 'f'], 'x.com': ['x', 'X'], 'tiktok.com': ['tt', 'TT'], 'threads.net': ['x', '@'], 'linkedin.com': ['fb', 'in'], 'pinterest.com': ['y', 'P'], 'tumblr.com': ['x', 't'], 'youtube.com': ['y', '▶'] };
+const KSOC = { 'instagram.com': ['ig', 'IG'], 'facebook.com': ['fb', 'f'], 'x.com': ['x', 'X'], 'tiktok.com': ['tt', 'TT'], 'threads.net': ['x', '@'], 'linkedin.com': ['fb', 'in'], 'tumblr.com': ['x', 't'], 'youtube.com': ['y', '▶'] };
 const kDay = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 // Up next: a look at the line without taking anything from it. The line can take a moment to
