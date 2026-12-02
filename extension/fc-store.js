@@ -2804,6 +2804,26 @@ const FC = (() => {
       return bad.length;
     });
   }
+  // One time (2026-12-02): Rumble became a social platform. Rumble copies found before move from
+  // the Websites tab to Social media, and get their channel (rumble.com/c/name) when the link shows it.
+  // Video links (rumble.com/v6abc-title.html) get theirs from the account finder, like other socials.
+  async function rumbleToSocial() {
+    if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.isSocial('rumble.com')) return 0;
+    if (await meta.get('rumbleSoc')) return 0;
+    return navigator.locks.request('pp-rumble-soc', async () => {
+      if (await meta.get('rumbleSoc')) return 0;
+      const moved = [];
+      for (const c of await allCopies()) {
+        if (c.use === 'social' || PP_SOCIAL.listed(c.site || '') !== 'rumble.com') continue;
+        c.use = 'social';
+        if (!c.acct) { const a = PP_SOCIAL.fromUrl(c.url || ''); if (a) c.acct = { ...a, from: 'link', sure: 'sure' }; }
+        moved.push(c);
+      }
+      if (moved.length) { await DB.putMany('copies', moved); backupCopiesSoon(); touch('copies'); }
+      await meta.set('rumbleSoc', new Date().toISOString());
+      return moved.length;
+    });
+  }
   // 4.31: the photo check found an unanswered copy is another photo of the same place (only
   // logos / lettering line up, or a building from a few steps away). It goes to Removed, where
   // Put back still works. Only copies still waiting for an answer, never ones added by hand.
@@ -3505,7 +3525,7 @@ const FC = (() => {
     }
   }
 
-  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

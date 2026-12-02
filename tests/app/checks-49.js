@@ -171,18 +171,34 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(back.fClient === 'Client B Media', 'Back on Websites, its own filters are still there');
   ok(!back.ask, 'No "is this social?" question any more');
   const fixed = await page.evaluate(() => ({
-    yes: ['m.facebook.com', 'youtu.be', 'twitter.com', 'x.com', 'threads.com', 'threads.net', 'www.behance.net', 'nextdoor.co.uk', 'truthsocial.com', 'player.vimeo.com', 'bsky.app', 'lnkd.in', 'story.snapchat.com', 'foo.tumblr.com', 'vm.tiktok.com', 'instagr.am'].filter(s => !PP_SOCIAL.isSocial(s)),
+    yes: ['m.facebook.com', 'youtu.be', 'twitter.com', 'x.com', 'threads.com', 'threads.net', 'www.behance.net', 'nextdoor.co.uk', 'truthsocial.com', 'player.vimeo.com', 'bsky.app', 'lnkd.in', 'story.snapchat.com', 'foo.tumblr.com', 'vm.tiktok.com', 'instagr.am', 'rumble.com', 'www.rumble.com'].filter(s => !PP_SOCIAL.isSocial(s)),
     no: ['blog.naver.com', 'note.com', 'twitch.tv', 'quora.com', 'medium.com', 'flickr.com', 'kick.com', 'patreon.com', 't.me', 'discord.com', 'reddit.com', 'old.reddit.com', 'pinterest.com', 'pinterest.co.uk', 'pin.it', 'jane.substack.com', 'substack.com'].filter(s => PP_SOCIAL.isSocial(s)),
     plats: new Set(Object.values(PP_SOCIAL.SITES).map(x => x[0])).size,
     whole: [RS_LISTS.wholeSocial('instagram.com'), RS_LISTS.wholeSocial('twitch.tv'), RS_LISTS.wholeSocial('blog.naver.com')].join(),
   }));
-  ok(!fixed.yes.length && !fixed.no.length && fixed.plats === 14, 'Only the 14 platforms count as social (wrong: ' + fixed.yes.concat(fixed.no).join(', ') + '; ' + fixed.plats + ' platforms)');
+  ok(!fixed.yes.length && !fixed.no.length && fixed.plats === 15, 'Only the 15 platforms count as social (wrong: ' + fixed.yes.concat(fixed.no).join(', ') + '; ' + fixed.plats + ' platforms)');
+  const rum = await page.evaluate(async () => {
+    const a = PP_SOCIAL.fromUrl('https://rumble.com/c/HarborNews'), b = PP_SOCIAL.fromUrl('https://rumble.com/user/harbor123/videos'), v = PP_SOCIAL.fromUrl('https://rumble.com/v6abc12-some-title.html');
+    return { a: a && a.key, ah: a && a.handle, b: b && b.key, v, plat: PP_SOCIAL.platform('rumble.com').name, pub: PP_SOCIAL.hasPublic('https://rumble.com/v6abc12-some-title.html'), whole: RS_LISTS.wholeSocial('rumble.com'), acctHide: RS_LISTS.wholeSocial('rumble.com/c/harbornews'), typed: (PP_SOCIAL.fromTyped('@HarborNews', 'rumble.com') || {}).key };
+  });
+  ok(rum.a === 'rumble.com/c/harbornews' && rum.ah === 'c/HarborNews' && rum.b === 'rumble.com/user/harbor123' && rum.v === null && rum.plat === 'Rumble' && rum.pub && rum.whole && !rum.acctHide && rum.typed === 'rumble.com/c/harbornews', 'Rumble is social: channels group by rumble.com/c/name or /user/name, video pages ask Rumble for their channel, only channels can be hidden ' + JSON.stringify(rum));
+  const mig = await page.evaluate(async () => {
+    const c0 = (await FC.DB.all('copies'))[0];
+    const a = { ...c0, id: c0.id + '-rum1', site: 'rumble.com', url: 'https://rumble.com/c/HarborNews', use: 'copied' }; delete a.acct;
+    const b = { ...c0, id: c0.id + '-rum2', site: 'rumble.com', url: 'https://rumble.com/v6abc12-some-title.html', use: 'embedded' }; delete b.acct;
+    await FC.DB.putMany('copies', [a, b]); FC.touch('copies');
+    await FC.meta.set('rumbleSoc', ''); const n = await FC.rumbleToSocial(), again = await FC.rumbleToSocial();
+    const ga = await FC.DB.get('copies', a.id), gb = await FC.DB.get('copies', b.id);
+    await FC.DB.delMany('copies', [a.id, b.id]); FC.touch('copies');
+    return { n, again, ua: ga.use, ub: gb.use, ka: ga.acct && ga.acct.key, kb: gb.acct || null };
+  });
+  ok(mig.n === 2 && mig.again === 0 && mig.ua === 'social' && mig.ub === 'social' && mig.ka === 'rumble.com/c/harbornews' && !mig.kb, 'Rumble copies found before move to Social media once, channel links get their account ' + JSON.stringify(mig));
   ok(fixed.whole === 'true,false,false', 'Instagram can only be hidden per account; Twitch and Naver Blog can be hidden as a whole site (' + fixed.whole + ')');
 
   // ---- Settings › Social sites
   await page.evaluate(() => { state.hidTab = 'social'; state.hidQ = ''; }); await go('hidden'); await page.waitForTimeout(500);
   const set2 = await page.evaluate(() => document.querySelector('main, #app, body').textContent.replace(/\s+/g, ' '));
-  ok(/Only these 14 platforms count as social media/.test(set2) && !/Pinterest|Substack/.test(set2) && /Behance/.test(set2) && /youtu\.be/.test(set2), 'Settings lists the 14 platforms (no Pinterest or Substack) and their web addresses');
+  ok(/Only these 15 platforms count as social media/.test(set2) && !/Pinterest|Substack/.test(set2) && /Behance/.test(set2) && /Rumble/.test(set2) && /youtu\.be/.test(set2), 'Settings lists the 15 platforms, Rumble too (no Pinterest or Substack) and their web addresses');
   const snap = await page.evaluate(() => FC.settingsSnapshot());
   ok(snap.accounts, 'Typed accounts are in the settings backup');
 

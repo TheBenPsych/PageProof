@@ -63,7 +63,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(await page.evaluate(() => document.querySelector('.sx-cmd > .btn.primary').textContent.trim() === 'Add from a file' && document.querySelectorAll('.sx-lrow a.sx-link[target="_blank"]').length === 2 && /Take off the list/.test(document.querySelector('.sx-lact').textContent) && /Added 2 links/.test(document.getElementById('sxFiles').textContent)), 'Stolen before links: Add from a file is the blue button, links open in a new tab, each with Take off the list');
   await tab('social');
   const so = await page.evaluate(() => ({ rows: document.querySelectorAll('.sx-l2 .sx-lrow').length, first: document.querySelector('.sx-l2 .sx-lrow').textContent, sw: !!document.querySelector('#acctread[data-act="acctread"]'), ph: document.getElementById('hidq').placeholder }));
-  ok(so.rows === 14 && /youtube\.com/.test(so.first) && so.sw && /platform/.test(so.ph), 'Social sites: the platforms with the addresses they cover, and the Read account details switch');
+  ok(so.rows === 15 && /youtube\.com/.test(so.first) && so.sw && /platform/.test(so.ph), 'Social sites: the platforms with the addresses they cover, and the Read account details switch');
   await page.fill('#hidq', 'tiktok'); await page.waitForTimeout(900);
   ok(await page.evaluate(() => document.querySelectorAll('.sx-l2 .sx-lrow').length === 1), 'Find a platform narrows the list');
   await tab('hidden');

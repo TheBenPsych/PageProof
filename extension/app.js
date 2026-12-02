@@ -659,6 +659,8 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Client names open on New', 'Clicking a client\'s name on Home (or on its client page, its "N new" tag, or the weekly summary) now opens Copies found on the New tab, so only copies nobody has answered yet show. It opens Websites or Social media, whichever has new ones.'],
+  ['Rumble counts as social media', 'Rumble is now one of the social media platforms, so Rumble copies show on the Social media tab instead of Websites. They group by channel (rumble.com/c/name or rumble.com/user/name), and a video page asks Rumble which channel posted it. Rumble copies found before move across by themselves.'],
   ['Discovery date is the day you make the report', 'The Evidence report now shows the Discovery date as the date and time the report is made (when the team reviews it and enters it in the portal), not when PageProof first found the copy. The legal portal card\'s Discovery Date and note use the same day.'],
   ['See what saved searches take up, Breaking News tries again after Google rests, faster Watching', 'Settings › Space used now shows Saved searches (the search copy of your photos and the results), so you can see what fills the space. A Breaking News day that Google skipped after a robot check stays "to do" and runs again by itself once Google\'s rest is over, keeping what it found. Watching and Credit search checks compare pictures faster.'],
   ['Pages that answer "not found" are no longer kept as copies', 'When PageProof reads a website\'s page to check a match and the page answers "not found" (404) or "gone" (410), the match is now thrown out instead of being kept as a Maybe.'],
@@ -1346,6 +1348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   FC.mergeSamePages().then(n => { if (n) { toast(plural(n, 'copy was', 'copies were') + ' the same page as another copy (phone version or tracking bits on the address), so they are now one row each.'); render(true); } }).catch(e => console.warn('PageProof: same pages', e));
   // Once: TIFF and HEIC photos skipped before PageProof could read them go back to the line.
   FC.rawOnce().then(n => { if (n) { toast(plural(n, 'TIFF or HEIC photo goes', 'TIFF and HEIC photos go') + ' to the line. PageProof now reads these itself (read only, nothing in Drive changes).'); render(true); } }).catch(e => console.warn('PageProof: TIFF and HEIC photos', e));
+  FC.rumbleToSocial().then(n => { if (n) { toast(plural(n, 'Rumble copy moved', 'Rumble copies moved') + ' to the Social media tab.'); render(true); } }).catch(e => console.warn('PageProof: Rumble to social', e));
   FC.dropDotMatches().then(n => { if (n) { toast(plural(n, 'wrong match was', 'wrong matches were') + ' moved to Removed (the photo check had scored them too high). Put back is still there.'); render(true); } }).catch(e => console.warn('PageProof: wrong matches', e));
 });
 
