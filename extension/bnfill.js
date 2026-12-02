@@ -84,7 +84,18 @@
     if (!r || !r.ok) throw new Error((r && r.error) || 'no answer');
     const bin = atob(r.data), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return new File([u8], p.file, { type: 'image/jpeg' });
+    // Bug check 2026-12-02: a news site's WebP or PNG picture was attached as-is under a .jpg
+    // name. It is redrawn as a real JPEG first, the same as the photos saved to Downloads.
+    let blob = new Blob([u8], { type: r.type || 'image/jpeg' });
+    if (!/jpe?g/i.test(r.type || 'image/jpeg')) {
+      try {
+        const bmp = await createImageBitmap(blob);
+        const c = new OffscreenCanvas(bmp.width, bmp.height), x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+        blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
+      } catch (e) { /* attached as it came */ }
+    }
+    return new File([blob], p.file, { type: 'image/jpeg' });
   }
   async function attach(input, file) {
     const dt = new DataTransfer(); dt.items.add(file);

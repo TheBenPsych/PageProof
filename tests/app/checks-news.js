@@ -86,6 +86,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(async () => {
     await PP_NEWS.addClient('Dana Example'); await PP_NEWS.updClient('Dana Example', x => { x.sites = ['harbor-news.example']; x.portalNo = '1001'; });
     await PP_NEWS.addClient('Lee Sample'); await PP_NEWS.updClient('Lee Sample', x => { x.sites = ['quiet-paper.example']; });
+    // The site's own list is off since 2026-12-02 (Ben: too slow); switched back on here so its reading is still checked.
+    const c = await PP_NEWS.cfg(); c.lists = true; await PP_NEWS.setCfg(c);
   });
   const auto = await page.evaluate(async () => (await chrome.storage.local.get('bnAuto')).bnAuto);
   ok(auto && auto.on && auto.time === '07:00', 'every morning is on at 7:00 AM by default, for the background alarm: ' + JSON.stringify(auto));

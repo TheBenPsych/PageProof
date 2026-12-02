@@ -2280,6 +2280,9 @@ const FC = (() => {
     } finally { GONE_BUSY = false; }
   }
   const GONE_WHY = 'Site no longer exists (its address leads nowhere)';
+  // 2026-12-02: their page answered "not found" (404 / 410) or is a "Page not found" page
+  // (Copies found reads each new website copy's page once: fc-found.js pageSweep).
+  const PAGE_GONE_WHY = 'Their page is gone (it answers "Page not found")';
   const homeOnly = u => { const x = urlOf(u); return !!x && /^\/?(index\.(html?|php))?$/i.test(x.pathname) && !x.search; };
   // Speed check (2026-12-01): worked out once per list of copies (pages ask several times per
   // redraw with the same list), again when the list or the gone-sites answers change.
@@ -2305,6 +2308,7 @@ const FC = (() => {
       subs.get(p.base).add(p.sub);
     }
     for (const c of copies) {
+      if (c.pageGone && c.status !== 'stolen') { out.set(c.id, [PAGE_GONE_WHY]); continue; }
       const p = parts(c);
       if (skip(c, p)) continue;
       const first = p.sub.split('.')[0], rnd = !!first && randomPiece(first);
@@ -3454,6 +3458,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

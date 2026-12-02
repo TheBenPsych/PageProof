@@ -729,7 +729,7 @@ async function rememberSeen(p) {
 }
 // Match results are remembered per picture, so a link already checked is never downloaded
 // and compared again in a later search.
-const SAVE_FIELDS = ['pct', 'inl', 'tiles', 'str', 'mid', 'w', 'h', 'from', 'onPage', 'pv', 'img', 'cover', 'coverImg', 'second'];   // 4.35: and what their page check found; 4.50: post covers
+const SAVE_FIELDS = ['pct', 'inl', 'tiles', 'str', 'mid', 'w', 'h', 'from', 'onPage', 'pv', 'img', 'cover', 'coverImg', 'second', 'evNeed', 'ev'];   // 4.35: and what their page check found; 4.50: post covers
 function addScores(rec, p) {
   rec.scores = rec.scores || {};
   for (const l of p.links) if (l.sv === SCORE_VERSION && l.pct >= 0 && !l.fromMemory) {
@@ -1286,6 +1286,11 @@ function verdict(l) {
   // 4.50: a post whose cover is another picture, listed by a search site: Maybe until the post check looks.
   if (v === 'no' && l.cover && !l.rescued && !userNo(l)) return l.onPage === 'notSeen' ? 'no' : 'maybe';
   if (['same', 'maybe'].includes(v) && cardOf(l)) return 'no';
+  // 2026-12-02: the picture lives on another website: kept only once their page shows it.
+  if (!l.rescued && l.evNeed && l.from !== 'preview' && ['same', 'maybe'].includes(v)) {
+    if (l.ev !== EV) return 'pending';
+    if (l.onPage === 'notSeen') return 'no';
+  }
   if (l.rescued || l.from !== 'preview' || !['same', 'maybe'].includes(v)) return v;
   if (l.pv !== PV) return 'pending';
   if (l.onPage === 'notSeen' || l.onPage === 'card') return 'no';
@@ -1326,9 +1331,14 @@ async function pageCheck(l) {
     // and not at all while one rests after "too many requests". The search never waits for that: a
     // link whose site isn't free right now stays a Maybe, and Copies found checks the post later.
     // 4.94: every other website one page every 3 seconds (waits its turn), none while it rests.
-    const { html, final } = await readTheirPage(l.url);
-    if (html) {
-      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+    const { html, final, status } = await readTheirPage(l.url);
+    // 2026-12-02 (Ben: copies whose page is a 404): a page that answers "not found" (404) or
+    // "gone" (410) has nothing on it, so the match is thrown out, not kept as a Maybe.
+    if (!social && (status === 404 || status === 410)) { state = 'notSeen'; PP_STATS.add('job.page.gone'); }
+    const doc0 = html ? new DOMParser().parseFromString(ppInertHtml(html), 'text/html') : null;
+    if (doc0 && !social && softGone(doc0)) { state = 'notSeen'; PP_STATS.add('job.page.gone'); }
+    else if (doc0) {
+      const doc = doc0;
       const pics = pagePictures(doc, final, social);
       let tried = 0;
       for (const u of pics) {
@@ -1351,6 +1361,72 @@ async function pageCheck(l) {
   } catch (e) { /* their page did not answer (or Instagram has to wait): unknown */ if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
   l.onPage = state; l.pv = PV;
   PP_STATS.add('job.page.n'); PP_STATS.add('job.page.' + (state === 'unknown' ? 'fail' : 'ok')); PP_STATS.time('job.page', Date.now() - t0);
+}
+// 2026-12-02 (Ben: copies whose page was a 404 or never had the photo). When the search site
+// gives the picture's own address and that picture lives on ANOTHER website (a Yandex result
+// for a scraper page whose picture is nypost.com's), downloading it only proves the other
+// website has the photo, not that their page shows it. So their page is read once, when the
+// copy is found (the same calm read as above, never again later):
+//   - it answers 404 or 410, or it is a "Page not found" page      -> thrown out
+//   - its code names the picture's file, or one of its own pictures is the photo -> kept
+//   - its pictures were checked and none is the photo                -> thrown out
+//   - it could not be read (blocked, too slow, no pictures)          -> kept as before
+const EV = 1;
+const needsEmbed = l => !!l.evNeed && l.ev !== EV && !l.rescued && l.from !== 'preview' && ['same', 'maybe'].includes(baseVerdict(l));
+function embeddedPic(l) {
+  try {
+    if (!/^https?:/i.test(l.img || '') || !/^https?:/i.test(l.url || '')) return false;
+    const site = (l.site || new URL(l.url).hostname).replace(/^www\./, '');
+    if (globalThis.PP_SOCIAL && PP_SOCIAL.isSocial(site)) return false;
+    return typeof FC !== 'undefined' && FC.useOf ? FC.useOf({ site, url: l.url, img: l.img }) === 'embedded' : false;
+  } catch (e) { return false; }
+}
+// "Page not found" pages that still answer OK (a theme's own 404 page).
+const GONE_TEXT = /(^|[^a-z0-9])(404|page not found|page (does not|doesn't|no longer) exists?|page (is )?no longer available|nothing (was )?found|error 404)([^a-z0-9]|$)/i;
+function softGone(doc) {
+  const t = String((doc.querySelector('title') || {}).textContent || '').trim();
+  const h = String((doc.querySelector('h1') || {}).textContent || '').trim();
+  if (t && t.length < 120 && GONE_TEXT.test(t)) return true;
+  return !!h && h.length < 80 && GONE_TEXT.test(h) && !doc.querySelector('article p + p');
+}
+// The picture's file name, without size endings (photo-768x512.jpg, photo-e1759519725465.jpg).
+function picKey(u) {
+  let name = '';
+  try { name = decodeURIComponent(decodeURIComponent(new URL(u).pathname)).split('/').pop(); } catch (e) { return ''; }
+  name = name.toLowerCase().replace(/\.(jpe?g|png|webp|gif|avif)$/, '').replace(/(-e\d{9,}|-\d{2,4}x\d{2,4}|-scaled|-large|-medium)+$/g, '');
+  return name.length >= 6 && /[a-z]/.test(name) && !/^(image|photo|picture|default|thumb|original|large|medium|full)$/.test(name) ? name : '';
+}
+async function embedCheck(l) {
+  const p = job.pics[l.pic];
+  let state = 'unknown';
+  const t0 = Date.now();
+  try {
+    const { html, final, status } = await readTheirPage(l.url);
+    if (status === 404 || status === 410) state = 'notSeen';
+    else if (html) {
+      const doc = new DOMParser().parseFromString(ppInertHtml(html), 'text/html');
+      const key = picKey(l.img);
+      let low = html.toLowerCase();
+      try { low += ' ' + decodeURIComponent(low); } catch (e) { /* odd escapes */ }
+      if (softGone(doc)) state = 'notSeen';
+      else if (key && low.includes(key)) state = 'seen';
+      else {
+        let tried = 0;
+        for (const u of pagePictures(doc, final, false).slice(0, 6)) {
+          if (R.stop && !BG) break;
+          const pic = await fetchPicture(u);
+          if (!pic) continue;
+          tried++;
+          let m;
+          try { m = await measure(p, pic.bmp); } finally { freePic(pic); }
+          if (['same', 'maybe'].includes(PP_VERDICT.score(m))) { state = 'seen'; break; }
+        }
+        if (state !== 'seen' && tried) state = 'notSeen';
+      }
+    }
+  } catch (e) { if (!e || e.message !== 'paced') PP_STATS.site(l.url, 'f'); }
+  l.onPage = state; l.ev = EV;
+  PP_STATS.add('job.embed.n'); PP_STATS.add('job.embed.' + state); PP_STATS.time('job.embed', Date.now() - t0);
 }
 const VERDICT = {
   same: { tag: 'Same photo', cls: 'ex', rank: 4 },
@@ -1444,7 +1520,7 @@ async function scoreWorker(me = 0) {
         R.qSorted = (R.scoreQ.length - 1) + ':' + R.sel;
       } else R.qSorted = (R.scoreQ.length - 1) + ':' + R.sel;
       const l = R.scoreQ.shift();
-      if (l.sv === SCORE_VERSION && !needsPage(l)) continue;
+      if (l.sv === SCORE_VERSION && !needsPage(l) && !needsEmbed(l)) continue;
       // Links on your hidden sites are never shown, so they are not downloaded or checked. If you
       // show a site again, its links are checked then (unpark).
       if (!l.rescued && RS_LISTS.isHidden(l.site, l.url)) { R.parked.add(l); TIMES.skipped++; timesSoon(); continue; }
@@ -1455,8 +1531,9 @@ async function scoreWorker(me = 0) {
         Object.assign(l, { pct: -1, sv: SCORE_VERSION, sells: 1 }); PP_STATS.add('sells.skipped');
         saveScoresSoon(p); maybeIngest(p); saveJob(); renderSoon(); continue;
       }
-      if (l.sv !== SCORE_VERSION) await scoreLink(l);
+      if (l.sv !== SCORE_VERSION) { await scoreLink(l); if (l.from !== 'preview' && embeddedPic(l)) l.evNeed = 1; }
       if (needsPage(l)) await pageCheck(l);
+      else if (needsEmbed(l)) await embedCheck(l);
       saveScoresSoon(job.pics[l.pic]);
       maybeIngest(job.pics[l.pic]);
       saveJob(); renderSoon();
@@ -2084,8 +2161,6 @@ async function saveSighting(p, l) {
       { caseNo, collector: (st.lastCase || {}).collector || '', owner: await FC.ownerFor(l.site) });
     download(r.blob, r.name);
     await FC.logReport({ id: r.id, file: r.name, url: l.url, site: l.site, photo: p.name, caseNo });
-    banner([h('b', { text: 'Saved. Getting trusted timestamps…' })], 'info');
-    try { const z = await PP_RSTAMP.stamp(r, { url: l.url }); download(z.blob, z.name); await FC.stampReport(r.id, z.stamps, z.name); } catch (e) { console.warn('PageProof report timestamps:', e); }
     banner(null);
   } catch (e) { banner([h('b', { text: 'The report could not be made: ' }), String(e && e.message || e)], 'bad'); }
 }
@@ -2246,7 +2321,7 @@ async function initResults() {
       else if (rec && p.prevSnapshot) R.prev[p.i] = p.prevSnapshot;
     } catch (e) { /* ignore */ }
     if (!p.prevSnapshot && R.prev[p.i]) p.prevSnapshot = { lastSearched: R.prev[p.i].lastSearched, urls: R.prev[p.i].urls };
-    for (const l of p.links) { l.pic = p.i; if (((l.sv !== SCORE_VERSION || l.pct === null) && !knownScore(p, l)) || needsPage(l)) R.scoreQ.push(l); }   // older searches (and links an old version skipped) get checked
+    for (const l of p.links) { l.pic = p.i; if (((l.sv !== SCORE_VERSION || l.pct === null) && !knownScore(p, l)) || needsPage(l) || needsEmbed(l)) R.scoreQ.push(l); }   // older searches (and links an old version skipped) get checked
   }
   // Only one page runs a search: if it is already running in another PageProof tab, this one
   // just shows it.

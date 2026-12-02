@@ -1170,7 +1170,7 @@ async function bnMorning() {
 // A news photo as a data address, for the portal fill box (it cannot download other sites' pictures).
 async function bnPicData(url) {
   if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: 'not a web picture' };
-  const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined });
   if (!r.ok) return { ok: false, error: 'the site answered ' + r.status };
   const b = await r.blob();
   if (b.size > 15e6) return { ok: false, error: 'too big' };
@@ -1233,10 +1233,23 @@ try {
 } catch (e) { /* no webRequest here */ }
 function gotoOne(url) {
   const key = gotoKey(url);
-  return new Promise(resolve => {
+  // Bug check 2026-12-02: the same coded link asked twice at once (two search pages, or a search
+  // page and Breaking News) used to replace the first question's answer slot, so the second
+  // question never got an answer and its search page waited until its time ran out. Now both
+  // share the one question to Google.
+  const had = GOTO_WAIT.get(key);
+  if (had && had.answer) return had.answer;
+  let finish = null;
+  const answer = new Promise(resolve => {
     const ctrl = new AbortController();
     let t = null;
-    const finish = v => { if (!GOTO_WAIT.has(key)) return; GOTO_WAIT.delete(key); clearTimeout(t); try { ctrl.abort(); } catch (e) { /* fine */ } resolve(v || ''); };
+    finish = v => {
+      if (GOTO_WAIT.get(key) !== finish) return;
+      GOTO_WAIT.delete(key); clearTimeout(t);
+      for (const [id, k] of GOTO_REQ) if (k === key) GOTO_REQ.delete(id);
+      try { ctrl.abort(); } catch (e) { /* fine */ }
+      resolve(v || '');
+    };
     GOTO_WAIT.set(key, finish);
     t = setTimeout(() => finish(''), 8000);
     fetch(url, { credentials: 'include', redirect: 'follow', signal: ctrl.signal, cache: 'no-store' })
@@ -1244,11 +1257,16 @@ function gotoOne(url) {
       .then(r => finish(r && r.redirected && r.url && !GOTO_OK(r.url) ? r.url : ''))
       .catch(() => finish(''));
   });
+  finish.answer = answer;
+  return answer;
 }
 async function gotoMany(urls) {
   const list = [...new Set((urls || []).filter(GOTO_OK))].slice(0, 120), out = {};
   let i = 0;
-  const worker = async () => { while (i < list.length) { const u = list[i++]; const real = await gotoOne(u); if (/^https?:/i.test(real) && !GOTO_OK(real)) out[u] = real; } };
+  // At most 50 seconds in all (a slow Google could otherwise outlast the search page's own
+  // 75-second limit, and the links already worked out would be lost with it).
+  const t0 = Date.now();
+  const worker = async () => { while (i < list.length && Date.now() - t0 < 50000) { const u = list[i++]; const real = await gotoOne(u); if (/^https?:/i.test(real) && !GOTO_OK(real)) out[u] = real; } };
   await Promise.all([1, 2, 3, 4].map(worker));
   return out;
 }

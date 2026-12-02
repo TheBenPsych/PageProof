@@ -51,7 +51,7 @@ function bnRunCard(r) {
     return `<section class="card bnrun" id="bnLive" aria-label="Searching now"><div class="bnring">${kRing2(f, 96, 9, pct + '%', pct + '% done')}</div>
       <div class="bnrm"><span class="klive"><span class="kpulse2"></span>${r.stop ? 'Stopping…' : 'Searching now'}${r.by === 'auto' ? ' · started by itself' : ''}</span>
         <h2>Searching ${esc(bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
-        <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google and each site's own list)</span>
+        <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google, date set to the day)</span>
           <span>${r.step === 'read' ? '●' : '○'} <b>Read the articles</b> ${r.read} of ${r.total} · ${plural(r.found, 'credited photo')} so far</span></div>
         ${r.now ? `<div class="bnnow mono">${esc(r.now)}</div>` : ''}</div>
       <button class="btn kbtn" data-act="bnstop"${r.stop ? ' disabled' : ''}>${BNI.stop}${r.stop ? 'Stopping…' : 'Stop'}</button></section>`;
@@ -77,7 +77,7 @@ function bnDoneCard(d, cls) {
   const empty = names.filter(n => !(d.clients[n].arts || []).length).length;
   const mins = Math.max(1, Math.round((d.ms || 0) / 60000));
   const when = d.end ? new Date(d.end) : null;
-  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.' : d.robot ? 'Google asked for a robot check, so it rests for an hour. The news sites\' own lists were still read. PageProof never tries to get past a robot check.' : '';
+  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.' : d.robot ? 'Google asked for a robot check, so it rests for an hour. Search again after that to finish the day. PageProof never tries to get past a robot check.' : '';
   return `<section class="card bnrun done" aria-label="Search finished">${kSq(d.stopped ? KC.amber : KC.green, d.stopped ? BNI.stop : BNI.check, 48)}
     <div class="bnrm"><h2>${esc(bnLong(d.day))} ${d.stopped ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
       <div class="bnsteps"><span>${d.by === 'auto' ? 'Ran by itself' : 'Searched'}${when ? ' at <b>' + esc(kClock(when)) + '</b>' + (when.toDateString() !== new Date().toDateString() ? ' on ' + esc(when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') : ''}, took <b>${plural(mins, 'min')}</b></span>
@@ -121,9 +121,8 @@ async function bnSide(day, cls, d) {
   const rows = d ? PP_NEWS.rowsOf(d, cls) : [];
   const ent = rows.filter(r => r.entered).length, none = rows.filter(r => r.statuses[0] === 'none').length;
   return `<div class="kstack">
-    <section class="card bnside" aria-label="Where it looks"><div class="kh2">Where it looks</div><p class="kmuted">Two ways in, so an article one of them misses still turns up.</p>
+    <section class="card bnside" aria-label="Where it looks"><div class="kh2">Where it looks</div><p class="kmuted">Google's results for the day, read once each.</p>
       <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" site:${esc(sites[0] || 'their news site')}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(R.google)) : 'Working'}</span></div>
-      <div class="ksr">${kSq(KC.blue, BNI.news, 36)}<span class="kn1"><b>Each news site's own list of the day</b><span>${sites.length ? esc(sites.join(', ')) : 'Add news sites on the Clients tab'}. Free, no robot checks.</span></span><span class="cst ok">Working</span></div>
       <div class="ksr">${kSq(KC.grey, BNI.cal, 36)}<span class="kn1"><b>${c.auto ? 'Every morning at ' + esc(bnTime(c.time)) : 'Every morning is off'}</b><span>${c.auto ? 'Searches yesterday for every client that is on, while a PageProof page is open or the browser is running' : 'Turn it on in Past days'}</span></span></div></section>
     <section class="card bnside" aria-label="Last 7 days"><div class="kh2">Last 7 days</div><p class="kmuted">A day nobody searched stays yellow until it is done.</p>
       <div class="bndays">${days.map(([dd, k]) => `<button class="bnday ${k}${dd === day ? ' now' : ''}" data-act="bnday" data-v="${dd}">${esc(PP_NEWS.dayOf(dd).toLocaleDateString(undefined, { weekday: 'short' }))}<b>${PP_NEWS.dayOf(dd).getDate()}</b><i>${k === 'ok' ? '✓ done' : k === 'miss' ? 'to do' : 'not due'}</i></button>`).join('')}</div>
@@ -184,7 +183,7 @@ V.bn = async () => {
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Breaking News">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="bntab" data-v="${v}">${esc(l)}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
     <button class="btn kbtn" data-act="bnhow" aria-expanded="${BNS.how}">${KI.info}How it works</button><button class="btn kbtn" data-act="bntab" data-v="past">${BNI.cal}${cfg.auto ? 'Every morning at ' + esc(bnTime(cfg.time)) : 'Every morning: off'}</button></div>`;
   const how = BNS.how ? `<section class="card chow" aria-label="How it works"><div class="kh2">How it works</div>
-    ${[[KC.blue, KI.search, 'Find the day\'s articles', 'Google with the date set to that day ("Name" site:nypost.com), and the news site\'s own list of that day\'s articles'], [KC.purple, BNI.news, 'Read each article once', 'Pictures whose caption has the client\'s credit are kept, with the biggest copy. Articles published on another day are left out'], [KC.green, BNI.down, 'Save and enter', 'Save the photos with the firm\'s names, then enter one portal row per article, and a No Image Found row when there was nothing']]
+    ${[[KC.blue, KI.search, 'Find the day\'s articles', 'Google with the date set to that day ("Name" site:nypost.com), for each client and news site'], [KC.purple, BNI.news, 'Read each article once', 'Pictures whose caption has the client\'s credit are kept, with the biggest copy. Articles published on another day are left out'], [KC.green, BNI.down, 'Save and enter', 'Save the photos with the firm\'s names, then enter one portal row per article, and a No Image Found row when there was nothing']]
       .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}
     <p class="kfoot">Nothing is written to Google Drive. Photos and proof PDFs go to Downloads › PageProof › Breaking News. Move them into Drive yourself, as now.</p></section>` : '';
 
@@ -312,7 +311,7 @@ async function bnStatsTab(cls) {
   const tiles = `<div class="ktiles2">${[[KC.blue, BNI.news, s.arts, 'Articles with a client\'s credit', plural(s.days, 'day') + ' searched'], [KC.green, BNI.down, s.new + s.pool, 'New photos found', s.rec + ' recycled'], [KC.purple, BNI.fill, s.entered + ' of ' + s.rows, 'Portal rows entered', s.none + ' No Image Found rows'], [KC.amber, KI.clock, per ? plural(per, 'min') : '0 min', 'Search time a day', 'all clients together']]
     .map(([c, i, b, l, t]) => `<div class="card kt2">${kSq(c, i, 40)}<span><b class="num">${esc(String(b))}</b><span class="l">${esc(l)}</span><span class="s">${esc(t)}</span></span></div>`).join('')}</div>`;
   const ways = `<section class="card" aria-label="Where the articles came from"><div class="kh2">Where the articles came from</div>
-    <div class="bnkv"><span>Google and the site's own list</span><b>${s.both}</b></div><div class="bnkv"><span>Only the site's own list (Google missed them)</span><b>${s.listOnly}</b></div><div class="bnkv"><span>Only Google</span><b>${s.googleOnly}</b></div></section>`;
+    ${s.both || s.listOnly ? `<div class="bnkv"><span>Google and the site's own list</span><b>${s.both}</b></div><div class="bnkv"><span>Only the site's own list (before 2 Dec 2026)</span><b>${s.listOnly}</b></div>` : ''}<div class="bnkv"><span>Found by Google</span><b>${s.googleOnly + s.both}</b></div></section>`;
   return `<div class="bncmd"><label class="bndate">${BNI.cal}<span>Month</span><select data-act="bnmonth" aria-label="Month">${months.map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(new Date(+x.slice(0, 4), +x.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</option>`).join('')}</select></label></div>${tiles}
     <div class="bngrid"><section class="card" aria-label="${esc(mname)}"><div class="kh2">${esc(mname)} <span class="kfaint">all Breaking News clients</span></div>
       ${bars.map(([l, n, c]) => `<div class="bnbar"><span>${esc(l)}</span><span class="bnbart"><i style="width:${Math.round(n / mx * 100)}%;background:${c}"></i></span><b class="num">${n}</b></div>`).join('')}
@@ -345,12 +344,13 @@ async function bnEditArt(key, fn) {
   const a = ((d.clients[n] || {}).arts || []).find(x => x.key === k); if (!a) return null;
   fn(a, d, n); await PP_NEWS.putDay(d); return a;
 }
-const bnBlob = async url => { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('answered ' + r.status); return r.blob(); };
+const bnBlob = async url => { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined }); if (!r.ok) throw new Error('answered ' + r.status); return r.blob(); };
 // The firm's files are .jpg: a picture in another format is redrawn as a JPEG.
 async function bnJpeg(blob) {
   if (/jpe?g/i.test(blob.type || '')) return blob;
   const b = await createImageBitmap(blob);
-  const c = new OffscreenCanvas(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); b.close && b.close();
+  // White behind see-through parts (a see-through PNG used to turn black as a JPEG).
+  const c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0); b.close && b.close();
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
 }
 const bnSafe = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
