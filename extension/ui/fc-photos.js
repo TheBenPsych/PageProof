@@ -33,7 +33,7 @@ async function csBody(s, nav) {
   if (s === 0) body = `<h2>1. Install Google Drive for desktop</h2>
     <p class="muted" style="margin:0">PageProof reads your company's photos straight from the shared Google Drive, through the Drive app on this computer. Nothing is uploaded anywhere and nothing in Drive is changed: PageProof only reads.</p>
     <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
-      <li>Download it from <a href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">google.com/drive/download</a> and run the installer.</li>
+      <li>Download it from Google's <a href="https://support.google.com/a/users/answer/13022292?hl=en" target="_blank" rel="noreferrer">Drive for desktop download page</a> (no Google sign-in needed: pick the Windows download) and run the installer.</li>
       <li>Sign in with your work Google account.</li>
       <li>Open File Explorer. You should see a new drive called <b>Google Drive</b> (usually <b>G:</b> or <b>H:</b>) with <b>My Drive</b> and <b>Shared drives</b> inside it.</li>
     </ol>
