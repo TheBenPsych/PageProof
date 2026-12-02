@@ -45,7 +45,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(r.finds === 2, 'The copies it found show as small pictures (' + r.finds + ')');
   ok(r.feed.length >= 5 && r.feed.some(t => /sent to Copies found/i.test(t)), 'What\'s happening lists the search, newest first');
   ok(r.cols === 2, 'Two columns under the photos: the picked photo, What\'s happening');
-  await rs.click('.nstrip .nfp:nth-child(4)'); await rs.waitForTimeout(400);
+  await rs.click('.nstrip .nfpw:nth-child(4) .nfp'); await rs.waitForTimeout(400);
   ok(await rs.evaluate(() => /photo3\.jpg/.test(document.querySelector('#selcard h2').textContent)), 'Clicking a square opens that photo');
   // A blocked picture is shown as a grey box straight away on the next refresh (no flash).
   await rs.evaluate(() => { R.sel = 1; renderResults(); document.getElementById('thrown').open = true; renderResults(); });
