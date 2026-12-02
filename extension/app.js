@@ -658,6 +658,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Pinterest and Substack are gone', 'Pinterest and Substack are not worth pursuing, so PageProof no longer looks at them at all. They are off the Social media tab and the account finder, their links are dropped from every search, and copies found on them before are cleared out of Copies found (ones you already marked Stolen stay).'],
   ['Site bar sits above its copies', 'When several copies come from one site or account, the bar with Fold, All stolen, All licensed and Remove all now sits at the top of the group, above the copies, instead of under them.'],
   ['Google Lens results read again', 'Google started hiding every result behind a coded link, so PageProof read nothing off Google pages full of results and rested Google Lens as "found nothing". PageProof now reads each result\'s page, title and full-size picture from Google\'s own page details, and works out any coded link by asking Google where it goes (the website itself is not opened). Credit search and Breaking News read Google\'s coded links too.'],
   ['Reinstalling keeps your ticked client folders', 'After a reinstall, picking the same top photos folder again now keeps the client folders brought back from your backup, instead of starting the ticks over.'],
