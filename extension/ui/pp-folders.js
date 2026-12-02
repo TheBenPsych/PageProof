@@ -436,7 +436,7 @@ Object.assign(ACTS, {
     let h;
     try { h = await FC.pickRoot(); } catch (e) { if (e.name !== 'AbortError') toast('That folder could not be opened.'); return; }
     s.guide = false;
-    if (before && before.name === h.name) { state.csTree = new Map(); toast('Same top folder: your ticked clients are kept.'); render(true); return; }
+    if ((before && before.name === h.name) || await FC.keepsPicks(h)) { state.csTree = new Map(); toast('Same top folder: your ticked clients are kept.'); render(true); return; }
     // A different top folder: the old ticks belong to the old one. Tick clients again, then save.
     await csCacheClear(); state.csTree = new Map(); state.csInfo = new Map();
     s.pick = new Set(); s.unpick = new Set(); s.force = new Set(); s.star = new Set(); s.cur = ''; s.client = ''; s.open = new Set();
