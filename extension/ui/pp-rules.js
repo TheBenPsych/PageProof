@@ -22,7 +22,7 @@
     const at = html.indexOf('<section class="card found-card">');
     return at < 0 ? banner() + html : html.slice(0, at) + banner() + html.slice(at);
   };
-  Object.assign(V.found, { guard: before.guard, after: before.after });
+  Object.assign(V.found, { guard: before.guard, after: before.after, morph: before.morph });
 
   // Home: weak Maybes put away.
   const home = homeFinds;
