@@ -642,6 +642,14 @@ Object.assign(ACTS, {
   keeppause: async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await FC.resume(); else await FC.pauseFor('0'); render(true); },
   keeppausefor: async (v, el) => { el && el.closest('details') && el.closest('details').removeAttribute('open'); const until = await FC.pauseFor(v); toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
   keeppausemore: async v => { const until = await FC.pauseMore(+v || 60); if (until) toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
+  keepskip: async (v, el) => {
+    if (!v) return;
+    if (el) el.disabled = true;
+    await FC.skipForNow(v);
+    KEEP_NEXT = null;   // Up next is worked out again without it
+    toast('Skipped for now. The next photo starts, and this one is searched again later.');
+    setTimeout(() => render(true), 1500);
+  },
   keepshow: async () => { await api.runtime.sendMessage({ type: 'fcKeepWake', show: true }).catch(() => {}); setTimeout(() => render(true), 1500); },
   keepset: async v => { const [f, x] = v.split('|'); await FC.setKeep({ [f]: x }); render(true); },
   keepgoal: async (v, el) => { const d = el.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { await FC.setKeep({ goal: d }); toast('Goal set. PageProof works out the pace from now on.'); render(true); } },
