@@ -165,6 +165,7 @@ const PP_WATCH = (() => {
     r[eng] = Date.now() + 3600000;
     await api.storage.local.set({ fcRest: r });
     stat('credit.robot'); stat('credit.robot.' + eng);
+    if (typeof PP_STATS !== 'undefined') PP_STATS.pause(eng, 'robot', { ms: 3600000, job: 'credit' });
   }
   // A link the same page under two spellings: compare without #, tracking bits and the end slash.
   const linkKey = u => { try { const x = new URL(u); x.hash = ''; for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ocid|msclkid)/i.test(k)) x.searchParams.delete(k); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + (x.search || '')).toLowerCase(); } catch (e) { return u; } };
@@ -188,6 +189,7 @@ const PP_WATCH = (() => {
       if (await engineResting(eng)) continue;
       used.push(eng);
       const res = await readEngine(eng, w.words, first);
+      if (typeof PP_STATS !== 'undefined') PP_STATS.ran(eng);
       if (!res) { unread++; stat('credit.fail.' + eng); continue; }
       if (res.robot) { robots++; await restEngine(eng); continue; }
       per[eng] = (res.links || []).length;

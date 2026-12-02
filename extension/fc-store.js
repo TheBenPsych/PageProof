@@ -326,8 +326,9 @@ const FC = (() => {
       if (s.day !== day) { s = { step: Math.max(0, Math.min(s.step, top) - 1), at: now, cap: top, day }; changed = true; }
       const hit = Math.max(0, ...LADDER_LANES[lane].map(e => robot[e] || 0));
       if (hit > s.at) {
+        const was = s.step;
         s = { ...s, step: Math.max(0, s.step - 2), at: now, drops: (s.drops || 0) + 1 }; s.cap = s.step; changed = true;
-        if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.ladder.down');
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('keep.ladder.down'); PP_STATS.pause(LADDER_LANES[lane].find(e => (robot[e] || 0) === hit) || LADDER_LANES[lane][0], 'slower', { from: LADDER[was], to: LADDER[s.step], job: 'keep' }); }
       } else if (s.step < Math.min(s.cap, top) && now - s.at >= 3600000) {
         s = { ...s, step: s.step + 1, at: now }; changed = true;
         if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.ladder.up');
@@ -1986,7 +1987,7 @@ const FC = (() => {
       const why = h.zeros >= (ENGINE_LIMIT[e] || 30) ? 'zeros' : h.fails >= FAIL_LIMIT ? 'fails' : '';
       if (why && !(h.until > now)) {
         h.until = now + ENGINE_REST; h.brokenAt = now; h.why = why;
-        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('eng.' + e + '.broke'); PP_STATS.add('eng.' + e + '.restMin', Math.round(ENGINE_REST / 60000)); }
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.add('eng.' + e + '.broke'); PP_STATS.add('eng.' + e + '.restMin', Math.round(ENGINE_REST / 60000)); PP_STATS.pause(e, why === 'zeros' ? 'zeros' : 'noAnswer', { ms: ENGINE_REST, n: why === 'zeros' ? h.zeros : h.fails }); }
         broke.push([e, h.ids.slice(), why === 'zeros' ? h.zeros : h.fails, why]);
         h.ids = [];
       }

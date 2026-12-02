@@ -166,6 +166,19 @@ function stEngines(m) {
   return ssCard('ssEngines', 'search', 'Each search site', 'How each site answered ' + ssRangeWord() + '.', cards.length ? `<div class="ss-engs">${cards.join('')}</div>` : ssEmpty('Fills in after the next search.'),
     { why: 'A link two sites found counts for both. Robot checks: the site asked "are you a robot". PageProof never tries to get past these, it rests the site instead. "Could not check" means the picture was blocked or could not be read, so the link was thrown out.', wide: true });
 }
+// 2026-12-02 (Ben: "how often we have to pause or take a break"): every pause, cool-down, robot
+// check and break, per site, with the searches in between and the speed setting at the time.
+function stPauses(m) {
+  const z = m.pz || { groups: [], ev: [] }, R = SR();
+  const at = t => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const hrs = ms => ms < 3600000 ? Math.round(ms / 60000) + ' min' : (ms / 3600000).toFixed(1) + ' h';
+  const li = g => { const bad = g.src !== 'keep' && g.n >= 3, word = g.src === 'keep' ? 'photos' : 'searches';
+    return `<div class="ss-li"><span class="ss-dot ${g.src === 'keep' ? 'off' : bad ? 'warn' : 'ok'}"></span><span class="ss-lin">${esc(g.name)}<em>${Object.entries(g.kinds).map(([k, n]) => esc(R.pzKind(k)) + ' ' + n + '×').join(' · ')}${g.usual != null ? ` · usually ${stN(g.usual)} ${word} between (fewest ${stN(g.fewest)})` : ''}<br>${g.speeds.map(v => esc(v.label) + ' ' + v.n + '×' + (v.usual != null ? ' (' + stN(v.usual) + ' between)' : '')).join(' · ')}</em></span><b>${stN(g.n)}</b><span class="ss-st ${bad ? 'warn' : 'muted'}">${g.ms ? hrs(g.ms) + ' resting' : 'last ' + esc(at(g.last))}</span></div>`; };
+  const evLi = e => `<div class="ss-li"><span class="ss-lin">${esc(at(e.at))} · ${esc(R.pzSrc(e.src))}${e.site ? ' (' + esc(e.site) + ')' : ''}<em>${esc(R.pzKind(e.kind))}${e.ms ? ' ' + hrs(e.ms) : ''}${e.from ? ' (' + e.from + ' s → ' + e.to + ' s between photos)' : ''}${e.since != null ? ' · after ' + stN(e.since) + (e.src === 'keep' ? ' photos' : ' searches') : ''} · ${esc(R.pzSpeed(e))}</em></span></div>`;
+  return ssCard('ssPauses', 'clock', 'Pauses and cool-downs', z.groups.length ? stN(z.ev.length) + ' ' + ssRangeWord() + ': when a site needed a rest, and how many searches ran in between.' : 'When a search site needs a rest, and how many searches ran in between.',
+    z.groups.length ? ssMore(z.groups.map(li), 6, 'sites') + `<details class="ss-fold"><summary class="ss-more">${ssIco('chev', 14)} Each pause, newest first</summary><div class="ss-list tight">${z.ev.slice(-30).reverse().map(evLi).join('')}</div></details>` : ssEmpty('No pauses ' + ssRangeWord() + '.'),
+    { why: 'Robot checks, "too many requests", sites that stopped giving results, the speed ladder stepping down, and Keep searching breaks (2 minutes or longer). Each pause notes the speed you had picked at that moment, so Claude can tell from your stats file which speed is too fast for your connection. PageProof never tries to get past a robot check.', wide: true });
+}
 function stDrops(m) {
   const D = m.D, c = k => SR().c(D, k), cp = m.copies || {};
   const rows = SR().DROP.map(([k, l]) => [l, c('drop.' + k)]).filter(r => r[1]).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...rows.map(r => r[1]));
@@ -284,7 +297,7 @@ V.stats = async () => {
     ${tile('clock', 'teal', 'Time to search one photo', stMs(one(D)), ssTrend(one(D), one(P), true), per(d => one(d)))}
     ${tile('bolt', 'purple', 'One photo check', stMs(u(D, 'chk.all')), ssTrend(u(D, 'chk.all'), u(P, 'chk.all'), true), per(d => u(d, 'chk.all')))}
   </div>`;
-  const groups = [['found', 'What it found', stFound(m) + stCover(m) + stDrops(m) + await stPop()], ['sites', 'Search sites', stEngines(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
+  const groups = [['found', 'What it found', stFound(m) + stCover(m) + stDrops(m) + await stPop()], ['sites', 'Search sites', stEngines(m) + stPauses(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
     ['pc', 'This computer', stKeep(m) + stDrive(m) + stStrain(m)], ['extra', 'Extra searches and helpers', stExtra(m) + stHelpers(m)]];
   const jump = `<nav class="ss-jump" id="ssJump" aria-label="Jump to a part of the stats"><span>Jump to</span>${groups.map(([k, l]) => `<button data-act="ssjump" data-v="${k}">${l}</button>`).join('')}</nav>`;
   return sxHealthFrame('stats', `${range}<button class="btn kbtn" data-act="stsave">${ic('down', 16)} Save stats for Claude</button>`, `<div class="ss">

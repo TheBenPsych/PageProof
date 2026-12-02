@@ -104,6 +104,8 @@
       // Forget websites that rested more than a day ago and have no daily count (keeps this small).
       for (const [k, x] of Object.entries(all)) if (!GAP[k] && x.until && now - x.until > 24 * H) delete all[k];
       await save(all);
+      // 2026-12-02: one line in the pause list too (social sites by name, other websites as "web").
+      try { if (typeof PP_STATS !== 'undefined') PP_STATS.pause(GAP[site] ? site : 'web', block ? 'guard' : '429', { ms: v.until - now, n: v.strikes, site: GAP[site] ? '' : site }); } catch (e) { /* no stats */ }
       try { if (typeof PP_STATS !== 'undefined') PP_STATS.add(GAP[site] || !block ? 'limit.429.' + (GAP[site] ? site.replace(/\.(com|net)$/, '').replace(/[^a-z]/g, '') || 'other' : 'other') : 'limit.guard'); } catch (e) { /* no stats */ }
       return v.until;
     });
@@ -143,14 +145,17 @@
         const v = all[site] || (all[site] = {});
         if (v.until > now) return -1;
         if (v.day !== today()) { v.day = today(); v.n = 0; }
-        if ((v.n || 0) >= (DAY[site] || Infinity)) return -1;
+        if ((v.n || 0) >= (DAY[site] || Infinity)) {
+          if (v.capDay !== v.day) { v.capDay = v.day; await save(all); try { if (typeof PP_STATS !== 'undefined') PP_STATS.pause(site, 'dayCap', { n: v.n }); } catch (e) { /* no stats */ } }
+          return -1;
+        }
         const next = (v.last || 0) + gap;
         if (next > now) return next - now;
         v.last = now; v.n = (v.n || 0) + 1;
         await save(all);
         return 0;
       });
-      if (wait === 0) return true;
+      if (wait === 0) { try { if (typeof PP_STATS !== 'undefined') PP_STATS.ran(site); } catch (e) { /* no stats */ } return true; }
       if (wait < 0 || Date.now() - t0 + wait > maxWait) return false;
       await new Promise(r => setTimeout(r, Math.min(wait + 50, 5000)));
     }
@@ -164,7 +169,7 @@
       if (restUntil(site)) return false;
       const gap = globalThis.PP_PACE_PAGE_GAP ?? PAGE_GAP;
       const wait = (LAST[site] || 0) + gap - Date.now();
-      if (wait <= 0) { LAST[site] = Date.now(); return true; }
+      if (wait <= 0) { LAST[site] = Date.now(); try { if (typeof PP_STATS !== 'undefined') PP_STATS.ran('web'); } catch (e) { /* no stats */ } return true; }
       if (Date.now() - t0 + wait > maxWait) return false;
       await sleep(Math.min(wait + 20, 5000));
     }

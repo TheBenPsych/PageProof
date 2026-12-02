@@ -57,7 +57,15 @@ function acctLine() {
 // How PageProof is doing: what stopped Keep searching (counted each time it starts waiting).
 const PAUSES = ['paused', 'fifty', 'offline', 'allow', 'busy', 'using', 'resting', 'setup'];
 async function status(state, text, extra = {}) {
-  if (state !== S.statState) { if (PAUSES.includes(state)) PP_STATS.add('keep.pause.' + state); S.statState = state; }
+  if (state !== S.statState) {
+    // 2026-12-02: each break goes in the pause list when it ends, with how long it lasted and the
+    // photos searched before it ('setup' is not a break; a big search is counted as working;
+    // breaks under 2 minutes are only counted, under "Times it stopped").
+    if (S.breakAt && PAUSES.includes(S.statState) && !['setup', 'fifty'].includes(S.statState) && Date.now() - S.breakAt >= 120000) PP_STATS.pause('keep', S.statState, { at: S.breakAt, ms: Date.now() - S.breakAt, job: 'keep' });
+    S.breakAt = PAUSES.includes(state) ? Date.now() : 0;
+    if (PAUSES.includes(state)) PP_STATS.add('keep.pause.' + state);
+    S.statState = state;
+  }
   S.lastText = text; S.lastExtra = extra;
   if (state !== 'paused' && state !== 'off') text += acctLine();
   // 4.64: for 10 minutes after an update, say that it carried on by itself.
@@ -346,6 +354,7 @@ async function step() {
   S.jobs.push(j);
   if (job.engines.includes('google')) S.lastG = Date.now();
   if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();
+  if (typeof PP_STATS !== 'undefined') PP_STATS.ran('keep');
   if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.lane.' + (lane === 'fast' ? (firstTime ? 'quick' : 'fast') : job.engines.length > 1 ? 'all' : 'google'));
   // Pinned: a small icon at the left of the tab bar instead of a full tab.
   try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }   // the tab may have been dragged to another window
