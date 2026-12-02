@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(n.time && !n.timeOpen && n.old === 0, 'Where the time goes is folded away under Searching, and the old tiles are gone');
 
   // The menu dot matches.
-  ok(await page.evaluate(n => { const d = document.querySelector('#side a[href="#health"] .sx-navdot, nav a[href="#health"] .sx-navdot'); return !!d && d.textContent === String(n); }, n.count), 'The menu shows the number on Health (' + n.count + ')');
+  ok(await page.evaluate(n => { const d = document.querySelector('#side a[href="#health"] .sx-navdot, nav a[href="#health"] .sx-navdot'); return !!d && d.dataset.n === String(n) && d.textContent === ''; }, n.count), 'The menu shows the number on Health (' + n.count + ')');
 
   // Copy details for support.
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});

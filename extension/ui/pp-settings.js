@@ -156,7 +156,8 @@ const SX = (() => {
       const old = a.querySelector('.sx-navdot');
       // A number, not a dot (4.104): how many things need a look.
       const n = r === 'health' ? DOT.health : want ? 1 : 0, tt = r === 'health' ? (n === 1 ? '1 thing needs a look' : n + ' things need a look') : 'The backup needs you';
-      if (want && (!old || old.textContent !== String(n))) { if (old) old.remove(); a.insertAdjacentHTML('beforeend', `<span class="sx-navdot" title="${tt}" aria-label="${tt}">${n}</span>`); }
+      // The number is drawn by CSS from data-n, so the link's own words stay just its name.
+      if (want && (!old || old.dataset.n !== String(n))) { if (old) old.remove(); a.insertAdjacentHTML('beforeend', `<span class="sx-navdot" data-n="${n}" title="${tt}" role="img" aria-label="${tt}"></span>`); }
       else if (!want && old) old.remove();
     });
   }

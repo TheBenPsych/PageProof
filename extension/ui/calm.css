@@ -2002,6 +2002,7 @@ a.sx-row:hover,button.sx-row:hover,.sx-det>summary:hover{background:color-mix(in
 /* menu: needs-you dot */
 .sx-navdot{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#C27C00;color:#fff;font-size:11px;font-weight:600;line-height:1;margin-left:8px;vertical-align:middle}
 :root[data-theme="dark"] .sx-navdot{background:#FFB900;color:#1a1a1a}
+.sx-navdot::after{content:attr(data-n)}
 @media (max-width:2000px){ .sx-tiles{grid-template-columns:repeat(3,1fr)} .sx-search{width:320px} .sx-in{width:240px} .sx-picks .sx-pic{height:120px} .sx-start{grid-template-columns:repeat(2,1fr)} .sx-lhead,.sx-lrow{grid-template-columns:minmax(240px,2fr) 1fr 1fr 260px} }
 .sx-page{width:100%;box-sizing:border-box;flex:1 1 100%;align-self:stretch}
 .sx-pivot{border-bottom:1px solid var(--line)}

@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 
   // 10 Health list + menu number
   await go('health', 3000);
-  const hl = await page.evaluate(() => ({ n: +((document.querySelector('.sx-tabwarn') || {}).textContent || 0), rows: document.querySelectorAll('#sxHealthBar .sx-barrow').length, nav: (document.querySelector('.side a[href="#health"] .sx-navdot') || {}).textContent }));
+  const hl = await page.evaluate(() => ({ n: +((document.querySelector('.sx-tabwarn') || {}).textContent || 0), rows: document.querySelectorAll('#sxHealthBar .sx-barrow').length, nav: ((document.querySelector('.side a[href="#health"] .sx-navdot') || {}).dataset || {}).n }));
   ok(hl.n < 2 || hl.rows === hl.n, `Health: every problem on its own line (${hl.rows} of ${hl.n})`);
   ok(!hl.n || hl.nav === String(hl.n), 'Settings menu shows the number: ' + hl.nav);
 
