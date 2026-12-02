@@ -17,6 +17,7 @@ const KI = (() => {
     credit: s('<path d="M3 3.5h10M3 6.5h10M3 9.5h6"/><circle cx="12" cy="11.5" r="2"/><path d="m13.4 12.9 1.1 1.1"/>'),
     eye: s('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
     chev: s('<path d="m6 3.5 4.5 4.5L6 12.5"/>', 14),
+    next: s('<path d="M3.5 3.5 9 8l-5.5 4.5z"/><path d="M12 3.5v9"/>'),   // Skip for now
     cal: s('<rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.8v2.4M11 1.8v2.4"/>'),
     flag: s('<path d="M3.5 14V2.5M3.5 3h8l-1.8 3 1.8 3h-8"/>'),
     star: s('<path d="m8 2 1.8 3.8 4.1.5-3 2.8.8 4.1L8 11.2 4.3 13.2l.8-4.1-3-2.8 4.1-.5z"/>'),
@@ -171,6 +172,7 @@ V.keep = async () => {
         ${chips}
         ${!cur && offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}
         ${s === 'off' ? `<div class="kgo" id="keepGo"><button class="btn primary kgobtn" data-act="keepturnon">${KI.play}Turn on Keep searching</button><span class="kfaint">About ${perDay.toLocaleString()} photos a day on this computer</span></div>` : ''}
+        ${cur && s === 'running' && cur.id ? `<div class="kskip"><button class="btn kbtn" data-act="keepskip" data-v="${esc(cur.id)}" title="Stop this photo's search for now and go straight to the next one. It stays in the line and is searched again later.">${KI.next}Skip for now</button><span class="kfaint">Goes to the next photo. This one is searched again later.</span></div>` : ''}
         ${k.on ? `<div class="kmeta"><span>${KI.clock}1 photo every ${secWords(Math.round(rate.gSec))} on Google, every ${secWords(Math.round(rate.fSec))} on Yandex and Bing</span><span>${KI.step}${rate.ladOn ? `Speed step ${gStep} of ${nSteps}` : esc(pace) + ' pace'} · about ${perDay.toLocaleString()} photos a day</span></div>` : ''}
       </div>
       <div class="knext"><div class="kh3">Up next <span>in about this order</span></div>

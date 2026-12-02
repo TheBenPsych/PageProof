@@ -397,6 +397,23 @@ const FC = (() => {
     if (d.toDateString() === tm.toDateString()) return 'until tomorrow ' + t;
     return 'until ' + d.toLocaleDateString([], { weekday: 'long' }) + ' ' + t;
   }
+  // Skip (Keep searching › Now, 2026-12-02): "not now" for the photo being searched. Its search
+  // stops, the line moves on to the next photo, and this photo is left out of the line for an
+  // hour (fcSkipLater: id -> until). It is still due, so it comes back after that. Not the same as
+  // Stop searching this photo, which is for good.
+  const SKIP_LATER_MS = 3600000;
+  async function laterIds(now = Date.now()) {
+    const g = (await api.storage.local.get('fcSkipLater')).fcSkipLater || {};
+    return Object.keys(g).filter(id => g[id] > now);
+  }
+  async function skipForNow(id) {
+    const now = Date.now(), g = (await api.storage.local.get('fcSkipLater')).fcSkipLater || {};
+    for (const k of Object.keys(g)) if (!(g[k] > now)) delete g[k];
+    g[id] = now + SKIP_LATER_MS;
+    await api.storage.local.set({ fcSkipLater: g });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.skipNow');
+    return g[id];
+  }
   const PAUSE_CHOICES = [['15', '15 minutes'], ['60', '1 hour'], ['tomorrow', 'Until tomorrow morning'], ['0', 'Until I press Resume']];
 
   // 4.30.2 : may PageProof do quiet work by itself (read account details, open pinned tabs)?
@@ -1655,6 +1672,7 @@ const FC = (() => {
   async function next(n = 1, skip = new Set(), opts = {}) {
     const used = new Set(skip);
     for (const id of await claimed()) used.add(id);
+    for (const id of await laterIds()) used.add(id);   // Skipped for now (Keep searching › Now)
     const out = [];
     let stale = false;
     for (let round = 0; round < 6 && out.length < n; round++) {
@@ -3413,7 +3431,7 @@ const FC = (() => {
     }
   }
 
-  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
