@@ -594,6 +594,8 @@ input.cpick{width:16px;height:16px;opacity:.35}
 .drawer .frame{border-radius:10px}
 .keptline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;min-height:22px}
 .pgbox{display:flex;flex-direction:column;gap:8px}
+.pgwait.pgload{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}   /* 2026-12-02: the same room the live page or its picture takes, so nothing below jumps */
+.pfwait{min-height:84px}   /* the room "What their page says" takes once read */
 .pgwait{font-size:13px;color:var(--muted);padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center}
 .pgshot{display:block;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sunk)}
 .pgshot img{display:block;width:100%;height:auto}

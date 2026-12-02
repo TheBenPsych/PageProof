@@ -106,9 +106,67 @@ function ppAnchor(root) {
   }
   return out.length && window.scrollY > 0 ? out : null;
 }
+function ppAnchorIn(box) {
+  const top = box.getBoundingClientRect().top;
+  for (const el of box.children) { const r = el.getBoundingClientRect(); if (r.height && r.bottom > top + 4) return [el, r.top]; }
+  return null;
+}
 function ppReanchor(root, anc) {
   const els = new Map([...root.querySelectorAll('.crow[data-v], .morerow[data-v]')].map(el => [el.className.split(' ')[0] + '|' + el.dataset.v, el]));
   for (const [k, top] of anc) { const el = els.get(k); if (!el) continue; const d = el.getBoundingClientRect().top - top; if (Math.abs(d) > 1) window.scrollBy(0, d); return; }
+}
+// 2026-12-02 (Ben: clicking or answering a copy in All copies lagged, and the list jumped while
+// extra details loaded): a redraw used to throw the whole page away and build it again (about
+// 13,000 pieces and every picture for 250 copies), even when only one row or the panel changed.
+// Pages that say so (V.found.morph) now keep every piece that is exactly the same as last time
+// and only swap what changed: one row, the panel, a heading. Pictures stay loaded, the panel keeps
+// its scroll, and open dropdowns stay open. `sel` names the boxes whose insides are compared piece
+// by piece (the list, its groups, the panel); everything else is swapped whole when it changed.
+const PP_SRC = new WeakMap();   // piece on screen -> the exact HTML it was made from
+// A preview picture is written three ways as it loads (a blank with data-th, its full text, then a
+// short blob: address). Those count as the same picture, so a row is not rebuilt just for that.
+const ppSrcOf = n => n.nodeType === 1 ? n.outerHTML.replace(/ src="(?:data:|blob:)[^"]*"/g, ' src=""').replace(/ data-(?:th|fb)="[^"]*"/g, '') : '\u0001' + n.nodeType + n.nodeValue;
+const ppKeyOf = n => n.tagName + '#' + n.id + '.' + String(n.getAttribute('class') || '').split(' ')[0] + '|' + (n.getAttribute('data-for') || '');
+function ppMorphInto(view, html, sel, keep) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  if (!keep) { ppMorphMark(tpl.content, sel); view.replaceChildren(tpl.content); return; }
+  ppMorph(view, tpl.content, sel);
+}
+// Pieces put on screen remember what they were made from (inside the compared boxes too).
+// A compared box is never written out whole (that was the same 1 MB of text again at every level):
+// it only remembers that it is a box, and its pieces are compared.
+const ppBox = (n, sel) => n.nodeType === 1 && n.matches(sel);
+const ppSrcIn = (n, sel) => ppBox(n, sel) ? '\u0003' + ppKeyOf(n) : ppSrcOf(n);
+function ppMorphMark(parent, sel) {
+  for (const n of parent.childNodes) {
+    if (!PP_SRC.has(n)) PP_SRC.set(n, ppSrcIn(n, sel));
+    if (ppBox(n, sel)) ppMorphMark(n, sel);
+  }
+}
+function ppMorph(live, next, sel) {
+  const L = [...live.childNodes], N = [...next.childNodes], ns = N.map(n => ppSrcIn(n, sel));
+  const byS = new Map();
+  for (const n of L) { const s = PP_SRC.get(n); if (s == null) continue; const a = byS.get(s); if (a) a.push(n); else byS.set(s, [n]); }
+  const out = new Array(N.length), used = new Set();
+  // 1. exactly the same as last time: kept as it is
+  N.forEach((n, i) => { if (ns[i][0] === '\u0003') return; const a = byS.get(ns[i]); if (a && a.length) { const m = a.shift(); out[i] = m; used.add(m); } });
+  // 2. a box whose insides changed: kept, and its insides compared the same way
+  N.forEach((n, i) => {
+    if (out[i] || n.nodeType !== 1 || !n.matches(sel)) return;
+    const k = ppKeyOf(n), m = L.find(x => !used.has(x) && x.nodeType === 1 && PP_SRC.has(x) && ppKeyOf(x) === k);
+    if (!m) return;
+    used.add(m);
+    for (const a of [...m.attributes]) if (!n.hasAttribute(a.name)) m.removeAttribute(a.name);
+    for (const a of n.attributes) if (m.getAttribute(a.name) !== a.value) m.setAttribute(a.name, a.value);
+    ppMorph(m, n, sel);
+    PP_SRC.set(m, ns[i]); out[i] = m;
+  });
+  // 3. new pieces
+  N.forEach((n, i) => { if (!out[i]) { out[i] = n; PP_SRC.set(n, ns[i]); if (ppBox(n, sel)) ppMorphMark(n, sel); } });
+  for (const x of L) if (!used.has(x)) x.remove();
+  let cur = live.firstChild;
+  for (const n of out) { if (n === cur) cur = cur.nextSibling; else live.insertBefore(n, cur); }
 }
 async function render1(keep, me, auto) {
   const old = () => me !== RENDER_N;
@@ -149,17 +207,20 @@ async function render1(keep, me, auto) {
     const sy = window.scrollY, main = document.querySelector('.main'), my = main ? main.scrollTop : 0;
     const inner = keep ? [...view.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]) : [];
     const anc = keep ? ppAnchor(view) : null;
+    // The copy panel: what you are reading stays put when details above it fill in.
+    const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
     state.draw = { auto, keep: !!keep };   // read by the page as it starts drawing
     const html = await V[r]();
     if (old()) return RENDER_P;
     if (typeof ppParkLive === 'function') ppParkLive(view);   // their page stays live while the panel is redrawn
-    view.innerHTML = html;
+    if (V[r].morph) ppMorphInto(view, html, V[r].morph, !!keep); else view.innerHTML = html;
     if (typeof ppLoadPics === 'function') ppLoadPics(view);
     if (keep) {
       window.scrollTo(0, sy);
       if (main) main.scrollTop = my;
       view.querySelectorAll(SCROLLERS).forEach((e, i) => { if (inner[i]) { e.scrollTop = inner[i][0]; e.scrollLeft = inner[i][1]; } });
       if (anc) ppReanchor(view, anc);
+      if (dAnc && dAnc[0].isConnected && dsc.isConnected && dAnc[0].parentNode === dsc) { const d = dAnc[0].getBoundingClientRect().top - dAnc[1]; if (Math.abs(d) > 1) dsc.scrollTop += d; }
     }
     ppAddHelp(view); ppTidyHead(view);
     if (V[r].after) V[r].after();

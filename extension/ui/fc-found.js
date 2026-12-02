@@ -217,7 +217,7 @@ const oursImg = p => (p && OURS.get(p.id)) || (p && p.thumb && safeImg(p.thumb))
 async function loadOurs(root = document) {
   for (const img of root.querySelectorAll('img[data-our]')) {
     const id = img.dataset.our;
-    if (OURS.has(id)) { img.src = OURS.get(id); continue; }
+    if (OURS.has(id)) { if (img.getAttribute('src') !== OURS.get(id)) img.src = OURS.get(id); continue; }
     const p = FCD && FCD.photos.get(id) || await FC.DB.get('photos', id);
     if (!p || !p.rel) continue;
     try {
@@ -679,7 +679,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
     ${hits.length ? hits.map(ruleRow).join('') : `<span class="faint" style="font-size:13px">${kind ? 'No firm rule stops this copy.' : 'Pick the kind of site to see the firm\'s rules for it.'}</span>`}
   </section>`,
     page: `<section class="dsec"><div class="dsh">What their page says</div>
-    ${busy ? '<span class="muted" style="font-size:13.5px">Reading their page (without your cookies)…</span>'
+    ${busy ? '<div class="pfwait"><span class="muted" style="font-size:13.5px">Reading their page (without your cookies)…</span></div>'
       : !pf.ok ? `<div class="row" style="gap:8px;font-size:13.5px"><span class="muted">Could not read their page: ${esc(pf.why || '')}</span><button class="btn ghost sm" data-act="readpage">Try again</button></div>`
       : `<dl class="facts" style="margin:0">
         <dt>Credit line</dt><dd>${pf.credit ? `<q>${esc(pf.credit)}</q>${pf.agency ? ` <span class="tag blue">${esc(pf.agency)}</span>` : ''}` : `<span class="muted">${pf.imgFound ? 'No credit line next to the photo' : 'The photo was not found in their page\'s code, so no credit line was read'}</span>`}</dd>
@@ -846,7 +846,7 @@ async function drawer(list) {
     : view === 'slide' ? `<div class="dslide" style="--cut:${state.slide}%"><img data-our="${esc(c.photo)}" src="${ourSrc}" alt="Your client's photo"><img class="top" src="${theirSrc}" alt="Their copy" referrerpolicy="no-referrer"><span class="lab l">Your client's</span><span class="lab r">Theirs</span><i class="handle" aria-hidden="true"></i><input type="range" min="0" max="100" value="${state.slide}" data-act="dslide" aria-label="Slide between your client's photo and theirs"></div>`
     : `<div class="pair"><div class="frame ours"><img data-our="${esc(c.photo)}" src="${ourSrc}" alt="Your client's photo"><span class="lab">Your client's</span></div><div class="frame theirs"><img src="${theirSrc}" alt="Their copy" referrerpolicy="no-referrer"><span class="lab">Theirs</span></div></div>`;
   if (!FCD) await loadFC();        // something cleared it while the panel was being read
-  return `<aside class="drawer calm" aria-label="Copy details" id="drawer"${state.drawerW ? ` style="--dw:${state.drawerW}px"` : ''}><i class="dgrip" id="dgrip" title="Drag to make the panel wider or narrower" aria-hidden="true"></i>
+  return `<aside class="drawer calm" aria-label="Copy details" id="drawer" data-for="${esc(c.id)}"${state.drawerW ? ` style="--dw:${state.drawerW}px"` : ''}><i class="dgrip" id="dgrip" title="Drag to make the panel wider or narrower" aria-hidden="true"></i>
   <div class="dhead"><b class="dtitle">${esc(soc ? platOf(c).name : c.site)}</b>${tagFor(c)}<span style="flex:1"></span><button class="btn sm icon" data-act="closedrawer" aria-label="Close">✕</button></div>
   <div class="dscroll" id="dscroll">
   <div class="dsite${soc ? '' : ' web'}">${soc ? `<div class="row" style="gap:10px;flex-wrap:nowrap">${platBadge(c, 30)}<div style="min-width:0"><h2 style="overflow-wrap:anywhere">${c.acct ? acctHtml(c.acct) : '<span style="color:var(--warn)">Account not found yet</span>'}</h2><div class="muted" style="font-size:12.5px">${esc(postWord(c))}${c.acct ? ` · <a href="${safeUrl(c.acct.url)}" target="_blank" rel="noreferrer">Open account ${ic('ext', 12)}</a>` : ` · <a href="#" data-act="dtab" data-v="acct">Set account</a>`}</div></div></div>` : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a></div>
@@ -1205,7 +1205,7 @@ V.found = async () => {
     const multi = foldSites ? pageStoryKeys(xs) : null;
     // Social posts fold per account (never "N more from instagram.com").
     for (const c of xs) { const b = !foldSites ? c.id : isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : (multi.get(c.id) || FC.baseOf(c.site)); if (!clusters.has(b)) clusters.set(b, []); clusters.get(b).push(c); }
-    body += '<div class="clist">';
+    body += `<div class="clist" data-for="${esc(k)}">`;
     for (const [b, cs] of clusters) {
       if (shown >= state.more) break;
       // Ben (2026-12-01, "Don't auto collapse normal matches"): copies from one site or account,
@@ -1418,6 +1418,58 @@ function groupRow(b, cs, mk, wide) {
       <button class="btn sm" data-act="gtoggle" data-v="${esc(mk)}" aria-expanded="${wide}">${wide ? 'Fold' : 'Answer one by one'} <span class="caret${wide ? ' on' : ''}">▸</span></button></div></div>`;
 }
 V.found.guard = async () => ((await FC.drive()).done ? null : 'connect');
+// 2026-12-02 (Ben: clicking a copy in All copies lagged): opening a copy, the arrows in the panel,
+// closing it and the picture view only change the panel and which row is lit up. They no longer
+// build the whole list again (250 rows, about a second on a big library): only the panel is drawn.
+// Anything unusual (the list is being read again, the row isn't on screen, a folded group) still
+// draws the whole page.
+function drawPanel() { return panelFast() || render(true); }
+// The list itself catches up a moment later (tab numbers, headings), once, even after several
+// quick answers in a row, so each click only waits for the panel.
+let LIST_SOON = 0;
+function listSoon() {
+  clearTimeout(LIST_SOON);
+  LIST_SOON = setTimeout(() => { if (state.shown === 'found') render(true); }, 350);
+}
+function panelFast() {
+  const row = id => id ? view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`) : null;
+  // (a copy you just answered has already left the list: its panel can still be drawn on its own)
+  if (state.shown !== 'found' || route() !== 'found' || !FCD || FCD_STALE || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
+  const me = ++RENDER_N, id = state.open;
+  const p = (async () => {
+    const html = await drawer(LIST);
+    if (me !== RENDER_N) return RENDER_P;
+    if (typeof ppParkLive === 'function') ppParkLive(view);
+    // The lit-up row. Its remembered HTML is changed the same way, so the next full redraw agrees.
+    for (const r of view.querySelectorAll('.crow')) {
+      const on = r.dataset.v === id;
+      if (r.classList.contains('on') === on) continue;
+      r.classList.toggle('on', on);
+      const src = PP_SRC.get(r);
+      if (src != null) PP_SRC.set(r, on ? src.replace('class="frow crow', 'class="frow crow on') : src.replace('class="frow crow on', 'class="frow crow'));
+    }
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const nd = tpl.content.querySelector('#drawer'), od = view.querySelector(':scope > #drawer');
+    if (!nd) { if (od) od.remove(); }
+    else if (od && PP_SRC.has(od) && ppKeyOf(od) === ppKeyOf(nd)) {
+      // the same copy: only the parts of the panel that changed (it keeps its scroll)
+      for (const a of [...od.attributes]) if (!nd.hasAttribute(a.name)) od.removeAttribute(a.name);
+      for (const a of nd.attributes) if (od.getAttribute(a.name) !== a.value) od.setAttribute(a.name, a.value);
+      ppMorph(od, nd, V.found.morph);
+    } else {
+      PP_SRC.set(nd, ppSrcIn(nd, V.found.morph)); ppMorphMark(nd, V.found.morph);
+      if (od) od.replaceWith(nd); else view.append(nd);
+    }
+    view.classList.add('still');
+    const d = view.querySelector(':scope > #drawer');
+    if (d) { ppLoadPics(d); ppAddHelp(d); loadOurs(d); ppPagePic(); ppKeptLine(); }
+  })().catch(e => { console.warn('PageProof panel:', e); return render(true); });
+  RENDER_P = p;
+  return p;
+}
+// Redraws only swap what changed (app.js ppMorph): the list, its groups and the panel are compared piece by piece.
+V.found.morph = 'section.found-card, .cbody, .clist, #drawer, #dscroll';
 V.found.after = () => { if (typeof FC_PREV !== 'undefined') FC_PREV.start(); loadOurs(); bindHover(); ppPagePic(); ppKeptLine(); socQueue(); infoQueue(); if (typeof rpQueue === 'function') rpQueue(); };
 
 // Hovering a copy's thumbnail shows it next to your client's photo.
@@ -1432,9 +1484,12 @@ addEventListener('mousedown', hovGone, true);
 addEventListener('blur', hovGone);
 document.addEventListener('visibilitychange', hovGone);
 document.addEventListener('mousemove', e => { if (hovCard && !(e.target.closest && e.target.closest('[data-hover]'))) hovGone(); }, { passive: true });
+const HOV_BOUND = new WeakSet();   // pictures kept from the last redraw already listen
 function bindHover() {
   hovGone();
   view.querySelectorAll('[data-hover]').forEach(img => {
+    if (HOV_BOUND.has(img)) return;
+    HOV_BOUND.add(img);
     img.addEventListener('mouseenter', () => {
       hovGone();
       const c = FCD && FCD.copies.find(x => x.id === img.dataset.hover);
@@ -1734,7 +1789,9 @@ async function drawerVerdict2(status, id, c) {
   if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
   else if (state.open === id) state.open = nextId;
   toastUndo(who + ' ' + VERB[status] + (status === 'stolen' ? (isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '') + ' Finish the claim steps here.' : '.') + (nextId && status !== 'stolen' ? ' Next copy opened.' : ''));
-  await render(true);
+  // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
+  const fast = !sis && panelFast();
+  if (fast) { await fast; listSoon(); } else await render(true);
   await saved;     // the page is already drawn; this only lets a caller know when it is saved
 }
 
@@ -1775,7 +1832,7 @@ async function ourBlob(p) {
 }
 
 Object.assign(ACTS, {
-  openrow: v => { state.open = v; render(true); },
+  openrow: v => { state.open = v; drawPanel(); },
   // 4.7 panel: tabs switch in place (no redraw), the picture view and column picks are remembered.
   dtab: v => {
     state.dTab = v;
@@ -1785,14 +1842,14 @@ Object.assign(ACTS, {
     const t = d.querySelector('.dtabs'), sc = document.getElementById('dscroll');
     if (t && sc && t.offsetTop < sc.scrollTop) sc.scrollTop = t.offsetTop - 8;
   },
-  dview: async v => { state.dView = v; api.storage.local.set({ fcDView: v }).catch(() => {}); await render(true); },
+  dview: async v => { state.dView = v; api.storage.local.set({ fcDView: v }).catch(() => {}); await drawPanel(); },
   dmore: (v, el) => ACTS.rowmenu(v, el),
   ftoday: () => { state.fWhen = state.fWhen === 'today' ? 'any' : 'today'; state.fFilter = 'New'; state.more = 250; render(true); },
   fdense: async v => { state.fDense = v === '1'; api.storage.local.set({ fcDense: state.fDense }).catch(() => {}); await render(true); },
   fcol: async (v, el) => { state.fCols[v] = !!el.checked; api.storage.local.set({ fcCols: state.fCols }).catch(() => {}); await render(true); const d = document.querySelector('[data-dd="cols"]'); if (d) d.open = true; },
   dslide: (v, el) => { const n = Number(el.value); state.slide = Number.isFinite(n) ? n : 50; },
-  closedrawer: () => { state.open = ''; render(true); },
-  dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; render(true); } },
+  closedrawer: () => { state.open = ''; drawPanel(); },
+  dstep: v => { const n = LIST[LIST.indexOf(state.open) + Number(v)]; if (n) { state.open = n; drawPanel(); } },
   dverdict: v => drawerVerdict(v),
   undo: () => undoLast(),
   pickall: (v, el) => { const ids = LIST.slice(); state.picked = el && el.checked ? [...new Set([...state.picked, ...ids])] : state.picked.filter(id => !ids.includes(id)); render(true); },
@@ -1877,7 +1934,9 @@ Object.assign(ACTS, {
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
     toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
-    await render(true); await saved;
+    // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
+    if (sis || state.shown !== 'found') await render(true); else listSoon();
+    await saved;
   },
   // Every new copy from one site, in one go.
   siteall: async v => {
@@ -2320,7 +2379,12 @@ V.review = async () => {
   return `${hd}<div class="rvn">${ctl}<div class="rvn-body split rv"><section class="card rvn-main review-cap" aria-label="Your client's photo and their copy">${pics}${rep}${ans}${cmd}</section>${side}</div></div>`;
 };
 V.review.guard = V.found.guard;
+// 2026-12-02 (Ben, pick 1): One at a time keeps the parts that did not change (title line, buttons,
+// side card pieces) when the next copy comes up, so only the pictures and details swap.
+V.review.morph = '.rvn, .rvn-body, section.rvn-main, aside.rvn-side, .sin';
 V.review.after = () => {
+  // A redraw you clicked for closes the Approve / Hide / More menus (kept pieces would keep them open).
+  if (!(state.draw || {}).auto) document.querySelectorAll('#view details.rvok[open]').forEach(d => { d.open = false; });
   loadOurs();
   const cut = document.getElementById('cut');
   if (cut) cut.oninput = () => ppSlideSet(document.getElementById('swipe'), +cut.value);
@@ -2395,7 +2459,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat && (map[k] || k === 'u')) { e.preventDefault(); return; }
   if (k === 'u' && HIST.length && ['found', 'review'].includes(r)) { e.preventDefault(); undoLast(); return; }
   if (r === 'found' && state.open) {
-    if (k === 'Escape') { state.open = ''; render(true); return; }
+    if (k === 'Escape') { state.open = ''; drawPanel(); return; }
     const c = FCD && FCD.copies.find(x => x.id === state.open);
     if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later') && !(typeof clOpen === 'function' && clOpen(c))) { e.preventDefault(); drawerVerdict(map[k]); }
   } else if (r === 'review' && state.rvTab === 'grid' && /^[1-9]$/.test(k)) {
@@ -2486,6 +2550,9 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('click', e => {
   document.querySelectorAll('details.ddw[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+  // A choice picked inside a dropdown closes it (redraws now keep a dropdown that didn't change open).
+  const pick = e.target.closest && e.target.closest('details.ddw .ddm button[data-act]');
+  if (pick) setTimeout(() => { const d = pick.closest('details.ddw'); if (d) d.open = false; }, 0);
 }, true);
 document.addEventListener('toggle', e => {
   const d = e.target;
