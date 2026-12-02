@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.114.0** (2 Dec 2026).
+Last updated: version **4.114.1** (2 Dec 2026).
 
 ---
 
@@ -587,3 +587,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.113 | 2 Dec | Rumble moves to Social media, grouped by channel |
 | 4.113.1 | 2 Dec | Fix: Client links open Copies found on New |
 | 4.114 | 2 Dec | Skip photos in a big search |
+| 4.114.1 | 2 Dec | Fix: Registration dates read from more folder names |
