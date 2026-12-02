@@ -74,7 +74,6 @@ Last updated: version **4.110.0** (2 Dec 2026).
 - **"Posted on" in the evidence pack.** The date their post went up, with how PageProof knows it (the LinkedIn post number, Facebook's own post data), so anyone can check it. (4.94)
 - **Case binder (PDF).** In All evidence › Group: Case number, one button makes an exhibit list for the lawyer: every pack as Exhibit A, B, C… with address, capture time, Capture ID, zip fingerprint and timestamps, then one page per exhibit with the first screen and both photos. (4.95)
 - **The picture's own page in the pack.** A capture from a copy also saves image-url.pdf and the picture itself, fingerprinted and timestamped. (4.99)
-- **Evidence reports get trusted timestamps.** A "_timestamps.zip" next to each report holds the report, its fingerprints and the trusted timestamps. (4.99)
 
 ## 3. Look closer at pictures
 
@@ -356,7 +355,7 @@ Last updated: version **4.110.0** (2 Dec 2026).
 ## Things we tried and took out
 
 So nobody asks for them again by accident:
-PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found), Pinterest and Substack (Dec 2026, not worth it).
+PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine saving (2.6), batch "capture a list of links" (4.0), abuse contacts and takedowns (4.0), the self-updater and Update button (4.2.1, 4.13.1), the "_timestamps.zip" saved next to each evidence report (the report PDF is enough), the "still online" checker (4.15), dark mode switch on old pages (3.2.2), the Breaking News saver (4.53; the team checks by hand and their platform already checks file-name dates), the red "new copies" dot on the toolbar icon (4.5; there are nearly always new copies, so it never went away), the sweep of Stolen sites (30 Nov 2026; 2,786 pictures checked in 30 days, no copies found), Pinterest and Substack (Dec 2026, not worth it).
 
 ---
 
