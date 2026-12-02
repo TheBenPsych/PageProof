@@ -659,6 +659,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Skip photos in a big search', 'On a big search\'s page, every photo still waiting or being searched has a Skip button on its square, and tick boxes let you skip several at once with Skip ticked. A skipped photo is left out of this search only (its search tabs close and the search goes on to the next photo). It is not Stop searching this photo, and Search it again puts it back once the search is done.'],
   ['Client names open on New', 'Clicking a client\'s name on Home (or on its client page, its "N new" tag, or the weekly summary) now opens Copies found on the New tab, so only copies nobody has answered yet show. It opens Websites or Social media, whichever has new ones.'],
   ['Rumble counts as social media', 'Rumble is now one of the social media platforms, so Rumble copies show on the Social media tab instead of Websites. They group by channel (rumble.com/c/name or rumble.com/user/name), and a video page asks Rumble which channel posted it. Rumble copies found before move across by themselves.'],
   ['Discovery date is the day you make the report', 'The Evidence report now shows the Discovery date as the date and time the report is made (when the team reviews it and enters it in the portal), not when PageProof first found the copy. The legal portal card\'s Discovery Date and note use the same day.'],

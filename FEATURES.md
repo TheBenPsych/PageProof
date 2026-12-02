@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.113.1** (2 Dec 2026).
+Last updated: version **4.114.0** (2 Dec 2026).
 
 ---
 
@@ -168,6 +168,7 @@ Last updated: version **4.113.1** (2 Dec 2026).
 - **Breaking News reads Google only.** The news sites' own lists of the day are no longer read (too slow), and Search again keeps everything you already answered. (4.110.2)
 - **Their page must show the photo.** When the picture lives on another website, the copy's page is read once and kept only if the photo is on it; "Page not found" pages are thrown out (Page gone tag for older copies). (4.111)
 - **Breaking News tries again.** A day Google skipped after a robot check stays "to do" and runs again by itself after Google's rest (at most 3 tries). (4.112)
+- **Skip photos in a big search.** Skip on a photo's square (or tick several and press Skip ticked) leaves it out of that search only; the photo being searched has its tabs closed and the search moves on. (4.114)
 
 ## 5. Review the copies found
 
@@ -585,3 +586,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.112.1 | 2 Dec | Fix: Discovery date = the day the report is made |
 | 4.113 | 2 Dec | Rumble moves to Social media, grouped by channel |
 | 4.113.1 | 2 Dec | Fix: Client links open Copies found on New |
+| 4.114 | 2 Dec | Skip photos in a big search |
