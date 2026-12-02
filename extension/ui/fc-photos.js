@@ -331,7 +331,7 @@ Object.assign(ACTS, {
     const before = await FC.rootHandle(), label = ((await FC.drive()).label || '').replace(/[\\/]+$/, '');
     let h;
     try { h = await FC.pickRoot(); } catch (e) { if (e.name !== 'AbortError') toast('That folder could not be opened.'); return; }
-    const same = before ? before.name === h.name : label.split(/[\\/]/).pop().toLowerCase() === String(h.name).toLowerCase();
+    const same = (before ? before.name === h.name : label.split(/[\\/]/).pop().toLowerCase() === String(h.name).toLowerCase()) || await FC.keepsPicks(h);
     if (same) { csReset(); toast('Same top folder: your ticked folders are kept.'); render(true); return; }
     await csCacheClear(); csReset(); state.csPick = new Set(); render(true);
   },
