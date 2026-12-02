@@ -3135,7 +3135,7 @@ const FC = (() => {
         const href = a.getAttribute('href') || '';
         if (/^mailto:/i.test(href)) { const e = clean(href.slice(7).split('?')[0]); if (e && !f.emails.includes(e) && f.emails.length < 6) f.emails.push(e); }
         else if (/^tel:/i.test(href)) { const p = clean(href.slice(4)); if (p && !f.phones.includes(p) && f.phones.length < 4) f.phones.push(p); }
-        else if (/^https?:\/\/(www\.)?(facebook|instagram|twitter|x|linkedin|youtube|tiktok|pinterest|threads)\.(com|net)\/[A-Za-z0-9_.\-/]+/i.test(href)) {
+        else if (/^https?:\/\/(www\.)?(facebook|instagram|twitter|x|linkedin|youtube|tiktok|threads)\.(com|net)\/[A-Za-z0-9_.\-/]+/i.test(href)) {
           const u = href.split(/[?#]/)[0].replace(/\/$/, '');
           if (!/\/(sharer|share|intent|dialog|plugins|tr)\b/.test(u) && !f.social.includes(u) && f.social.length < 8) f.social.push(u);
         }

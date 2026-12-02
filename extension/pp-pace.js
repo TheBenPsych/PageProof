@@ -3,7 +3,7 @@
 //
 // 1. Social sites are read at a safe pace by ALL of PageProof together (search page checks, post
 //    checks, account reader, repost check, quiet tabs): Instagram, Threads and LinkedIn one page
-//    every 30 seconds, Facebook 20, X and TikTok 15, Pinterest and Tumblr 10, YouTube 5 (see GAP
+//    every 30 seconds, Facebook 20, X and TikTok 15, Tumblr 10, YouTube 5 (see GAP
 //    and DAY). Other websites go as fast as before.
 // 2. When any site answers 429 ("too many requests"), PageProof leaves that site alone for a while:
 //    1 hour the first time, then 2, 4, 8, at most 12 hours if it happens again within a day.
@@ -32,13 +32,13 @@
   // 4.64 ("the same rules for other socials"): seconds between two pages of the site, and the
   // most pages a day, for all of PageProof together. Stricter sites wait longer.
   const S = 1000;
-  const GAP = { 'instagram.com': 30 * S, 'threads.net': 30 * S, 'linkedin.com': 30 * S, 'facebook.com': 20 * S, 'x.com': 15 * S, 'tiktok.com': 15 * S, 'pinterest.com': 10 * S, 'tumblr.com': 10 * S, 'youtube.com': 5 * S };
-  const DAY = { 'instagram.com': 300, 'threads.net': 300, 'linkedin.com': 150, 'facebook.com': 400, 'x.com': 400, 'tiktok.com': 500, 'pinterest.com': 800, 'tumblr.com': 800, 'youtube.com': 1500 };
+  const GAP = { 'instagram.com': 30 * S, 'threads.net': 30 * S, 'linkedin.com': 30 * S, 'facebook.com': 20 * S, 'x.com': 15 * S, 'tiktok.com': 15 * S, 'tumblr.com': 10 * S, 'youtube.com': 5 * S };
+  const DAY = { 'instagram.com': 300, 'threads.net': 300, 'linkedin.com': 150, 'facebook.com': 400, 'x.com': 400, 'tiktok.com': 500, 'tumblr.com': 800, 'youtube.com': 1500 };
   const H = 3600000, FIRST = H, MOST = 12 * H;
   // 4.94: every other website (see 3. above).
   const PAGE_GAP = 3 * S, PAGE_WAIT = 90 * S, PIC_GAP = 400, PIC_AT_ONCE = 2;
   const BLOCK_FIRST = 6 * H, BLOCK_MOST = 48 * H;
-  const NAME = { 'instagram.com': 'Instagram', 'threads.net': 'Threads', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'x.com': 'X', 'linkedin.com': 'LinkedIn', 'pinterest.com': 'Pinterest', 'tumblr.com': 'Tumblr', 'youtube.com': 'YouTube' };
+  const NAME = { 'instagram.com': 'Instagram', 'threads.net': 'Threads', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'x.com': 'X', 'linkedin.com': 'LinkedIn', 'tumblr.com': 'Tumblr', 'youtube.com': 'YouTube' };
   let cache = {};
 
   // instagram.com, threads.net, facebook.com... or the plain site for anything else.
@@ -51,7 +51,6 @@
     if (/(^|\.)(x|twitter)\.com$/.test(h)) return 'x.com';
     if (/(^|\.)tiktok\.com$/.test(h)) return 'tiktok.com';
     if (/(^|\.)(linkedin\.com|lnkd\.in)$/.test(h)) return 'linkedin.com';
-    if (/(^|\.)(pinterest\.[a-z.]+|pin\.it)$/.test(h)) return 'pinterest.com';
     if (/(^|\.)tumblr\.com$/.test(h)) return 'tumblr.com';
     if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return 'youtube.com';
     return baseOf(h);
@@ -215,7 +214,7 @@
   function watch() {
     try {
       api.webRequest.onCompleted.addListener(d => { if (TOO_MANY(d.statusCode, d.url)) rest(d.url, '429'); },
-        { urls: ['*://*.instagram.com/*', '*://*.threads.net/*', '*://*.threads.com/*', '*://*.facebook.com/*', '*://*.x.com/*', '*://*.twitter.com/*', '*://*.tiktok.com/*', '*://*.linkedin.com/*', '*://*.pinterest.com/*', '*://*.tumblr.com/*', '*://*.youtube.com/*'], types: ['main_frame', 'sub_frame', 'xmlhttprequest'] });
+        { urls: ['*://*.instagram.com/*', '*://*.threads.net/*', '*://*.threads.com/*', '*://*.facebook.com/*', '*://*.x.com/*', '*://*.twitter.com/*', '*://*.tiktok.com/*', '*://*.linkedin.com/*', '*://*.tumblr.com/*', '*://*.youtube.com/*'], types: ['main_frame', 'sub_frame', 'xmlhttprequest'] });
     } catch (e) { /* no webRequest here */ }
     // 4.94: a robot check or "Access denied" page in one of your own tabs (any website): PageProof
     // leaves that website alone for a while, so it never adds to the trouble.

@@ -8,8 +8,9 @@
 const PP_SOCIAL = (() => {
   const api = typeof browser !== 'undefined' ? browser : chrome;
   // site -> [name, short label, colour]. A site covers its sub-sites (m.facebook.com).
-  // 4.25.0: the team lead's fixed list. ONLY these platforms count as social media (16: Reddit was taken
-  // out because it is a forum, and the team lead never pursues forums; its links are dropped entirely).
+  // 4.25.0: the team lead's fixed list. ONLY these platforms count as social media (14: Reddit was taken
+  // out because it is a forum, and the team lead never pursues forums; Pinterest and Substack were taken
+  // out on 2026-12-02 as not worth it. Their links are dropped entirely, see RS_FORUM in rs-store.js).
   // Every other site (Naver Blog, note, Twitch, Quora, Medium, Flickr, chat apps...) is a normal website.
   const SITES = {
     'youtube.com': ['YouTube', 'YT', '#C22222'], 'youtu.be': ['YouTube', 'YT', '#C22222'], 'youtube-nocookie.com': ['YouTube', 'YT', '#C22222'],
@@ -18,19 +19,17 @@ const PP_SOCIAL = (() => {
     'tiktok.com': ['TikTok', 'TT', '#1F2430'],
     'x.com': ['X', 'X', '#3B3F4A'], 'twitter.com': ['X', 'X', '#3B3F4A'], 't.co': ['X', 'X', '#3B3F4A'],
     'linkedin.com': ['LinkedIn', 'IN', '#0A66C2'], 'lnkd.in': ['LinkedIn', 'IN', '#0A66C2'],
-    'pinterest.com': ['Pinterest', 'PI', '#B8243A'], 'pin.it': ['Pinterest', 'PI', '#B8243A'],
     'threads.net': ['Threads', 'TH', '#3B3F4A'], 'threads.com': ['Threads', 'TH', '#3B3F4A'],
     'snapchat.com': ['Snapchat', 'SC', '#8A7A00'],
     'tumblr.com': ['Tumblr', 'TU', '#34465D'],
     'bsky.app': ['Bluesky', 'BS', '#1866C9'], 'bsky.social': ['Bluesky', 'BS', '#1866C9'],
-    'substack.com': ['Substack', 'SS', '#C76A00'],
     'nextdoor.com': ['Nextdoor', 'ND', '#2E7D3F'],
     'truthsocial.com': ['Truth Social', 'TS', '#3F4FA8'],
     'vimeo.com': ['Vimeo', 'VI', '#1A7FB0'],
     'behance.net': ['Behance', 'BE', '#1F4FCF'],
   };
-  // Pinterest and others have one site per country (pinterest.co.uk, pinterest.de).
-  const SITE_RX = [[/(^|\.)pinterest\.(com?\.)?[a-z]{2,3}$/, 'pinterest.com'], [/(^|\.)nextdoor\.(com?\.)?[a-z]{2,3}$/, 'nextdoor.com'], [/(^|\.)tumblr\.com$/, 'tumblr.com'], [/(^|\.)substack\.com$/, 'substack.com']];
+  // Nextdoor has one site per country (nextdoor.co.uk); Tumblr has one sub-site per blog.
+  const SITE_RX = [[/(^|\.)nextdoor\.(com?\.)?[a-z]{2,3}$/, 'nextdoor.com'], [/(^|\.)tumblr\.com$/, 'tumblr.com']];
   const host = u => { try { return new URL(u).hostname.toLowerCase().replace(/^(www\d?|m|mobile|mbasic|web|touch|old|new|np|vm|vt)\./, ''); } catch (e) { return ''; } };
   // Your own choices: site -> 'social' or 'web'. Kept in storage, read once and kept fresh.
   let mine = {};
@@ -117,9 +116,6 @@ const PP_SOCIAL = (() => {
         if (at) return mk('youtube.com', at, 'https://www.youtube.com/' + at);
         if ((seg[0] === 'channel' || seg[0] === 'c' || seg[0] === 'user') && seg[1]) return mk('youtube.com', seg[0] + '/' + seg[1], 'https://www.youtube.com/' + seg[0] + '/' + seg[1]);
         return null;
-      case 'pinterest.com':
-        if (seg[0] === 'pin' || !okName(seg[0]) || !/^[\w]{3,30}$/.test(seg[0])) return null;
-        return mk('pinterest.com', '@' + seg[0], 'https://www.pinterest.com/' + seg[0] + '/', '', seg[0]);
         return null;
       case 'tumblr.com': {
         const sub = h.endsWith('.tumblr.com') ? h.slice(0, -'.tumblr.com'.length) : '';
@@ -161,7 +157,7 @@ const PP_SOCIAL = (() => {
         if (sub && sub !== 'www') return mk('deviantart.com', sub, 'https://www.deviantart.com/' + sub);
         return okName(seg[0]) ? mk('deviantart.com', seg[0], 'https://www.deviantart.com/' + seg[0]) : null;
       }
-      case 'vimeo.com': case 'dailymotion.com': case 'twitch.tv': case 'rumble.com': case 'imgur.com': case '9gag.com': case 'youtu.be': case 'redd.it': case 'pin.it': case 't.co': case 'fb.watch': case 'fb.me': case 'flic.kr': case 'lnkd.in':
+      case 'vimeo.com': case 'dailymotion.com': case 'twitch.tv': case 'rumble.com': case 'imgur.com': case '9gag.com': case 'youtu.be': case 'redd.it': case 't.co': case 'fb.watch': case 'fb.me': case 'flic.kr': case 'lnkd.in':
         if (d === 'vimeo.com' && okName(seg[0]) && !/^\d+$/.test(seg[0]) && !/^(channels|groups|showcase|album|ondemand|categories|blog|features|upload|manage|log_in|join)$/i.test(seg[0])) return mk('vimeo.com', seg[0], 'https://vimeo.com/' + seg[0]);
         if (d === 'twitch.tv' && okName(seg[0])) return mk('twitch.tv', seg[0], 'https://www.twitch.tv/' + seg[0]);
         if (d === 'dailymotion.com' && okName(seg[0]) && seg[0] !== 'video') return mk('dailymotion.com', seg[0], 'https://www.dailymotion.com/' + seg[0]);
@@ -170,11 +166,6 @@ const PP_SOCIAL = (() => {
         return null;
       case 'behance.net':
         return okName(seg[0]) && !/^(gallery|search|galleries|joblist|hire|assets|onboarding|for_you|live|moodboard|collection)$/i.test(seg[0]) ? mk('behance.net', seg[0], 'https://www.behance.net/' + seg[0]) : null;
-      case 'substack.com': {
-        const sub = h.endsWith('.substack.com') ? h.slice(0, -'.substack.com'.length) : '';
-        if (sub && !/^(www|open|on|support|cdn)$/.test(sub)) return mk('substack.com', sub, 'https://' + sub + '.substack.com/');
-        return at ? mk('substack.com', at, 'https://substack.com/' + at) : null;
-      }
       default: {
         // Any other social site (on the list, marked by you, or caught by its link shape):
         // /@name/..., /u/name, /user/name, /users/name, /profile/name, or the first part of the link.
@@ -201,7 +192,7 @@ const PP_SOCIAL = (() => {
   }
 
   // ------------------------------------------------------------ short links and public post info
-  const SHORT = /^(vm\.tiktok\.com|vt\.tiktok\.com|t\.co|fb\.me|fb\.watch|pin\.it|redd\.it|instagr\.am|lnkd\.in|flic\.kr|b23\.tv|xhslink\.com|bit\.ly|buff\.ly|ow\.ly|tinyurl\.com)$/;
+  const SHORT = /^(vm\.tiktok\.com|vt\.tiktok\.com|t\.co|fb\.me|fb\.watch|redd\.it|instagr\.am|lnkd\.in|flic\.kr|b23\.tv|xhslink\.com|bit\.ly|buff\.ly|ow\.ly|tinyurl\.com)$/;
   const isShort = url => { try { const u = new URL(url); const h = u.hostname.replace(/^www\./, ''); return SHORT.test(h) || (/tiktok\.com$/.test(h) && /^\/t\//.test(u.pathname)) || (/facebook\.com$/.test(h) && /^\/share\//.test(u.pathname)) || (/reddit\.com$/.test(h) && /\/s\/[\w]+/.test(u.pathname)); } catch (e) { return false; } };
   const OEMBED = {
     'tiktok.com': u => 'https://www.tiktok.com/oembed?url=' + encodeURIComponent(u),
@@ -209,7 +200,6 @@ const PP_SOCIAL = (() => {
     'youtu.be': u => 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(u),
     'x.com': u => 'https://publish.twitter.com/oembed?omit_script=1&url=' + encodeURIComponent(u.replace('//x.com/', '//twitter.com/')),
     'twitter.com': u => 'https://publish.twitter.com/oembed?omit_script=1&url=' + encodeURIComponent(u),
-    'pinterest.com': u => 'https://www.pinterest.com/oembed.json?url=' + encodeURIComponent(u),
     'tumblr.com': u => 'https://www.tumblr.com/oembed/1.0?url=' + encodeURIComponent(u),
     'flickr.com': u => 'https://www.flickr.com/services/oembed/?format=json&url=' + encodeURIComponent(u),
     'vimeo.com': u => 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(u),
@@ -226,7 +216,7 @@ const PP_SOCIAL = (() => {
   }
   const strip = html => String(html || '').replace(/<a [^>]*>(pic\.twitter\.com|https?:)[^<]*<\/a>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&mdash;.*$/s, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
   // The site's public "who posted this" answer. Works without signing in for TikTok, YouTube,
-  // X, Reddit, Pinterest, Tumblr, Flickr, Vimeo, Dailymotion and Bluesky (not Instagram or
+  // X, Tumblr, Flickr, Vimeo, Dailymotion and Bluesky (not Instagram or
   // Facebook: theirs needs a business app key).
   async function publicInfo(url) {
     const d = listed(host(url));
@@ -314,7 +304,7 @@ const PP_SOCIAL = (() => {
   // ------------------------------------------------------------ the same name elsewhere
   // Where to look for a name on other platforms (opens their profile page).
   const ELSEWHERE = [['instagram.com', 'Instagram', n => 'https://www.instagram.com/' + n + '/'], ['tiktok.com', 'TikTok', n => 'https://www.tiktok.com/@' + n], ['x.com', 'X', n => 'https://x.com/' + n],
-    ['facebook.com', 'Facebook', n => 'https://www.facebook.com/' + n], ['threads.net', 'Threads', n => 'https://www.threads.net/@' + n], ['youtube.com', 'YouTube', n => 'https://www.youtube.com/@' + n], ['pinterest.com', 'Pinterest', n => 'https://www.pinterest.com/' + n + '/']];
+    ['facebook.com', 'Facebook', n => 'https://www.facebook.com/' + n], ['threads.net', 'Threads', n => 'https://www.threads.net/@' + n], ['youtube.com', 'YouTube', n => 'https://www.youtube.com/@' + n]];
   // "@Harbor.Light_Daily" and "harborlightdaily" count as the same name.
   const plainName = a => String((a && a.handle) || '').replace(/^.*\//, '').replace(/^@/, '').toLowerCase().replace(/[._\-]/g, '');
   const bareName = a => String((a && a.handle) || '').replace(/^.*\//, '').replace(/^@/, '');
