@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.106.0** (2 Dec 2026).
+Last updated: version **4.106.1** (2 Dec 2026).
 
 ---
 
@@ -339,6 +339,7 @@ Last updated: version **4.106.0** (2 Dec 2026).
 - **"Drive needs one click" clears itself.** Once a PageProof page reads Google Drive, the pop-up, Health and Keep searching stop asking for Allow. (4.101.1)
 - **Team folder pick fixed.** My Drive, a shortcut or a PageProof Team shared drive can be picked; folders inside the photos drives are still refused. Team lists shows the folder with Change folder. (4.101.2)
 - **Google Drive comes first in setup.** Install Google Drive for desktop is step 3, before any Drive folder is picked, with a "Check that Drive is installed" button that says "Install Google Drive first" when it isn't there. (4.101.5)
+- **Keep in touch in the backup.** Watched clients, check-ins, contacts and Keep in touch settings are in the daily backup; a restore joins them with what is already there. (4.106.1)
 
 ---
 
@@ -548,3 +549,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.105 | 2 Dec | Page walk: Home client lines, menu headings, Compact rows, zoom lens, How it works folds, Health list |
 | 4.105.1 | 2 Dec | Fix: Menu headings stand out |
 | 4.106 | 2 Dec | Monthly check-in also lists clients nobody has spoken with lately |
+| 4.106.1 | 2 Dec | Fix: Keep in touch is in the daily backup |
