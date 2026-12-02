@@ -14,7 +14,7 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 // ---------------------------------------------------------------- the lights
 // Each light: [colour, title, what it says, optional button html]
 async function healthLights() {
-  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff']);
+  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff']);
   const [k, d, ds, docs, eng, rs, skipped, moved] = [await FC.keep(), await FC.drive(), await FC.driveStateSoft(true), await RS_DOCS.state(), await FC.engines(), await RS_JOB.settings(), await FC.skipped(), await FC.meta.get('picsMoved')];
   const perf = st.fcPerf || {}, now = Date.now(), L = [];
   // Google Drive
@@ -47,7 +47,7 @@ async function healthLights() {
     const h = eng[e] || {}, name = FC.ENGINE_NAME[e];
     if (!rs.engines[e]) L.push(['grey', name, 'Switched off in New search.']);
     else if (h.until > now) L.push(['bad', name, (h.why === 'fails' ? 'Gave no answer for several photos in a row' : 'Found nothing at all for several photos in a row') + ', so it may have changed its page. Resting until ' + clock(h.until) + '. Those empty results were not counted against your photos.', `<button class="btn sm" data-act="engretry" data-v="${e}">Try it now</button>`]);
-    else if ((st.fcRest || {})[e] > now) L.push(['warn', name, 'Resting until ' + clock(st.fcRest[e]) + ' after an "are you a robot" check.']);
+    else if ((st.fcRest || {})[e] > now) L.push(['warn', name, 'Resting until ' + clock(st.fcRest[e]) + ((st.fcRestWhy || {})[e] === 'blank' ? '. It sent blank pages, which means it is limiting searches from your internet connection for now. Not counted as "nothing found".' : ' after an "are you a robot" check.')]);
     else if (h.ok) L.push(['ok', name, 'Last gave results ' + agoText(h.ok) + '.' + (h.zeros >= 3 ? ' Nothing for the last ' + h.zeros + ' photos.' : '')]);
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried).' : 'Not used yet.']);
   }

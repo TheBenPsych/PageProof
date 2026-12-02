@@ -36,6 +36,26 @@
     return !!document.querySelector('#b_captcha, iframe[src*="challenges.cloudflare"], iframe[src*="captcha"]') || /verify you are a human|one last step|solve the challenge/.test(t);
   }
 
+  // 4.106 (Ben, 2026-12-02): when Google limits an internet connection it often does not ask
+  // "are you a robot". It sends its normal results page with the results list left empty (or a
+  // page with only a "Continue" button). Lens's "Visual matches" lists look-alike pictures for
+  // every photo, even one nobody has posted yet, so a page with no results at all means Google is
+  // holding back, not that nothing was found. Checked on Ben's connection: a famous landmark
+  // photo came back as a blank page while plain searches got the robot page.
+  function googleBlank() {
+    if (engine !== 'google') return false;
+    const outside = [...document.querySelectorAll('a[href]')].some(a => !!external(a.href));
+    if (outside) return false;
+    const list = document.querySelector('#rso, #search');
+    if (list && !clean(list.innerText)) return true;                       // results list left empty
+    if (!document.querySelector('#rso')) {                                  // a page with just a Continue button
+      for (const b of document.querySelectorAll('button, a, input[type=submit], [role="button"]')) {
+        if (/^continue$/i.test(clean(b.innerText || b.value || ''))) return true;
+      }
+    }
+    return false;
+  }
+
   // ---------- handing the picture over ----------
   async function pictureFile(pic) {
     const blob = await (await fetch(pic.dataUrl)).blob();
@@ -301,6 +321,7 @@
     }
     // Never on Bing: the rest of its page is look-alike photos and related pages, not matches.
     if (!links.length && engine !== 'bing') links = genericLinks(true);
+    if (!links.length && googleBlank()) return send({ type: 'rsLimited' });
     // Drop duplicates and tiny junk.
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);

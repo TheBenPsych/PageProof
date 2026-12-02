@@ -444,6 +444,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
   else if (msg.type === 'rsCaptcha') onCaptcha(t);
+  else if (msg.type === 'rsLimited') onLimited(t);
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail') finishTask(t, 'fail', msg.why || 'Something went wrong on the page');
   return false;
@@ -552,10 +553,11 @@ async function onCaptcha(t) {
   try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; ra[t.engine] = Date.now(); await api.storage.local.set({ fcRobotAt: ra }); } catch (e) { /* only for the ladder */ }
   if (job.auto) {
     // Nobody is watching: that site rests for an hour and the others carry on.
-    const rest = (await api.storage.local.get('fcRest')).fcRest || {};
-    rest[t.engine] = Date.now() + 3600000;
+    const st = await api.storage.local.get(['fcRest', 'fcRestWhy']);
+    const rest = st.fcRest || {}, rwhy = st.fcRestWhy || {};
+    rest[t.engine] = Date.now() + 3600000; rwhy[t.engine] = 'robot';
     PP_STATS.add('eng.' + t.engine + '.restMin', 60);
-    await api.storage.local.set({ fcRest: rest });
+    await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy });
     t.captcha = true;
     giveUp(t.engine);
     return;
@@ -581,6 +583,34 @@ async function onCaptcha(t) {
   // are not pulled away from your work. Click it (or "Show me the tab" in All searches) when ready.
   saveJob(true);
   if (api.notifications) api.notifications.create('rsCaptcha:' + t.tabId, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' wants a quick check', message: 'Click here, then tick the box in the ' + name + ' tab. Your search carries on by itself. The other sites keep searching meanwhile.', priority: 1 });
+}
+
+// 4.106: Google sent a blank results page (it is limiting this internet connection, without a
+// robot check). Not "found nothing": the photo is not marked empty, and the site is not called
+// broken. Google rests for an hour, like after a robot check, and the speed ladder steps down.
+const LIMIT_REST = 3600000;
+async function onLimited(t) {
+  PP_STATS.add('eng.' + t.engine + '.limited');
+  let fresh = false;
+  try {
+    const st = await api.storage.local.get(['fcRobotAt', 'fcRest', 'fcRestWhy']);
+    const ra = st.fcRobotAt || {}, rest = st.fcRest || {}, why = st.fcRestWhy || {};
+    ra[t.engine] = Date.now();
+    fresh = !(rest[t.engine] > Date.now());
+    if (fresh) PP_STATS.add('eng.' + t.engine + '.restMin', LIMIT_REST / 60000);
+    rest[t.engine] = Math.max(rest[t.engine] || 0, Date.now() + LIMIT_REST);
+    why[t.engine] = 'blank';
+    await api.storage.local.set({ fcRobotAt: ra, fcRest: rest, fcRestWhy: why });
+  } catch (e) { /* the rest is only a courtesy */ }
+  const name = ENGINES[t.engine].short;
+  finishTask(t, 'skip', name + ' sent a blank page: it is limiting searches from this internet connection for now. Not counted as "nothing found".');
+  giveUp(t.engine);
+  if (fresh && api.notifications) {
+    try {
+      api.notifications.create('fcLimited:' + t.engine, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' is limiting searches for now',
+        message: name + ' is sending blank pages to your internet connection (too many searches). PageProof rests it for an hour. Your photos are not marked "nothing found".', priority: 0 });
+    } catch (e) { /* no notifications here */ }
+  }
 }
 
 function captchaCleared(t) {
