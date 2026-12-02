@@ -659,6 +659,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Rumble counts as social media', 'Rumble is now one of the social media platforms, so Rumble copies show on the Social media tab instead of Websites. They group by channel (rumble.com/c/name or rumble.com/user/name), and a video page asks Rumble which channel posted it. Rumble copies found before move across by themselves.'],
   ['Discovery date is the day you make the report', 'The Evidence report now shows the Discovery date as the date and time the report is made (when the team reviews it and enters it in the portal), not when PageProof first found the copy. The legal portal card\'s Discovery Date and note use the same day.'],
   ['See what saved searches take up, Breaking News tries again after Google rests, faster Watching', 'Settings › Space used now shows Saved searches (the search copy of your photos and the results), so you can see what fills the space. A Breaking News day that Google skipped after a robot check stays "to do" and runs again by itself once Google\'s rest is over, keeping what it found. Watching and Credit search checks compare pictures faster.'],
   ['Pages that answer "not found" are no longer kept as copies', 'When PageProof reads a website\'s page to check a match and the page answers "not found" (404) or "gone" (410), the match is now thrown out instead of being kept as a Maybe.'],

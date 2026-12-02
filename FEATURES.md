@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.112.1** (2 Dec 2026).
+Last updated: version **4.113.0** (2 Dec 2026).
 
 ---
 
@@ -255,6 +255,7 @@ Last updated: version **4.112.1** (2 Dec 2026).
 - **Your own real test set.** Removing a Same photo or pressing "It is a copy" keeps a small pair (both pictures, at most 800 pixels) in Documents\PageProof\checker-tests, on this computer only. The Checker test runs these real pairs as well as the made-up ones. (4.47)
 - **Where the checker goes wrong.** How PageProof is doing shows the checker's answers next to yours for the last 30 days, by kind of site (news, social media, shops, stock photo sites, blogs). (4.47)
 - **Accounts start open.** Grouped by account on Social media, every account starts open; click a heading to fold it. (4.96.11)
+- **Rumble is social media.** Rumble copies show on the Social media tab, grouped by channel; video pages find their channel. (4.113)
 
 ## 7. Everyday tools
 
@@ -582,3 +583,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.111 | 2 Dec | Pages that answer "not found" are no longer kept as copies; Gone pages and pages without the photo weeded out; adult, dangerous and gambling site lists |
 | 4.112 | 2 Dec | Space used shows Saved searches; Breaking News re-runs a day Google skipped; faster Watching checks |
 | 4.112.1 | 2 Dec | Fix: Discovery date = the day the report is made |
+| 4.113 | 2 Dec | Rumble moves to Social media, grouped by channel |
