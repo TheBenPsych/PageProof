@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.105.1** (2 Dec 2026).
+Last updated: version **4.106.0** (2 Dec 2026).
 
 ---
 
@@ -158,6 +158,7 @@ Last updated: version **4.105.1** (2 Dec 2026).
 - **Monthly check-in.** On the reminder day (Settings › General › Keep in touch) Home shows "<Month> check-in: N clients to reach out to" for a week. While you were away says when a quiet client sent new work (and how long after someone reached out) or went quiet. (4.104)
 - **Client rhythm.** Each watched client's page shows photos and shoot days published per month for the last 12 months, and a history card with check-ins and contact details. Optional: quiet after twice their usual gap. (4.104)
 - **More dates in file names.** Dates like 11302026, 20261130, 07.07.2020, 7-7-20 and 2020-07-07 are read (also for the damages check). Camera numbers and dates in the future are ignored. (4.104)
+- **Check in even when they send work.** During the monthly check-in week, Keep in touch also lists watched clients nobody has reached out to for 30 days (Settings: 30, 45, 60, 90 days or Off), under "Time for a check-in" in the panel and on their page, with Reached out and Snooze. (4.106)
 
 ## 5. Review the copies found
 
@@ -546,3 +547,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.104 | 2 Dec | Keep in touch: quiet clients on Home, monthly check-in, rhythm per client |
 | 4.105 | 2 Dec | Page walk: Home client lines, menu headings, Compact rows, zoom lens, How it works folds, Health list |
 | 4.105.1 | 2 Dec | Fix: Menu headings stand out |
+| 4.106 | 2 Dec | Monthly check-in also lists clients nobody has spoken with lately |
