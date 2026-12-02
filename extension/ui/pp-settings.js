@@ -154,7 +154,10 @@ const SX = (() => {
     document.querySelectorAll('.side .subs a').forEach(a => {
       const r = a.getAttribute('href').slice(1), want = r === 'health' ? DOT.health : r === 'backups' ? DOT.backups : 0;
       const old = a.querySelector('.sx-navdot');
-      if (want && !old) a.insertAdjacentHTML('beforeend', `<span class="sx-navdot" title="${r === 'health' ? (DOT.health === 1 ? '1 thing needs a look' : DOT.health + ' things need a look') : 'The backup needs you'}"></span>`);
+      // A number, not a dot (4.104): how many things need a look.
+      const n = r === 'health' ? DOT.health : want ? 1 : 0, tt = r === 'health' ? (n === 1 ? '1 thing needs a look' : n + ' things need a look') : 'The backup needs you';
+      // The number is drawn by CSS from data-n, so the link's own words stay just its name.
+      if (want && (!old || old.dataset.n !== String(n))) { if (old) old.remove(); a.insertAdjacentHTML('beforeend', `<span class="sx-navdot" data-n="${n}" title="${tt}" role="img" aria-label="${tt}"></span>`); }
       else if (!want && old) old.remove();
     });
   }
@@ -537,7 +540,11 @@ V.health = async () => {
   // The bar on top: what needs you first, with its button.
   const need = [...bad, ...warn], first = need.find(l => l[3]) || need[0];
   const tone = bad.length ? 'bad' : warn.length ? 'warn' : 'ok';
-  const bar = `<div class="kbar sx-bar ${tone}" id="sxHealthBar" role="status"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : tone === 'warn' ? '#9D5D00' : '#0F7B0F'};width:28px;height:28px">${ic(tone === 'ok' ? 'check' : 'warn', 16)}</span><div><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' : warn.length ? plural(warn.length, 'thing needs', 'things need') + ' a look' : 'Everything is working'}</b><span>${bad.length && warn.length ? `and ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look. ` : ''}${first ? esc(first[1].replace(/^Signed in: /, 'Sign in to ')) + ': ' + esc(first[2]) : 'Every light below is green or not in use yet.'}</span></div><span class="sp"></span>${need.filter(l => l[3]).slice(0, 2).map(l => /^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]).join('')}</div>`;
+  // Every problem on its own line with its own button (4.104), when there is more than one.
+  const fixBtn = l => l[3] ? (/^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]) : '';
+  const list = need.length > 1 ? `<div class="sx-barlist">${need.map(l => `<div class="sx-barrow ${l[0]}"><span class="sx-dot ${l[0]}" role="img" aria-label="${SX_SAY[l[0]]}"></span><span class="sx-tt"><b>${esc(l[1].replace(/^Signed in: /, 'Sign in to '))}</b><span>${esc(l[2])}</span></span><span class="sp"></span>${fixBtn(l)}</div>`).join('')}</div>` : '';
+  const bar = list ? `<div class="kbar sx-bar sx-barmany ${tone}" id="sxHealthBar" role="status"><div class="sx-barhead"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : '#9D5D00'};width:28px;height:28px">${ic('warn', 16)}</span><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' + (warn.length ? `, ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look` : '') : plural(warn.length, 'thing needs', 'things need') + ' a look'}</b></div>${list}</div>`
+    : `<div class="kbar sx-bar ${tone}" id="sxHealthBar" role="status"><span class="ksq" style="--c:${tone === 'bad' ? '#C42B1C' : tone === 'warn' ? '#9D5D00' : '#0F7B0F'};width:28px;height:28px">${ic(tone === 'ok' ? 'check' : 'warn', 16)}</span><div><b>${bad.length ? plural(bad.length, 'thing has', 'things have') + ' stopped' : warn.length ? plural(warn.length, 'thing needs', 'things need') + ' a look' : 'Everything is working'}</b><span>${bad.length && warn.length ? `and ${warn.length} more ${warn.length === 1 ? 'needs' : 'need'} a look. ` : ''}${first ? esc(first[1].replace(/^Signed in: /, 'Sign in to ')) + ': ' + esc(first[2]) : 'Every light below is green or not in use yet.'}</span></div><span class="sp"></span>${need.filter(l => l[3]).slice(0, 2).map(l => /^Signed in: /.test(l[1]) ? l[3].replace(/>Sign in</, '>Sign in to ' + esc(l[1].slice(11).replace(/ \(.*/, '')) + '<') : l[3]).join('')}</div>`;
   // Where the time goes (4.16), folded away.
   const t = await timeSums();
   const tr = (label, k) => { const a = t && t.avg(k); return `<div><span>${label}</span><b>${a == null ? '–' : msText(a) + ' each'}</b><em>${t ? t.sum[k][0].toLocaleString() + ' times' : ''}</em></div>`; };

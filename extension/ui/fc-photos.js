@@ -638,6 +638,7 @@ Object.assign(ACTS, {
     toast(el.checked ? 'Keep searching is on. It runs in the background.' : 'Keep searching is off.');
     render(true);
   },
+  keepturnon: async () => ACTS.keepon('', { checked: true }),   // 4.104: the big button when Keep searching is off
   keeppause: async () => { const p = (await api.storage.local.get('fcPause')).fcPause; if (p) await FC.resume(); else await FC.pauseFor('0'); render(true); },
   keeppausefor: async (v, el) => { el && el.closest('details') && el.closest('details').removeAttribute('open'); const until = await FC.pauseFor(v); toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },
   keeppausemore: async v => { const until = await FC.pauseMore(+v || 60); if (until) toast('Paused ' + FC.pauseWords(until) + '.'); render(true); },

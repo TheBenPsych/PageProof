@@ -91,6 +91,7 @@ const crHow = () => `<section class="card chow" id="creditHow" aria-label="How i
   <p class="kfoot">Each wording is searched once a week, in your hours, alongside Keep searching.</p></section>`;
 
 V.credit = async () => {
+  await ppHowLoad();
   if (!CREDIT_TABS.includes(routeArg('tab') || 'overview')) history.replaceState(null, '', '#credit');
   const TAB = state.creditTab = CREDIT_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'overview';
   const [cfg, S] = [await PP_WATCH.creditCfg(), await PP_WATCH.creditState()];
@@ -156,8 +157,13 @@ V.credit = async () => {
     const nmSmall = `<section class="card cnms" id="creditNmSmall" aria-label="Credit but no photo"><div class="kh2">Credit but no photo <span class="kfaint">${nm.length} to look at</span>${nm.length ? '<a data-act="credittab" data-v="nophoto" href="#credit?tab=nophoto">See all ›</a>' : ''}</div>
       ${nm.length ? nm.slice(0, 4).map(n => `<a class="cnr" href="${safeUrl(n.url)}" target="_blank" rel="noreferrer" title="Open this page"><span class="kn1"><b>${esc(n.title || n.url)}</b><span><span class="csite">${esc(crHost(n.url))}</span> · ${esc(n.client)} · ${crChip(n.words)}</span></span><span class="kfaint">${esc(crAgo(Date.parse(n.at)))}</span>${KI.chev}</a>`).join('')
         : '<p class="kmuted">Pages that name a client but show none of their photos are listed here to look at by hand.</p>'}</section>`;
-    body = `<div class="kgrid cg1"><div id="creditrun">${showRun ? crRunCard(run) : ''}</div>${showRun ? '' : crHow()}<div>${sites}</div></div>${tiles}
-      <div class="kgrid now2"><div class="kstack">${lastC}${best}</div><div class="kstack">${nmSmall}${showRun ? crHow() : ''}</div></div>`;
+    // Page walk pick 7: after the first visit How it works is one slim line, and the search
+    // sites card moves down beside Last searches.
+    const howC = ppHow('credit', 'How it works', ppHowLine(['Ask Google and Bing for credited pages', 'Read each page once', 'Compare its pictures']), crHow());
+    if (!showRun && howC.includes('howline')) body = `<div id="creditrun" hidden></div>${howC}${tiles}
+      <div class="kgrid now2"><div class="kstack">${lastC}${best}${nmSmall}</div><div class="kstack">${sites}</div></div>`;
+    else body = `<div class="kgrid cg1"><div id="creditrun">${showRun ? crRunCard(run) : ''}</div>${showRun ? '' : howC}<div>${sites}</div></div>${tiles}
+      <div class="kgrid now2"><div class="kstack">${lastC}${best}</div><div class="kstack">${nmSmall}${showRun ? howC : ''}</div></div>`;
     if (!showRun) body = body.replace('<div id="creditrun"></div>', '<div id="creditrun" hidden></div>');
   } else if (TAB === 'clients') {
     const words = cl => PP_WATCH.wordsFor(cfg, cl.name);
@@ -250,7 +256,7 @@ const crSetWords = async (name, list) => {
 };
 Object.assign(ACTS, {
   credittab: v => { CR.how = false; crGo(CREDIT_TABS.includes(v) ? v : 'overview'); },
-  credithow: () => { if (state.creditTab === 'overview') { const h = document.getElementById('creditHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } return; } CR.how = !CR.how; render(true); },
+  credithow: () => { if (state.creditTab === 'overview' && document.querySelector('[data-how="credit"]')) { ACTS.howshow('credit'); return; } if (state.creditTab === 'overview') { const h = document.getElementById('creditHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } return; } CR.how = !CR.how; render(true); },
   creditbarx: () => { CR.barOff = true; render(true); },
   creditalllog: () => { CR.allLog = !CR.allLog; render(true); },
   crediton: async (v, el) => { const c = await PP_WATCH.creditCfg(); c.on = !!el.checked; await PP_WATCH.setCreditCfg(c); toast(c.on ? 'Credit search is on.' : 'Credit search is off.'); render(true); },

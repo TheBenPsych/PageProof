@@ -106,6 +106,7 @@ const TK = (() => {
   }
   // The big dashed card of a tool with nothing open yet.
   const drop = (color, icon, title, sub, ...buttons) => h('section', { class: 'card tn-drop big' }, sq(color, icon, 64), h('div', { class: 'tn-dt' }, h('b', { text: title }), h('span', { text: sub })), h('div', { class: 'tn-db' }, ...buttons));
-  const what = (title, rows) => h('section', { class: 'card tn-what' }, h('div', { class: 'kh2', text: title }), rows.map(([i, b, s]) => h('div', { class: 'tn-wr' }, ic(i, 18), kn1(b, s))));
+  // Page walk pick 7: folds to one slim line after the first visit (ui/pp-howdom.js)
+  const what = (title, rows) => { const card = h('section', { class: 'card tn-what' }, h('div', { class: 'kh2', text: title }), rows.map(([i, b, s]) => h('div', { class: 'tn-wr' }, ic(i, 18), kn1(b, s)))); return typeof ppHowDom === 'function' ? ppHowDom(card, 'tool:' + title, title, rows.map(r => r[1])) : card; };
   return { h, ic, sq, btn, kn1, head, cmd, fchip, size, clock, when, app, recent, drop, what, C, TOOL };
 })();

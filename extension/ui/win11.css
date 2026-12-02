@@ -170,3 +170,11 @@ input.cpick{opacity:1}
 .switch input:checked + span::after{background:var(--accent-ink);transform:translateX(20px)}
 :is(input[type=text],input[type=search],input[type=number],input[type=url],input[type=email],input[type=date],input:not([type]),select,textarea):not(#ppSearch){border-radius:var(--r-ctl)}
 .toast{border-radius:var(--r-card);background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--pop)}
+/* Page walk pick 7 (2026-12-02): a "How it works" card folded to one slim line */
+.howline{display:flex!important;align-items:center;gap:12px;padding:10px 16px!important;font-size:14px;min-height:0!important;flex-wrap:wrap}
+.howline .howi{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--selbg,#EBF3FC);color:var(--accent,#005FB8);font-weight:700;font-size:13px;flex:none}
+.howline > b{font-weight:600}
+.howline .howsteps{color:var(--muted);font-size:13px;min-width:0}
+.howline .howsteps b{font-weight:600;color:var(--muted)}
+.howline .sp{flex:1}
+.kh2 .howfold,h2 .howfold{margin-left:auto;float:right;font-weight:500}

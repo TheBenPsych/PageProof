@@ -75,7 +75,7 @@ const owHow = () => `<section class="card chow" id="ownerHow" aria-label="How ow
   <p class="kfoot">Only facts PageProof actually found are used. Check them before you rely on them.</p></section>`;
 
 V.owners = async () => {
-  await loadFC();
+  await loadFC(); await ppHowLoad();
   const live = FCD.copies.filter(c => c.status !== 'removed' && visible(c));
   const cnt = (o, s) => o.copies.filter(c => c.status === s).length;
   // Speed check round 3: the copies are grouped by site once, not searched again for every owner.
@@ -119,7 +119,7 @@ V.owners = async () => {
     const clC = `<section class="card opad" id="ownerClients"><div class="kh2">Clients they copied <span class="kfaint">${cl.length}</span></div>${cl.slice(0, 12).map(([n, x]) => `<div class="ocl"><span class="cname">${owAv(n)}<b>${esc(n)}</b></span><span class="cbar"><i style="width:${x / max * 100}%"></i></span><span class="r num">${x}</span></div>`).join('')}${cl.length > 12 ? `<p class="kfaint">And ${cl.length - 12} more.</p>` : ''}<p class="kfoot">Handy when one claim covers every client this company copied.</p></section>`;
     det = `<div class="odet">${hdr}${tiles}<div class="kgrid two"><div class="kstack">${whyC}${sitesC}</div><div class="kstack">${sayC}${clC}</div></div></div>`;
   }
-  return head('Copies found', 'Site owners', '') + `<div class="rvn kpn crn own">${ctl}${bar}${cmd}<div class="ogrid"><div class="kstack">${list}${owHow()}</div>${det}</div></div>`;
+  return head('Copies found', 'Site owners', '') + `<div class="rvn kpn crn own">${ctl}${bar}${cmd}<div class="ogrid"><div class="kstack">${list}${ppHow('owners', 'How owners are found', ppHowLine(['A big media group', 'The same company named', 'The same Analytics or ad ID', 'Sub-sites of one domain']), owHow())}</div>${det}</div></div>`;
 };
 V.owners.guard = V.found.guard;
 V.owners.after = () => {
@@ -137,7 +137,7 @@ Object.assign(ACTS, {
   okind: v => { state.ownerKind = v; state.ownerSel = ''; state.ownerMore = 40; render(true); },
   osort: (v, el) => { state.ownerSort = el.value; render(true); },
   obarx: () => { state.ownerBarOff = true; render(true); },
-  ohow: () => { const h = document.getElementById('ownerHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } },
+  ohow: () => { if (document.querySelector('[data-how="owners"]')) { ACTS.howshow('owners'); return; } const h = document.getElementById('ownerHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } },
   oseecopies: (v, el) => { state.fOwner = v; state.fFilter = (el && el.dataset.f) || 'All'; state.fView = 'owner'; location.hash = 'found'; },
   owho: v => { state.who = { site: v, url: '' }; if (state.shown === 'who') render(true); else location.hash = 'who'; },
   ocopy: async v => {

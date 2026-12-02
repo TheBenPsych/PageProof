@@ -9,7 +9,9 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 const PP_MENU = [
   { id: 'home', label: 'Home', href: 'home' },
   { id: 'find', label: 'Copies found', href: 'found', badgeKey: 'newCopies', icon: 'copies',
-    subs: [['All copies', 'found'], ['One at a time', 'review'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Site owners', 'owners']] },
+    subs: [['All copies', 'found'], ['One at a time', 'review'], ['Keep searching', 'keep'], ['New search', 'search'], ['All searches', 'searches'], ['Credit search', 'credit'], ['Watching', 'watching'], ['Site owners', 'owners']],
+    // 2026-12-02 page walk pick 3: three small headings so the 8 pages are easy to scan.
+    heads: { found: 'Answer', keep: 'Find more', owners: 'Look up' } },
   { id: 'clients', label: 'Clients', href: 'clients', icon: 'people', subs: [['Clients and photos', 'clients'], ['Skipped photos', 'skipped']] },
   { id: 'library', label: 'Evidence', href: 'library',
     subs: [['All evidence', 'library'], ['Overview', 'capture'], ['Weekly summary', 'weekly']] },
@@ -48,7 +50,7 @@ function ppRenderSide(route) {
     // 4.40 (UI overhaul 1): soft blue / amber numbers; solid only when something is urgent.
     const tone = it.badgeKey === 'toCapture' ? 'amber' : 'blue', loud = PP_BADGES[it.badgeKey + 'Urgent'];
     h += `<a class="nav${on ? ' on' : ''}" href="#${it.href}"${on ? ' aria-current="page"' : ''}>${ic(it.icon || it.id)}<span class="t"><b>${it.label}</b></span>${badge ? `<span class="pill-n ${tone}${loud ? ' loud' : ''}"${loud ? ` title="${esc(loud)}"` : ''}>${badge}</span>` : ''}</a>`;
-    if (on && it.subs) h += `<div class="subs">${it.subs.map(([l, r]) => `<a href="#${r}" class="${r === sub ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+    if (on && it.subs) h += `<div class="subs">${it.subs.map(([l, r]) => `${it.heads && it.heads[r] ? `<span class="subh" aria-hidden="true">${it.heads[r]}</span>` : ''}<a href="#${r}" class="${r === sub ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   }
   // Calm look: the status (Drive, Keep searching, search sites) left the menu. It is three small
   // tiles at the top right of every page (ppPlaceStatus below).

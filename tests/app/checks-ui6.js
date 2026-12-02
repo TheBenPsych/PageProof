@@ -54,7 +54,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // Convert: what it can do as tiles
   await page.goto(url('convert.html')); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => document.querySelectorAll('#fEmpty .tn-what .tn-wr').length >= 4 && !document.getElementById('view').offsetParent), 'Convert: what it can do is a calm list under the drop card');
+  ok(await page.evaluate(() => (document.querySelectorAll('#fEmpty .tn-what .tn-wr').length >= 4 || !!document.querySelector('#fEmpty .howline[data-how^="tool:"]')) && !document.getElementById('view').offsetParent), 'Convert: what it can do is a calm list under the drop card (folded to one line after the first visit)');
 
   // Tools page: the six real tools (Opened lately is checked in checks-calm17.js)
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
