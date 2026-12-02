@@ -113,7 +113,7 @@ async function supportDetails() {
     'Today: ' + (st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday.searched + ' photos searched, ' + st.fcToday.found + ' new copies' : 'nothing searched yet'),
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()) })).join('; '), '',
     'Google pages with no links read off them (last few)',
-    ...((st.fcEngineDiag || []).length ? st.fcEngineDiag.map(d => '  ' + new Date(d.at).toLocaleString() + ' ' + d.kind + ': ' + JSON.stringify({ path: d.path, udm: d.udm, params: d.params, rsoText: d.rso, searchText: d.search, links: d.links, outside: d.outside, viaUrl: d.viaUrl, inRso: d.inRso, pics: d.pics, clicky: d.clicky, frames: d.frames, cont: d.cont, top: d.top })) : ['  None.']), '',
+    ...((st.fcEngineDiag || []).length ? st.fcEngineDiag.map(d => '  ' + new Date(d.at).toLocaleString() + ' ' + d.kind + ': ' + JSON.stringify({ path: d.path, udm: d.udm, params: d.params, rsoText: d.rso, searchText: d.search, links: d.links, outside: d.outside, viaUrl: d.viaUrl, coded: d.coded, solved: d.solved, inRso: d.inRso, pics: d.pics, clicky: d.clicky, frames: d.frames, cont: d.cont, top: d.top })) : ['  None.']), '',
     'Where the time goes (last 7 days, average each)',
     ...(await (async () => { const t = await timeSums(); if (!t) return ['  Nothing measured yet.']; return [
       '  Fast checker (WebAssembly): ' + (t.fast == null ? 'not known' : t.fast ? 'on' : 'off'),
