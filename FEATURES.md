@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.109.6** (2 Dec 2026).
+Last updated: version **4.110.0** (2 Dec 2026).
 
 ---
 
@@ -349,6 +349,7 @@ Last updated: version **4.109.6** (2 Dec 2026).
 - **Google's blank pages spotted.** A blank Google results page means Google is limiting your connection: Lens rests an hour, and the photo is not marked "nothing found". (4.106.2)
 - **Pauses and cool-downs in the stats.** Every robot check, "too many requests", broken-site rest, speed ladder step down, daily limit and Keep searching break is kept (when, how long, searches in between, speed setting at the time) and shown per site in How PageProof is doing and in the Save stats for Claude file. Pacing is not changed by it. (4.108)
 - **Google's coded links read.** When Google hides its results behind coded links, PageProof reads the real pages from Google's own page details, or asks Google where each link goes. (4.109.4)
+- **Search site changes spotted early.** A daily check with a famous test photo, results pages that can't be read flagged after 2 photos, and a copy of the page saved in Documents › PageProof › problems. (4.110)
 
 ---
 
@@ -569,3 +570,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.109.4 | 2 Dec | Fix: Google's coded result links read (Lens, credit search, Breaking News) |
 | 4.109.5 | 2 Dec | Fix: Site bar sits above its copies |
 | 4.109.6 | 2 Dec | Fix: Pinterest and Substack dropped from social media and every search |
+| 4.110 | 2 Dec | Search site changes spotted early (daily check, unreadable pages, problems folder) |
