@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.104.0** (2 Dec 2026).
+Last updated: version **4.105.0** (2 Dec 2026).
 
 ---
 
@@ -218,6 +218,8 @@ Last updated: version **4.104.0** (2 Dec 2026).
 - **Maybe pile as a picture grid.** One at a time › Maybe pile shows 18 Maybes at once: click the real copies, one button removes the rest (Undo works). (4.99)
 - **Export all lists.** One spreadsheet of every Hidden, Approved, Stolen, Licensed and Stolen before site or account (Settings › Site lists), and a Stolen copies spreadsheet with claim details (All copies › Download). (4.100)
 - **Nothing folds by itself.** Copies from one site all show, with a bar to fold them or answer them together. (4.103.2)
+- **Zoom lens in One at a time.** Point at either picture and a round lens shows both at the same spot, 3x; scroll for up to 8x, hold Z to keep it. (4.105)
+- **Roomy / Compact rows in All copies.** Compact shows smaller pictures and puts the file name on the link line, about half again as many copies on the screen. Remembered on this computer. (4.105)
 
 ## 6. Social media accounts
 
@@ -278,6 +280,7 @@ Last updated: version **4.104.0** (2 Dec 2026).
 - **Keyboard folds.** "More from" rows, client headings, Settings switches and the live page in One at a time all work with Tab, Enter and the arrow keys. (4.95)
 - **The pop-up opens at once.** Its numbers are kept until something changes, and To capture counts the same copies as Home. (4.96.15)
 - **Training round.** 20 made-up copies to practise on, then where you differ from the trainer and why. On/off in Settings › Backups and team. (4.99)
+- **Health lists every problem.** Each one on its own line with its own button; the Settings menu shows how many. (4.105)
 
 ## 9. Safety nets
 
@@ -541,3 +544,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.103.1 | 1 Dec | Fix: Video play / pause works first time |
 | 4.103.2 | 1 Dec | Fix: Copies from one site all show |
 | 4.104 | 2 Dec | Keep in touch: quiet clients on Home, monthly check-in, rhythm per client |
+| 4.105 | 2 Dec | Page walk: Home client lines, menu headings, Compact rows, zoom lens, How it works folds, Health list |
