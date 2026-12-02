@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.106.1** (2 Dec 2026).
+Last updated: version **4.106.2** (2 Dec 2026).
 
 ---
 
@@ -340,6 +340,7 @@ Last updated: version **4.106.1** (2 Dec 2026).
 - **Team folder pick fixed.** My Drive, a shortcut or a PageProof Team shared drive can be picked; folders inside the photos drives are still refused. Team lists shows the folder with Change folder. (4.101.2)
 - **Google Drive comes first in setup.** Install Google Drive for desktop is step 3, before any Drive folder is picked, with a "Check that Drive is installed" button that says "Install Google Drive first" when it isn't there. (4.101.5)
 - **Keep in touch in the backup.** Watched clients, check-ins, contacts and Keep in touch settings are in the daily backup; a restore joins them with what is already there. (4.106.1)
+- **Google's blank pages spotted.** A blank Google results page means Google is limiting your connection: Lens rests an hour, and the photo is not marked "nothing found". (4.106.2)
 
 ---
 
@@ -550,3 +551,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.105.1 | 2 Dec | Fix: Menu headings stand out |
 | 4.106 | 2 Dec | Monthly check-in also lists clients nobody has spoken with lately |
 | 4.106.1 | 2 Dec | Fix: Keep in touch is in the daily backup |
+| 4.106.2 | 2 Dec | Fix: Google's blank pages spotted as limiting, not "nothing found" |

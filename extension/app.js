@@ -658,6 +658,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Google\'s blank pages are no longer "nothing found"', 'When Google limits your internet connection it can send empty results pages instead of asking "are you a robot". PageProof now spots those, rests Google Lens for an hour and says why, instead of saying Lens "found nothing" and "may have changed its page". Your photos are not marked as having no copies.'],
   ['Keep in touch is in the daily backup', 'The daily Google Drive backup now includes Keep in touch (watched clients, check-ins, contact details and its settings), so moving to a new computer or restoring a backup brings it all back.'],
   ['Monthly check-in with clients you haven\'t spoken to', 'The monthly Keep in touch check-in now also lists watched clients who are still sending work but nobody on the team has spoken with for over 30 days (the last Reached out, or since watching began). Change the days or switch it off in Settings › General › Keep in touch.'],
   ['Menu headings stand out', 'The small headings in the Copies found menu (Answer, Find more, Look up) are now bold and bright, with a thin line and a little space above each group, so the groups are easy to tell apart.'],
