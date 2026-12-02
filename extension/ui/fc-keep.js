@@ -170,6 +170,7 @@ V.keep = async () => {
         <h2>${cur ? esc(cur.name) : s === 'off' ? 'Keep searching is off' : esc(offText ? tl : alive ? st.text || tl : 'Starting the search window…')}</h2>
         ${chips}
         ${!cur && offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}
+        ${s === 'off' ? `<div class="kgo" id="keepGo"><button class="btn primary kgobtn" data-act="keepturnon">${KI.play}Turn on Keep searching</button><span class="kfaint">About ${perDay.toLocaleString()} photos a day on this computer</span></div>` : ''}
         ${k.on ? `<div class="kmeta"><span>${KI.clock}1 photo every ${secWords(Math.round(rate.gSec))} on Google, every ${secWords(Math.round(rate.fSec))} on Yandex and Bing</span><span>${KI.step}${rate.ladOn ? `Speed step ${gStep} of ${nSteps}` : esc(pace) + ' pace'} · about ${perDay.toLocaleString()} photos a day</span></div>` : ''}
       </div>
       <div class="knext"><div class="kh3">Up next <span>in about this order</span></div>
@@ -207,7 +208,7 @@ V.keep = async () => {
         [KC.green, KI.copies, today.found.toLocaleString(), 'New copies today', '<a href="#found">See them in All copies ›</a>'],
         [KC.purple, KI.gauge, '~' + perDay.toLocaleString(), 'Photos a day at this speed', sp.days ? `This week: ${Math.round(sp.full).toLocaleString()} a day` : 'Shown after the first day'],
         [KC.teal, KI.ring, pct + '%', 'Every photo searched once', `${F.done.toLocaleString()} of ${F.total.toLocaleString()} · <a data-act="keeptab" data-v="progress" href="#keep?tab=progress">Progress ›</a>`]]
-        .map(([c, i, b, l, x]) => `<div class="card kt2">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${x}</span></span></div>`).join('')}</div>`;
+        .map(([c, i, b, l, x]) => `<div class="card kt2${s === 'off' && /^(0|~0|0%)$/.test(String(b)) ? ' kzero' : ''}">${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${x}</span></span></div>`).join('')}</div>`;
     const rec = (store.fcRecent || []).filter(r => r && r.at);
     const found = r => r.fresh > 0 ? ['acc', plural(r.fresh, 'new copy', 'new copies')] : r.links > 0 ? ['ok', 'Only copies seen before'] : ['', 'Nothing found'];
     const recent = `<section class="card krecent" id="keepRecent"><div class="kh2">Last searches <span class="kfaint">${plural(today.searched, 'photo')} today</span><a href="#searches">All searches ›</a></div>

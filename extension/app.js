@@ -28,7 +28,10 @@ function ppFrameInApp(f) {
     const d = f.contentDocument; if (!d || d.getElementById('ppInApp')) return;
     d.documentElement.classList.add('inapp');
     const st = d.createElement('style'); st.id = 'ppInApp';
-    st.textContent = '.inapp .nhead:not(:has(button,a.btn,.nbtn,select,input)){display:none!important}.inapp .nhead h1{display:none!important}.inapp body{background:transparent!important}';
+    // Page walk pick 8 (2026-12-02): the page inside lines up with every other page (cards end
+    // 16 px from the right like All copies, no solid band behind the title).
+    st.textContent = '.inapp .nhead:not(:has(button,a.btn,.nbtn,select,input)){display:none!important}.inapp .nhead h1{display:none!important}.inapp,.inapp body,.inapp #content{background:transparent!important}'
+      + '.inapp body.vcalm #main.vmain,.inapp body.icalm>#iRoot,.inapp body.ccalm>#cRoot,.inapp body.mcalm>#mRoot,.inapp body.fcalm,.inapp body.plain #main:has(> .nnew){padding-right:16px!important}';
     d.head.append(st);
   } catch (e) { /* not the same origin */ }
 }
@@ -453,9 +456,9 @@ async function homeFinds() {
       const nBy = Object.fromEntries(top), F = store.fcFirst || {};
       const rows = cls.map(c => { const f = (F.clients || {})[c.name]; return { name: c.name, n: nBy[c.name] || 0, pri: !!c.priority, pct: f && f[1] > 0 ? Math.floor(f[0] / f[1] * 100) : null }; }).sort((x, y) => y.n - x.n || (y.pri ? 1 : 0) - (x.pri ? 1 : 0) || x.name.localeCompare(y.name));
       const MAXB = 30, tot = rows.reduce((x, r) => x + r.n, 0);
-      board = `<section id="hBoard" aria-label="Clients"><div class="hch"><h2>Clients</h2><span class="faint">${rows.length.toLocaleString()} being searched · ${tot.toLocaleString()} new ${tot === 1 ? 'copy' : 'copies'} · most new first</span><a href="#clients" class="hsee">See all</a></div><div class="hbgrid">
-        ${rows.slice(0, MAXB).map(r => `<a class="hbc${r.n ? '' : ' zero'}" href="#found?client=${encodeURIComponent(r.name)}" title="See ${esc(r.name)}'s copies"><span class="hbn">${r.pri ? '<i class="hstar" title="Priority client">★</i>' : ''}${esc(r.name)}</span><span class="hbv"><b>${r.n ? r.n.toLocaleString() : '—'}</b><span>${r.n ? 'new' : 'nothing new'}</span></span>${r.pct == null ? '<span class="hbs">Not counted yet</span>' : `<span class="hbbar" title="${r.pct}% of photos searched once"><i style="width:${r.pct}%"></i></span><span class="hbs">${r.pct}% searched once</span>`}<span class="hchev" aria-hidden="true">›</span></a>`).join('')}
-        ${rows.length > MAXB ? `<a class="hbc hbmore" href="#clients"><span class="hbn">+${rows.length - MAXB} more clients</span><span class="hbs">See them in Clients and photos</span><span class="hchev" aria-hidden="true">›</span></a>` : ''}</div></section>`;
+      board = `<section id="hBoard" aria-label="Clients"><div class="hch"><h2>Clients</h2><span class="faint">${rows.length.toLocaleString()} being searched · ${tot.toLocaleString()} new ${tot === 1 ? 'copy' : 'copies'} · most new first · bar = photos searched once</span><a href="#clients" class="hsee">See all</a></div><div class="hbgrid">
+        ${rows.slice(0, MAXB).map(r => `<a class="hbc${r.n ? '' : ' zero'}" href="#found?client=${encodeURIComponent(r.name)}" title="See ${esc(r.name)}'s copies"><span class="hbn">${r.pri ? '<i class="hstar" title="Priority client">★</i>' : ''}${esc(r.name)}</span><span class="hbv"><b>${r.n ? r.n.toLocaleString() : '—'}</b><span>${r.n ? 'new' : 'nothing new'}</span></span>${r.pct == null ? '<span class="hbbar" title="Not counted yet"></span><span class="hbs" title="Photos searched once: not counted yet">—</span>' : `<span class="hbbar" title="${r.pct}% of photos searched once"><i style="width:${r.pct}%"></i></span><span class="hbs" title="${r.pct}% of photos searched once">${r.pct}%</span>`}<span class="hchev" aria-hidden="true">›</span></a>`).join('')}
+        ${rows.length > MAXB ? `<a class="hbc hbmore" href="#clients"><span class="hbn">+${rows.length - MAXB} more clients</span><span class="hbs"></span><span class="hchev" aria-hidden="true">›</span></a>` : ''}</div></section>`;
     }
   } catch (e) { board = ''; }
   let doneBy = '';

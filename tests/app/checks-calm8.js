@@ -190,7 +190,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // empty page
   await page.evaluate(async () => { const real = PP_WATCH.watchList; PP_WATCH.watchList = async () => []; await render(true); PP_WATCH.watchList = real; });
   await page.waitForSelector('#watchEmpty');
-  ok(/Nothing watched yet/.test(await T('#watchEmpty')) && await page.locator('#watchEmpty #watchIn').count() === 1 && await page.locator('#watchHow').count() === 1, 'empty page explains and offers the add box');
+  ok(/Nothing watched yet/.test(await T('#watchEmpty')) && await page.locator('#watchEmpty #watchIn').count() === 1 && await page.locator('#watchHow, .howline[data-how="watch"]').count() === 1, 'empty page explains and offers the add box');
 
   // narrow + dark
   await page.setViewportSize({ width: 1000, height: 900 }); await page.goto(url('app.html#watching')); await page.waitForSelector('#watchList .wr');

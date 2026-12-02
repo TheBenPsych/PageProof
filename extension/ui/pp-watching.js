@@ -89,7 +89,10 @@ const waHow = () => `<section class="card chow" id="watchHow" aria-label="How it
     .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}</section>`;
 const waAddBox = (ph, id) => `<div class="wadd"><label class="wadi">${WAI.plus}<input id="${id}" placeholder="${ph}" aria-label="Site or account to watch" maxlength="300"></label><button class="btn primary kbtn" data-act="watchadd" data-v="${id}">${KI.eye}Watch it</button></div>`;
 
+// Page walk pick 7: folds to one line after the first visit
+const waHowF = () => ppHow('watch', 'How it works', ppHowLine(['2 copies marked Stolen', 'On its turn, read only its new posts', 'Compare their pictures']), waHow());
 V.watching = async () => {
+  await ppHowLoad();
   const TAB = state.watchTab = WATCH_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'all';
   const list = await PP_WATCH.watchList();
   const cfg = await PP_WATCH.watchCfg(), SI = await PP_WATCH.slotInfo();
@@ -227,9 +230,9 @@ V.watching = async () => {
 
   let body;
   if (!list.length) body = `${listBar}<section class="card wempty" id="watchEmpty">${kSq(KC.blue, KI.eye, 64)}<h2>Nothing watched yet</h2><p>When 2 copies on one site or social account are marked Stolen, PageProof starts watching it by itself and checks its new posts once a week.</p>
-    ${waAddBox('Or add one now, like example.com or an Instagram link', 'watchIn')}</section><div class="kgrid two"><div>${waHow()}</div><div></div></div>`;
+    ${waAddBox('Or add one now, like example.com or an Instagram link', 'watchIn')}</section><div class="kgrid two"><div>${waHowF()}</div><div></div></div>`;
   else if (TAB !== 'all') body = `${WA.how ? waHow() : ''}${cmd}${listC}`;
-  else body = `${bar}${listBar}${top}${tiles}<div class="kgrid cg1"><div>${rot}</div><div>${share}</div></div>${cmd}${listC}<div class="kgrid now2"><div>${fold}</div><div>${waHow()}</div></div>`;
+  else body = `${bar}${listBar}${top}${tiles}<div class="kgrid cg1"><div>${rot}</div><div>${share}</div></div>${cmd}${listC}<div class="kgrid now2"><div>${fold}</div><div>${waHowF()}</div></div>`;
   document.body.classList.toggle('cpopen', !!panel);
   return head('Copies found', 'Watching', '') + `<div class="rvn kpn crn wan r2${panel ? ' withpanel' : ''}" data-tab="${TAB}">${ctl}${body}</div>${panel}`;
 };
@@ -250,7 +253,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.show
 const waGo = (tab, open) => { const a = []; if (tab && tab !== 'all') a.push('tab=' + tab); if (open) a.push('open=' + encodeURIComponent(open)); history.replaceState(null, '', '#watching' + (a.length ? '?' + a.join('&') : '')); render(true); };
 Object.assign(ACTS, {
   watchtab: v => { WA.how = false; WA.menu = ''; WA.more = 50; waGo(WATCH_TABS.includes(v) ? v : 'all'); },
-  watchhow: () => { if (state.watchTab === 'all') { const h = document.getElementById('watchHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } return; } WA.how = !WA.how; render(true); },
+  watchhow: () => { if (state.watchTab === 'all' && document.querySelector('[data-how="watch"]')) { ACTS.howshow('watch'); return; } if (state.watchTab === 'all') { const h = document.getElementById('watchHow'); if (h) { h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.add('flash'); setTimeout(() => h.classList.remove('flash'), 1600); } return; } WA.how = !WA.how; render(true); },
   watchbarx: () => { WA.barOff = true; render(true); },
   watchsort: (v, el) => { WA.sort = el.value; render(true); },
   watchmore: () => { WA.more += 50; render(true); },

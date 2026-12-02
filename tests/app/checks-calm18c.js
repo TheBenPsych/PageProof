@@ -21,7 +21,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     tabs: [...document.querySelectorAll('.sx-hpivot .utabs button')].map(b => b.dataset.v), on: document.querySelector('.sx-hpivot .utabs button.on').dataset.v,
     count: +((document.querySelector('.sx-tabwarn') || {}).textContent || 0),
     btns: [...document.querySelectorAll('.sx-hpivot > .btn')].map(b => b.textContent.trim()),
-    bar: document.querySelector('#sxHealthBar b').textContent, barCls: document.getElementById('sxHealthBar').className, barBtns: document.querySelectorAll('#sxHealthBar .btn').length,
+    bar: document.querySelector('#sxHealthBar b').textContent, barCls: document.getElementById('sxHealthBar').className, barBtns: document.querySelectorAll('#sxHealthBar .btn').length, barRows: document.querySelectorAll('#sxHealthBar .sx-barrow').length,
     groups: [...document.querySelectorAll('.sx-cols .sx-group')].map(g => g.id + ':' + g.querySelectorAll('.sx-light').length),
     needy: document.querySelectorAll('.sx-light .sx-dot.warn, .sx-light .sx-dot.bad').length, rows: document.querySelectorAll('.sx-light').length, dots: document.querySelectorAll('.sx-light .sx-dot[aria-label]').length,
     signTitles: [...document.querySelectorAll('#sxHSign .sx-light .sx-tt > b')].map(b => b.textContent),
@@ -33,14 +33,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(n.tabs.join('|') === 'now|stats|space' && n.on === 'now', 'Three tabs: Right now, Stats, Space used');
   ok(n.btns.join('|') === 'Check again|Copy details for support', 'Check again and Copy details for support sit on the tab line');
   ok(n.count === n.needy && n.count > 0 && new RegExp('^' + n.count + ' thing').test(n.bar) && /warn|bad/.test(n.barCls), 'The tab count, the bar and the amber or red dots agree: ' + n.count + ' / ' + n.bar);
-  ok(n.barBtns >= 1 && n.barBtns <= 2, 'The bar offers at most two buttons for what needs you first');
+  ok(n.barBtns >= 1 && (n.count > 1 ? n.barRows === n.count : n.barBtns <= 2), 'The bar lists every problem on its own line with its own button (4.104): ' + n.barRows + ' rows, ' + n.barBtns + ' buttons');
   ok(n.groups.map(g => g.split(':')[0]).join('|') === 'sxHComputer|sxHSearching|sxHSites|sxHSign' && n.groups.every(g => +g.split(':')[1] >= 3) && n.cols === 2, 'Four groups in two columns: ' + n.groups.join(', '));
   ok(n.rows === n.dots && n.rows >= 17, 'Every light is a row with a dot that says its state in words too (' + n.rows + ')');
   ok(n.signTitles.includes('Facebook') && !n.signTitles.some(t => /^Signed in/.test(t)), 'Sign-ins are named by the site alone');
   ok(n.time && !n.timeOpen && n.old === 0, 'Where the time goes is folded away under Searching, and the old tiles are gone');
 
   // The menu dot matches.
-  ok(await page.evaluate(() => !!document.querySelector('#side a[href="#health"] .sx-navdot, nav a[href="#health"] .sx-navdot')), 'The menu shows the dot on Health');
+  ok(await page.evaluate(n => { const d = document.querySelector('#side a[href="#health"] .sx-navdot, nav a[href="#health"] .sx-navdot'); return !!d && d.textContent === String(n); }, n.count), 'The menu shows the number on Health (' + n.count + ')');
 
   // Copy details for support.
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});

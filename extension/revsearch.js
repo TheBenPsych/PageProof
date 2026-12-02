@@ -352,10 +352,11 @@ async function renderSetup(busy) {
   } });
   const start = h('section', { class: 'card nstart' }, go,
     h('p', { class: 'kmuted nwhy' + (why ? ' pg-why' : ''), text: why || 'About ' + (secs < 90 ? secs + ' seconds' : Math.round(secs / 60) + ' minutes') + ' for ' + plural(n, 'photo') + ' on ' + plural(nEng, 'site') + '. The results show right here.' }));
-  const how = h('section', { class: 'card nhow nhowstrip', 'aria-label': 'What happens when you press Search' }, h('h2', { class: 'kh2', text: 'What happens when you press Search' }),
+  const howCard = h('section', { class: 'card nhow nhowstrip', 'aria-label': 'What happens when you press Search' }, h('h2', { class: 'kh2', text: 'What happens when you press Search' }),
     h('div', { class: 'nsteps' }, [['tabs', '#005FB8', 'Small search tabs open', 'Out of your way, a few at a time with short pauses. They close by themselves when done.'], ['compare', '#8764B8', 'Each picture is checked', 'Every picture found is laid over yours, detail for detail.'], ['copies', '#0F7B0F', 'Copies go to Copies found', 'Same photo or Maybe, each with its % match.']]
       .map(([ic, c, b, t]) => h('div', { class: 'nstep' }, nsq(c, ic), kn1(b, t)))),
     h('a', { class: 'nhowlink', href: 'help.html?d=tutorial#16-search-many-pictures-at-once-reverse-image-search', target: '_blank', text: 'How this works' }));
+  const how = typeof ppHowDom === 'function' ? ppHowDom(howCard, 'newsearch', 'What happens when you press Search', ['Small search tabs open', 'Each picture is checked', 'Copies go to Copies found']) : howCard;   // page walk pick 7
   const KIND = { keep: 'Keep searching', fifty: 'Daily batch' };
   const recent = recentJobs.length ? h('section', { class: 'card nrecent', id: 'recentCard', 'aria-label': 'Recent searches' },
     h('h2', { class: 'kh2' }, 'Recent searches', h('a', { href: appUrl('searches'), onclick: e => goApp('searches', e), text: 'All searches ›' })),
