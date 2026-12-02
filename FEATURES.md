@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.110.0** (2 Dec 2026).
+Last updated: version **4.110.1** (2 Dec 2026).
 
 ---
 
@@ -570,3 +570,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.109.5 | 2 Dec | Fix: Site bar sits above its copies |
 | 4.109.6 | 2 Dec | Fix: Pinterest and Substack dropped from social media and every search |
 | 4.110 | 2 Dec | Search site changes spotted early (daily check, unreadable pages, problems folder) |
+| 4.110.1 | 2 Dec | Fix: Evidence reports save just the PDF (no timestamps zip) |
