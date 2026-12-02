@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.113.0** (2 Dec 2026).
+Last updated: version **4.113.1** (2 Dec 2026).
 
 ---
 
@@ -584,3 +584,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.112 | 2 Dec | Space used shows Saved searches; Breaking News re-runs a day Google skipped; faster Watching checks |
 | 4.112.1 | 2 Dec | Fix: Discovery date = the day the report is made |
 | 4.113 | 2 Dec | Rumble moves to Social media, grouped by channel |
+| 4.113.1 | 2 Dec | Fix: Client links open Copies found on New |
