@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.103.2** (1 Dec 2026).
+Last updated: version **4.104.0** (2 Dec 2026).
 
 ---
 
@@ -153,6 +153,11 @@ Last updated: version **4.103.2** (1 Dec 2026).
 - **Where each client sells.** A list of agencies and sites per client: copies there are Licensed by themselves (Undo works) and searches don't download their pictures. (4.98)
 - **Whole library check.** Every photo gets a fingerprint from the small preview inside it (64 KB read, never the whole photo), so every search also spots copies of your other photos ("Found while searching another photo", as a Maybe). On/off in Keep searching › Settings. (4.98)
 - **Client folders page.** Folders on the left, the open folder in the middle, Your clients on the right with the folder check. Says what gets searched, years can be left out, find any client by name or ID, "Can't find this folder" with Find it, nothing changes until Save changes. (4.103)
+- **Keep in touch.** Switch it on per client (or for picked clients in Clients and photos). A watched client whose newest work was published over 31 days ago (date in the file name, then the folder name) goes quiet: Home's "N clients have gone quiet" line with a chip per client, a Gone quiet tab and Newest work column in Clients and photos, and "Clients gone quiet" in the toolbar pop-up. (4.104)
+- **Keep in touch list.** "See who" opens a side panel: newest photo and its publish date, usual rhythm (shoot days, not photo counts), contact with Copy, last check-in, and Reached out (how, note, ask again in 30 days, ready message) or Snooze (2 weeks, until next month's check-in, a date, they're away, stop watching). Shared with the team through the team lists, never written to Drive. (4.104)
+- **Monthly check-in.** On the reminder day (Settings › General › Keep in touch) Home shows "<Month> check-in: N clients to reach out to" for a week. While you were away says when a quiet client sent new work (and how long after someone reached out) or went quiet. (4.104)
+- **Client rhythm.** Each watched client's page shows photos and shoot days published per month for the last 12 months, and a history card with check-ins and contact details. Optional: quiet after twice their usual gap. (4.104)
+- **More dates in file names.** Dates like 11302026, 20261130, 07.07.2020, 7-7-20 and 2020-07-07 are read (also for the damages check). Camera numbers and dates in the future are ignored. (4.104)
 
 ## 5. Review the copies found
 
@@ -535,3 +540,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.103 | 1 Dec | New Client folders page (find a client, what gets searched, Save changes) |
 | 4.103.1 | 1 Dec | Fix: Video play / pause works first time |
 | 4.103.2 | 1 Dec | Fix: Copies from one site all show |
+| 4.104 | 2 Dec | Keep in touch: quiet clients on Home, monthly check-in, rhythm per client |
