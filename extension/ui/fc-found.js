@@ -1093,7 +1093,15 @@ V.found = async () => {
     state.dView = pr.fcDView || 'side';
   }
   if (routeArg('open')) { const id = routeArg('open'), oc = FCD.copies.find(x => x.id === id); if (oc) switchTab(isSoc(oc) ? 'social' : 'web'); state.open = id; state.fFilter = 'All'; history.replaceState(null, '', '#found'); }
-  if (routeArg('client')) { state.fClient = routeArg('client'); state.fFilter = 'All'; history.replaceState(null, '', '#found'); }
+  // 4.112.2: a client link (Home board, client page, "N new", weekly summary) opens on New, so only the
+  // copies nobody has answered yet show. It goes to the tab (Websites / Social media) that has new ones.
+  if (routeArg('client')) {
+    const nm = routeArg('client'), newOn = t => FCD.copies.some(c => (t === 'social') === isSoc(c) && c.status === 'new' && (c.clientName || 'Client unknown') === nm && visible(c) && !ruleHidden(c));
+    if (routeArg('strong')) switchTab('web');
+    else if (!newOn(state.fTab) && newOn(state.fTab === 'web' ? 'social' : 'web')) switchTab(state.fTab === 'web' ? 'social' : 'web');
+    state.fClient = nm; state.fFilter = 'New';
+    if (!routeArg('strong')) history.replaceState(null, '', '#found');   // the strong line below still needs its part
+  }
   if (routeArg('filter')) { state.fFilter = routeArg('filter'); history.replaceState(null, '', '#found'); }
   if (routeArg('via')) { state.fVia = routeArg('via'); state.fFilter = 'All'; switchTab(state.fVia === 'credit' ? 'web' : state.fTab); history.replaceState(null, '', '#found'); }
   if (routeArg('strong')) { state.fStrong = true; state.fFilter = 'New'; switchTab('web'); history.replaceState(null, '', '#found'); }
