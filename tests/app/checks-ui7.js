@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   await page.goto(url('app.html#settings')); await page.waitForTimeout(1500);
   const s = await page.evaluate(() => ({
-    subs: [...document.querySelectorAll('.side .subs a')].map(a => a.textContent.trim()), groups: [...document.querySelectorAll('.sx-group h3')].map(x => x.textContent),
+    subs: [...document.querySelectorAll('.side .subs a')].map(a => [...a.childNodes].filter(n => !(n.classList && n.classList.contains('sx-navdot'))).map(n => n.textContent).join('').trim()), groups: [...document.querySelectorAll('.sx-group h3')].map(x => x.textContent),
     rows: document.querySelectorAll('.sx-page .sx-row').length, ticks: document.querySelectorAll('.sx-page input[type=checkbox]:not(.switch input)').length,
     switches: document.querySelectorAll('.sx-page .switch input').length, theme: !!document.querySelector('#themeSet [data-v="dark"]'),
   }));
