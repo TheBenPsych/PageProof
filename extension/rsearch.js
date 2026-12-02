@@ -56,20 +56,74 @@
     return false;
   }
 
+  // 4.110 (Ben, 2026-12-02): Google now hides each result behind a coded link
+  // (google.com/goto?url=<code>), and the website is not in the page any more. The background asks
+  // Google where each coded link of the results goes (without opening the website) and the
+  // link is given its real address, so the usual reading below works as before.
+  async function unGoto() {
+    if (engine !== 'google') return 0;
+    const isCoded = a => { try { const u = new URL(a.href); return /google\./.test(u.hostname) && (u.pathname === '/goto' || u.pathname === '/url') && !external(a.href); } catch (e) { return false; } };
+    const area = document.querySelector('#rso') || document.querySelector('#search') || document;
+    const as = [...area.querySelectorAll('a[href]')].filter(isCoded);
+    if (!as.length) return 0;
+    const urls = [...new Set(as.map(a => a.href))].slice(0, 90);
+    send({ type: 'rsStage', stage: 'results', more: true });          // this takes a few seconds: not a stuck tab
+    const map = (await send({ type: 'rsGoto', urls }).catch(() => null)) || {};
+    let n = 0;
+    for (const a of as) { const real = map[a.href]; if (real) { a.setAttribute('data-pp-coded', a.href); a.setAttribute('href', real); n++; } }
+    return n;
+  }
+
+  // 4.110: Google keeps each result's details in the page's own code: the page it is on, its
+  // title and the full-size picture with its size ({"2003":[null,id,pageUrl,title]} next to
+  // [0,id,[thumb,h,w],[picture,h,w]]). Each result box carries the same id (id="e-<id>").
+  // Read from there first: no extra requests to Google at all.
+  const unq = v => { try { return JSON.parse('"' + v + '"'); } catch (e) { return ''; } };
+  function googleData(exact) {
+    if (engine !== 'google') return [];
+    let code = '';
+    for (const sc of document.scripts) { const t = sc.textContent || ''; if (t.includes('"2003":[null,')) code += t + '\n'; }
+    if (!code) return [];
+    const S = '"((?:[^"\\\\]|\\\\.)*)"';
+    const R = new RegExp('\\[0,"([\\w-]+)",\\[' + S + ',(\\d+),(\\d+)\\],\\[' + S + ',(\\d+),(\\d+)\\][\\s\\S]{0,800}?"2003":\\[null,"[^"]*",' + S + ',' + S, 'g');
+    const byId = new Map();
+    for (const m of code.matchAll(R)) {
+      const url = external(unq(m[8]));
+      if (!url || byId.has(m[1])) continue;
+      const img = unq(m[5]), h = +m[6], w = +m[7];
+      byId.set(m[1], { url, title: clean(unq(m[9])), thumb: unq(m[2]), img: /^https?:/i.test(img) && !OWN.test(RS_HOST(img)) ? img : '', ...(w >= 50 && h >= 50 ? { w, h } : {}), exact });
+    }
+    // In the order the results are shown; any left over after them.
+    const out = [], seen = new Set();
+    for (const el of document.querySelectorAll('[id^="e-"]')) { const id = el.id.slice(2); if (byId.has(id) && !seen.has(id)) { seen.add(id); out.push(byId.get(id)); } }
+    for (const [id, l] of byId) if (!seen.has(id)) out.push(l);
+    return out;
+  }
+  // Google's results: from the page's own details first; otherwise the links themselves (coded
+  // links are first asked where they go).
+  async function googleLinks(exact) {
+    const fromData = googleData(exact);
+    if (!fromData.length) await unGoto();
+    const byUrl = new Map();
+    for (const l of fromData) if (!byUrl.has(l.url)) byUrl.set(l.url, l);      // the first (Google's best) of a page's pictures
+    for (const l of genericLinks(exact)) { const had = byUrl.get(l.url); if (!had) byUrl.set(l.url, l); else { if (!had.thumb && l.thumb) had.thumb = l.thumb; if (!had.title && l.title) had.title = l.title; } }
+    return [...byUrl.values()];
+  }
+
   // 4.106.3: what a Google page looked like when PageProof read no links off it, so the cause can be
   // told apart (blank page, a "Continue" page, or a changed layout). Counts and Google's own page
   // text only: never the photo, a site or a client.
   function googleDiag() {
     const all = [...document.querySelectorAll('a[href]')];
     const rso = document.querySelector('#rso'), srch = document.querySelector('#search');
-    let outside = 0, viaUrl = 0;
-    for (const a of all) { if (external(a.href)) outside++; if (/\/url\?/.test(a.getAttribute('href') || '')) viaUrl++; }
+    let outside = 0, viaUrl = 0, coded = 0;
+    for (const a of all) { if (external(a.href)) outside++; if (/\/url\?/.test(a.getAttribute('href') || '')) viaUrl++; if (/\/goto\?/.test(a.getAttribute('href') || '')) coded++; }
     const top = document.body ? clean(document.body.innerText).slice(0, 160) : '';
     let params = [];
     try { params = [...new URL(location.href).searchParams.keys()]; } catch (e) { /* none */ }
     return { at: Date.now(), path: location.pathname, udm: new URLSearchParams(location.search).get('udm') || '', params: params.join(','),
       rso: rso ? clean(rso.innerText).length : -1, search: srch ? clean(srch.innerText).length : -1,
-      links: all.length, outside, viaUrl, inRso: rso ? rso.querySelectorAll('a[href]').length : 0,
+      links: all.length, outside, viaUrl, coded, solved: document.querySelectorAll('a[data-pp-coded]').length, data: googleData(false).length, inRso: rso ? rso.querySelectorAll('a[href]').length : 0,
       pics: rso ? rso.querySelectorAll('img').length : document.querySelectorAll('img').length,
       clicky: document.querySelectorAll('[data-action-url], [data-lpage], [data-url]').length,
       frames: document.querySelectorAll('iframe').length, cont: /(^| )continue( |$)/i.test(top), top };
@@ -336,7 +390,7 @@
     if (engine === 'google') {
       const u = new URL(location.href);
       if (u.searchParams.get('udm') === '48') {
-        sessionStorage.setItem('ppGoogleExact', JSON.stringify(genericLinks(true)));
+        sessionStorage.setItem('ppGoogleExact', JSON.stringify(await googleLinks(true)));
         send({ type: 'rsStage', stage: 'results', more: true });
         location.replace(googleTab('26')); return;
       }
@@ -344,10 +398,11 @@
       try { exact = JSON.parse(sessionStorage.getItem('ppGoogleExact') || '[]'); } catch (e) { /* none */ }
       sessionStorage.removeItem('ppGoogleExact');
       // Visual matches can be long and mostly look-alikes: keep the top 60. The line-up check hides the different photos.
-      links = exact.concat(genericLinks(false).slice(0, 60));
+      links = exact.concat((await googleLinks(false)).slice(0, 60));
     }
     // Never on Bing: the rest of its page is look-alike photos and related pages, not matches.
-    if (!links.length && engine !== 'bing') links = genericLinks(true);
+    if (!links.length && engine === 'google') links = await googleLinks(true);
+    else if (!links.length && engine !== 'bing') links = genericLinks(true);
     const diag = engine === 'google' && !links.length ? googleDiag() : null;
     if (diag && googleBlank()) return send({ type: 'rsLimited', diag });
     // Drop duplicates and tiny junk.

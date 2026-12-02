@@ -1213,6 +1213,50 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   setTimeout(() => { try { sendResponse(true); } catch (e) { /* tab gone */ } }, Math.max(0, Math.min(5000, +msg.ms || 0)));
   return true;
 });
+// 4.110 (Ben, 2026-12-02): Google now hides every result behind a coded link
+// (google.com/goto?url=<code>), so the website a result points to is no longer in the page.
+// Each coded link is a plain redirect: the background asks Google for it, notes where the
+// redirect points (webRequest), and stops right there, so the website itself is never opened.
+// Only Google's own /goto and /url links, only for PageProof's search tabs and readers.
+const GOTO_WAIT = new Map(), GOTO_REQ = new Map();
+const GOTO_OK = u => { try { const x = new URL(u); return /(^|\.)google\.[a-z.]+$/.test(x.hostname) && (x.pathname === '/goto' || x.pathname === '/url'); } catch (e) { return false; } };
+const gotoKey = u => { try { return new URL(u).href; } catch (e) { return String(u); } };
+try {
+  api.webRequest.onBeforeRedirect.addListener(d => {
+    const key = GOTO_REQ.get(d.requestId) || gotoKey(d.url), done = GOTO_WAIT.get(key);
+    if (!done) return;
+    // Google may send it through another of its own links first: follow along to the website.
+    if (GOTO_OK(d.redirectUrl)) { GOTO_REQ.set(d.requestId, key); return; }
+    GOTO_REQ.delete(d.requestId);
+    done(d.redirectUrl);
+  }, { urls: ['*://*.google.com/goto*', '*://*.google.com/url*'] });
+} catch (e) { /* no webRequest here */ }
+function gotoOne(url) {
+  const key = gotoKey(url);
+  return new Promise(resolve => {
+    const ctrl = new AbortController();
+    let t = null;
+    const finish = v => { if (!GOTO_WAIT.has(key)) return; GOTO_WAIT.delete(key); clearTimeout(t); try { ctrl.abort(); } catch (e) { /* fine */ } resolve(v || ''); };
+    GOTO_WAIT.set(key, finish);
+    t = setTimeout(() => finish(''), 8000);
+    fetch(url, { credentials: 'include', redirect: 'follow', signal: ctrl.signal, cache: 'no-store' })
+      // No redirect seen: the answer may still be the address it ended on.
+      .then(r => finish(r && r.redirected && r.url && !GOTO_OK(r.url) ? r.url : ''))
+      .catch(() => finish(''));
+  });
+}
+async function gotoMany(urls) {
+  const list = [...new Set((urls || []).filter(GOTO_OK))].slice(0, 120), out = {};
+  let i = 0;
+  const worker = async () => { while (i < list.length) { const u = list[i++]; const real = await gotoOne(u); if (/^https?:/i.test(real) && !GOTO_OK(real)) out[u] = real; } };
+  await Promise.all([1, 2, 3, 4].map(worker));
+  return out;
+}
+api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'rsGoto' || sender.id !== api.runtime.id) return false;
+  gotoMany(msg.urls).then(sendResponse).catch(() => sendResponse({}));
+  return true;
+});
 // Messages from PageProof's own pages (never from websites).
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || sender.id !== api.runtime.id) return false;
