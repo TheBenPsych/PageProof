@@ -75,7 +75,7 @@ async function healthLights() {
 // Numbers and settings only. Never a photo's name, a client's name, a site or a folder path.
 async function supportDetails() {
   const t = async f => { const t0 = performance.now(); const r = await f(); return [Math.round(performance.now() - t0), r]; };
-  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed']);
+  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag']);
   const hw = await ppHardware(), k = await FC.keep();
   const [msPhotos, nPhotos] = await t(() => FC.DB.count('photos'));
   const [msCopies, copies] = await t(() => FC.allCopies());
@@ -112,6 +112,8 @@ async function supportDetails() {
     'Keep searching: ' + (k.on ? 'on' : 'off') + ', pace ' + k.pace + ', hours ' + (k.hours === 'all' ? 'all day' : (k.from ?? 8) + ' to ' + (k.to ?? 18) + (k.weekdays !== false ? ' weekdays' : '')) + ', ' + k.perDay + ' a day' + (k.fiftyAuto ? ' starting by itself at ' + k.fiftyTime : ''),
     'Today: ' + (st.fcToday && st.fcToday.day === new Date().toDateString() ? st.fcToday.searched + ' photos searched, ' + st.fcToday.found + ' new copies' : 'nothing searched yet'),
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()) })).join('; '), '',
+    'Google pages with no links read off them (last few)',
+    ...((st.fcEngineDiag || []).length ? st.fcEngineDiag.map(d => '  ' + new Date(d.at).toLocaleString() + ' ' + d.kind + ': ' + JSON.stringify({ path: d.path, udm: d.udm, params: d.params, rsoText: d.rso, searchText: d.search, links: d.links, outside: d.outside, viaUrl: d.viaUrl, inRso: d.inRso, pics: d.pics, clicky: d.clicky, frames: d.frames, cont: d.cont, top: d.top })) : ['  None.']), '',
     'Where the time goes (last 7 days, average each)',
     ...(await (async () => { const t = await timeSums(); if (!t) return ['  Nothing measured yet.']; return [
       '  Fast checker (WebAssembly): ' + (t.fast == null ? 'not known' : t.fast ? 'on' : 'off'),

@@ -56,6 +56,33 @@
     return false;
   }
 
+  // 4.106.3: what a Google page looked like when PageProof read no links off it, so the cause can be
+  // told apart (blank page, a "Continue" page, or a changed layout). Counts and Google's own page
+  // text only: never the photo, a site or a client.
+  function googleDiag() {
+    const all = [...document.querySelectorAll('a[href]')];
+    const rso = document.querySelector('#rso'), srch = document.querySelector('#search');
+    let outside = 0, viaUrl = 0;
+    for (const a of all) { if (external(a.href)) outside++; if (/\/url\?/.test(a.getAttribute('href') || '')) viaUrl++; }
+    const top = document.body ? clean(document.body.innerText).slice(0, 160) : '';
+    let params = [];
+    try { params = [...new URL(location.href).searchParams.keys()]; } catch (e) { /* none */ }
+    return { at: Date.now(), path: location.pathname, udm: new URLSearchParams(location.search).get('udm') || '', params: params.join(','),
+      rso: rso ? clean(rso.innerText).length : -1, search: srch ? clean(srch.innerText).length : -1,
+      links: all.length, outside, viaUrl, inRso: rso ? rso.querySelectorAll('a[href]').length : 0,
+      pics: rso ? rso.querySelectorAll('img').length : document.querySelectorAll('img').length,
+      clicky: document.querySelectorAll('[data-action-url], [data-lpage], [data-url]').length,
+      frames: document.querySelectorAll('iframe').length, cont: /(^| )continue( |$)/i.test(top), top };
+  }
+  // 4.106.3: go to Google's Exact or Visual matches through Google's own tab link (it carries
+  // whatever Google needs), and only build the address by hand when there is no such link.
+  function googleTab(udm) {
+    for (const a of document.querySelectorAll('a[href*="udm=' + udm + '"]')) {
+      try { const u = new URL(a.href); if (/google\./.test(u.hostname) && u.pathname === '/search' && u.searchParams.get('udm') === udm) return u.href; } catch (e) { /* not an address */ }
+    }
+    const u = new URL(location.href); u.searchParams.set('udm', udm); return u.href;
+  }
+
   // ---------- handing the picture over ----------
   async function pictureFile(pic) {
     const blob = await (await fetch(pic.dataUrl)).blob();
@@ -311,7 +338,7 @@
       if (u.searchParams.get('udm') === '48') {
         sessionStorage.setItem('ppGoogleExact', JSON.stringify(genericLinks(true)));
         send({ type: 'rsStage', stage: 'results', more: true });
-        u.searchParams.set('udm', '26'); location.replace(u.href); return;
+        location.replace(googleTab('26')); return;
       }
       let exact = [];
       try { exact = JSON.parse(sessionStorage.getItem('ppGoogleExact') || '[]'); } catch (e) { /* none */ }
@@ -321,11 +348,12 @@
     }
     // Never on Bing: the rest of its page is look-alike photos and related pages, not matches.
     if (!links.length && engine !== 'bing') links = genericLinks(true);
-    if (!links.length && googleBlank()) return send({ type: 'rsLimited' });
+    const diag = engine === 'google' && !links.length ? googleDiag() : null;
+    if (diag && googleBlank()) return send({ type: 'rsLimited', diag });
     // Drop duplicates and tiny junk.
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);
-    await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk() });
+    await send({ type: 'rsResults', links, pageUrl: location.href, pageOk: engine === 'bing' && bingPageOk(), diag });
   }
 
   // ---------- which step are we on? ----------
@@ -339,8 +367,7 @@
       const udm = u.searchParams.get('udm');
       const haveExact = sessionStorage.getItem('ppGoogleExact') !== null;
       if (udm === '48' || (udm === '26' && haveExact)) return 'read';
-      u.searchParams.set('udm', haveExact ? '26' : '48');
-      location.replace(u.href); return 'moved';
+      location.replace(googleTab(haveExact ? '26' : '48')); return 'moved';
     }
     if (engine === 'yandex') {
       if (!u.searchParams.get('cbir_id')) return 'wait';
