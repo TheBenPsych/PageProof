@@ -1153,13 +1153,15 @@ V.found = async () => {
         shown += cs.length;
         continue;
       }
-      for (const c of (wide ? cs : cs.slice(0, 1))) { if (shown >= state.more) break; body += copyRow(c); list.push(c.id); shown++; }
+      // Ben (2026-12-02): the site/account bar (Fold + All stolen / All licensed / Remove all) is the
+      // group's header, so it sits ABOVE its copies, not under them.
       if (cs.length > 1) {
         const fresh = cs.filter(x => x.status === 'new').map(x => x.id);
-        if (!wide) shown += cs.length - 1;
-        body += `<div class="morerow" data-act="gtoggle" data-v="${esc(mk)}" role="button" tabindex="0" aria-expanded="${wide}"><span class="caret${wide ? ' on' : ''}">▸</span><b>${wide ? 'Fold the copies from ' + esc(b) : (cs.length - 1) + ' more from ' + esc(b)}</b>
+        body += `<div class="morerow" data-act="gtoggle" data-v="${esc(mk)}" role="button" tabindex="0" aria-expanded="${wide}"><span class="caret${wide ? ' on' : ''}">▸</span><b>${wide ? 'Fold the copies from ' + esc(b) : 'Show ' + (cs.length - 1) + ' more from ' + esc(b)}</b>
           ${fresh.length > 1 ? `<span class="acts"><button class="btn sm stolen" data-act="siteall" data-v="stolen\n${esc(fresh.join('\n'))}">All ${fresh.length} stolen</button><button class="btn sm licensed" data-act="siteall" data-v="licensed\n${esc(fresh.join('\n'))}">All licensed</button><button class="btn sm" data-act="siteall" data-v="removed\n${esc(fresh.join('\n'))}">Remove all</button></span>` : ''}</div>`;
       }
+      for (const c of (wide ? cs : cs.slice(0, 1))) { if (shown >= state.more) break; body += copyRow(c); list.push(c.id); shown++; }
+      if (!wide && cs.length > 1) shown += cs.length - 1;
     }
     body += '</div>';
   }

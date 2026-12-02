@@ -116,8 +116,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify({ rows: fold.rows, more: fold.more.slice(0, 80) }));
   // Ben (2026-12-01): normal matches never fold by themselves; the bar folds them on a click.
   ok(fold.rows === 6 && /Fold the copies from bigblog/i.test(fold.more), 'Six copies on one site all show, with one bar to fold or answer them');
+  // Ben (2026-12-02): the bar is the group's header, above its copies, not under them.
+  ok(await page.evaluate(ids => { const bar = document.querySelector('.morerow'), rows = ids.map(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).filter(Boolean); return !!bar && rows.length > 0 && rows.every(r => bar.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING); }, fold.ids), 'The site bar (Fold, All stolen, All licensed, Remove all) sits above its copies');
   const fc = await page.evaluate(async ids => { const n = () => ids.filter(id => document.querySelector('.crow[data-v="' + CSS.escape(id) + '"]')).length; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); const a = n(), t = document.querySelector('.morerow').textContent; document.querySelector('.morerow').click(); await new Promise(r => setTimeout(r, 500)); return a + ' / ' + t.replace(/[\s▸]+/g, ' ').trim().slice(0, 40) + ' / ' + n(); }, fold.ids);
-  ok(/^1 \/ 5 more from bigblog.* \/ 6$/.test(fc), 'A click on the bar folds them to one row, a second click opens them again (' + fc + ')');
+  ok(/^1 \/ Show 5 more from bigblog.* \/ 6$/.test(fc), 'A click on the bar folds them to one row, a second click opens them again (' + fc + ')');
   await shot('found-fold');
   await page.click('.morerow [data-act="siteall"][data-v^="stolen"]'); await page.waitForTimeout(1200);
   const fs = await page.evaluate(async ids => (await Promise.all(ids.map(i => FC.DB.get('copies', i)))).map(c => c.status), fold.ids);
