@@ -1,0 +1,6 @@
+type: new
+title: Copies whose page is gone or never showed the photo are weeded out
+news: When a search site gives a picture that lives on another website (like a news site's own picture next to a copycat page), PageProof now reads the copycat page once and keeps the copy only if the photo is really on it. "Page not found" pages are thrown out. Copies already in New are checked once the same way: a gone page gets a grey Page gone tag and is hidden with the spam blogs, and a page that never showed the photo moves to Removed (Stolen copies are never touched). Four more free bad-site lists tag adult, dangerous (scam, phishing, malware) and gambling or dating sites.
+timeline: Gone pages and pages without the photo weeded out; adult, dangerous and gambling site lists
+feature 4: **Their page must show the photo.** When the picture lives on another website, the copy's page is read once and kept only if the photo is on it; "Page not found" pages are thrown out (Page gone tag for older copies).
+feature 5: **More bad-site lists.** Adult (Block List Project, HaGeZi), dangerous sites (HaGeZi Threat Intelligence) and gambling or dating sites (UT1 Toulouse) get red tags and count as Suspicious sites.
