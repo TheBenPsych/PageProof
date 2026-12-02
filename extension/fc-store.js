@@ -1472,6 +1472,9 @@ const FC = (() => {
     // Stopped by hand ("Stop searching this photo", the team lead 4.52): never searched by Keep searching or
     // Daily batch until someone turns it back on. Its copies found so far stay.
     if (p.stopped) return { tier: 7, due: false, stopped: true };
+    // Breaking News (2026-12-02): a news photo saved from Copies found › Breaking News with
+    // "Search these photos for copies first" goes next once it is in Drive, before its first search.
+    if (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())) return { tier: 0, due: true, fresh: true, bn: true };
     const since = ageDays(p.lastSearched);
     if (p.retry) return { tier: 0, due: true };                       // "Try again" on the Skipped photos page
     // A photo that could not be opened is tried again every 3 months (never, if it is a kind
@@ -1496,7 +1499,7 @@ const FC = (() => {
     if (client && client.priority) return { tier: 1, due: due || (since > 7 && age <= 3) };
     return { tier: age <= 3 ? 2 : 4, due };
   }
-  let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set();
+  let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set(), BN_SOON = new Set();
   // quiet = only this page's list (a photo was just searched: the Keep searching window skips it
   // anyway). Otherwise every page rebuilds its list (flags, clients or folders changed).
   function queueDirty(quiet) { QUEUE = null; if (!quiet) api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {}); }
@@ -1507,6 +1510,7 @@ const FC = (() => {
   const cantSearch = p => isPool(p.name) || !!p.unreadable;
   async function buildQueue() {
     const t0 = Date.now();
+    try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const photos = await DB.all('photos');
     const out = [], fresh = new Map(), waitBurst = [], quicked = new Set();

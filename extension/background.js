@@ -750,7 +750,7 @@ async function captureUrl(url, near, src) {
 // marking a copy Stolen never captures by itself. The page opens, is captured, and the capture page
 // saves the pack by itself (auto) unless the page looks wrong; then it stays open and the queue stops
 // and asks. The site's tab is closed after the capture so a long queue doesn't fill the window.
-async function captureQueued(url, near, auto) {
+async function captureQueued(url, near, auto, quick) {
   if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: 'Only web pages (http or https) can be captured.' };
   if (busy) return { ok: false, error: 'Another capture is already running. Wait for it to finish, then press Start again.' };
   const opts = { url, active: true };
@@ -765,7 +765,7 @@ async function captureQueued(url, near, auto) {
   await sleep(1500);
   busy = true; stopRequested = false;
   try {
-    await capture(await api.tabs.get(tab.id), auto, 'stolen');
+    await capture(await api.tabs.get(tab.id), auto, quick ? 'link' : 'stolen', quick);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: String((err && err.message) || err) };
@@ -1149,15 +1149,46 @@ if (api.alarms) {
     }
   });
 }
+// Breaking News every morning (2026-12-02): at the time picked, the open PageProof page searches
+// yesterday; with none open, one opens in the background (app.html#bn?auto=1) and does it.
+async function bnSchedule() {
+  if (!api.alarms) return;
+  await api.alarms.clear('bnMorning');
+  const b = (await api.storage.local.get('bnAuto')).bnAuto;
+  if (!b || !b.on) return;
+  const [hh, mm] = String(b.time || '07:00').split(':').map(Number);
+  const when = new Date(); when.setHours(hh || 0, mm || 0, 0, 0);
+  if (when.getTime() <= Date.now()) when.setDate(when.getDate() + 1);
+  api.alarms.create('bnMorning', { when: when.getTime(), periodInMinutes: 1440 });
+}
+async function bnMorning() {
+  const pages = await api.tabs.query({ url: api.runtime.getURL('app.html') + '*' }).catch(() => []);
+  if (pages.length) { api.runtime.sendMessage({ type: 'bnAutoRun' }).catch(() => {}); return; }
+  if (!(await normalWindows()).length) return;
+  await api.tabs.create({ url: api.runtime.getURL('app.html#bn?auto=1'), active: false, pinned: false });
+}
+// A news photo as a data address, for the portal fill box (it cannot download other sites' pictures).
+async function bnPicData(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: 'not a web picture' };
+  const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!r.ok) return { ok: false, error: 'the site answered ' + r.status };
+  const b = await r.blob();
+  if (b.size > 15e6) return { ok: false, error: 'too big' };
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { ok: true, type: b.type || 'image/jpeg', data: btoa(bin) };
+}
+if (api.alarms) api.alarms.onAlarm.addListener(a => { if (a.name === 'bnMorning') bnMorning().catch(e => console.warn('PageProof Breaking News:', e)); });
 api.storage.onChanged.addListener(ch => {
+  if (ch.bnAuto) bnSchedule();
   if (ch.fcKeep) { fiftySchedule(); driveNudge(false); }
   if (ch.fcNeedsAllow) newBadge();
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); keepAlive(false); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); bnSchedule(); keepAlive(false); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
-  fiftySchedule(); newBadge();
+  fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
   if (d.reason === 'install') api.tabs.create({ url: api.runtime.getURL('app.html#setup') });
   // 4.13.1: PageProof no longer asks GitHub for new versions (hands updates out himself). Forget the old notes.
@@ -1193,6 +1224,13 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     fcBgStart: async () => { await keepAlive(false, true); return { ok: true }; },
     fcKeepStop: async () => ({ ok: true }),   // the window closes itself when Keep searching is turned off
     fcFiftyAlarm: async () => { await fiftySchedule(); return { ok: true }; },
+    // Breaking News (2026-12-02): a quick PDF of an article, saved under Downloads › PageProof ›
+    // Breaking News (the viewer checks the path), and a news photo for the portal fill box.
+    bnProof: () => /^PageProof\/Breaking News\/[^]*\.pdf$/.test(String(msg.path || '')) && !String(msg.path).includes('..')
+      ? captureQueued(msg.url, sender.tab, { bnpath: String(msg.path).slice(0, 240) }, true)
+      : Promise.resolve({ ok: false, error: 'not a Breaking News file name' }),
+    bnPic: () => bnPicData(msg.url),
+    bnMorningAlarm: async () => { await bnSchedule(); return { ok: true }; },
   };
   const job = jobs[msg.type];
   if (!job) return false;

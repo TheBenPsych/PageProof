@@ -739,15 +739,19 @@ async function start() {
 // Quick PDF: save the PDF into Downloads › PageProof › Quick PDFs, say where it went, and clear the
 // capture from the browser (it never goes into the capture log or the Evidence library).
 async function quickDone(rec, pdf, base, notes) {
-  const name = base + '.pdf';
+  // Breaking News proof PDFs (2026-12-02) come with their own place and name, and close by themselves.
+  const bp = String(params.get('bnpath') || '');
+  const bn = /^PageProof\/Breaking News\/[^]*\.pdf$/.test(bp) && !bp.includes('..');
+  const name = bn ? bp.split('/').pop() : base + '.pdf';
   let saved = '', dl = null;
   try {
     if (!api.downloads) throw new Error('no downloads');
     const href = URL.createObjectURL(pdf);
-    dl = await api.downloads.download({ url: href, filename: 'PageProof/Quick PDFs/' + name, saveAs: false, conflictAction: 'uniquify' });
+    dl = await api.downloads.download({ url: href, filename: bn ? bp : 'PageProof/Quick PDFs/' + name, saveAs: false, conflictAction: 'uniquify' });
     setTimeout(() => URL.revokeObjectURL(href), 120000);
-    saved = 'Downloads › PageProof › Quick PDFs';
+    saved = bn ? 'Downloads › ' + bp.split('/').slice(0, -1).join(' › ') : 'Downloads › PageProof › Quick PDFs';
   } catch (e) { download(pdf, name); saved = 'your Downloads folder'; }
+  if (bn && dl != null) { try { await PP_DB.del(rec.id); } catch (e) { /* tidied later */ } setTimeout(() => window.close(), 2500); }
   $('qWhere').textContent = name + ' is in ' + saved + '.';
   $('quickBox').hidden = false;
   const show = $('qShow');

@@ -1,0 +1,572 @@
+// Copies found › Breaking News (Ben's picks, 2026-12-02). Tabs: the day (yesterday by default),
+// Clients, Portal rows, Past days and Stats. The searching is PP_NEWS in pp-news.js.
+const BN_TABS = ['day', 'clients', 'rows', 'past', 'stats'];
+const BNS = { rowsShow: 'ready', clientQ: '', month: '', how: false, pick: null };
+const BNI = (() => {
+  const s = (p, z = 16) => `<svg viewBox="0 0 16 16" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  return {
+    news: s('<rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M4.5 5.5h4v3h-4zM10.5 5.5h1.5M10.5 8h1.5M4.5 11h7.5"/>'),
+    cal: s('<rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/>'),
+    down: s('<path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>'),
+    copy: s('<rect x="2" y="4.5" width="8" height="9" rx="1"/><path d="M5 4.5V3a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3"/>', 14),
+    play: s('<path d="M5 3.2v9.6L12.6 8z"/>'),
+    stop: s('<rect x="4" y="4" width="8" height="8" rx="1"/>'),
+    x: s('<path d="M4 4l8 8M12 4l-8 8"/>', 14),
+    plus: s('<path d="M8 3v10M3 8h10"/>'),
+    check: s('<path d="m3 8.5 3.2 3L13 4.5"/>'),
+    ext: s('<path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5V13a.5.5 0 0 1-.5.5h-8.5a.5.5 0 0 1-.5-.5V4.5a.5.5 0 0 1 .5-.5H7"/>', 14),
+    fill: s('<path d="M2.5 3.5h11v9h-11z"/><path d="M5 6.5h6M5 9.5h3.5"/><path d="m10.5 9.5 1.2 1.2 2.3-2.4"/>'),
+    file: s('<path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3"/>'),
+  };
+})();
+const bnLong = day => PP_NEWS.dayOf(day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+const bnShort = day => PP_NEWS.dayOf(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const bnDayName = day => day === PP_NEWS.yesterday() ? 'Yesterday' : day === PP_NEWS.dayStr(new Date()) ? 'Today' : bnShort(day);
+const bnGo = (tab, extra = {}) => {
+  const a = []; if (tab && tab !== 'day') a.push('tab=' + tab);
+  for (const [k, v] of Object.entries(extra)) if (v) a.push(k + '=' + encodeURIComponent(v));
+  history.replaceState(null, '', '#bn' + (a.length ? '?' + a.join('&') : '')); render(true);
+};
+const BN_TAG = { new: ['new', 'New Image Found'], pool: ['pool', 'New Image-Pool'], rec: ['rec', 'Recycled Registered'], recn: ['rec', 'Recycled Not Registered'], none: ['none', 'No Image Found'] };
+const bnTag = s => `<span class="bntag ${BN_TAG[s][0]}">${BN_TAG[s][1]}</span>`;
+const bnHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const bnPic = (src, cls = '') => `<img class="${cls}" src="${safeUrl(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+// An article's statuses, as its portal row will have them.
+const bnArtStat = a => [...new Set(a.pics.filter(p => p.status !== 'no').map(p => p.status === 'rec' ? (p.hint && p.hint.reg === false ? 'recn' : 'rec') : p.status))];
+// What the person already did on the portal side (the fill box writes it while the portal is open).
+async function bnMergeFill() {
+  const f = (await api.storage.local.get('bnFillDone').catch(() => ({}))).bnFillDone;
+  if (!f || !Object.keys(f).length) return;
+  for (const [k, v] of Object.entries(f)) { const [day, ...rest] = k.split('#'); await PP_NEWS.markEntered(day, rest.join('#'), v !== 0); }
+  await api.storage.local.remove('bnFillDone');
+}
+
+// ---------------------------------------------------------------- the live card
+function bnRunCard(r) {
+  if (!r) return '';
+  const done = !!r.end;
+  if (!done) {
+    const f = r.step === 'read' ? 0.3 + 0.7 * (r.total ? r.read / r.total : 0) : 0.3 * (r.gTotal ? r.gDone / r.gTotal : 0);
+    const pct = Math.max(3, Math.round(f * 100));
+    return `<section class="card bnrun" id="bnLive" aria-label="Searching now"><div class="bnring">${kRing2(f, 96, 9, pct + '%', pct + '% done')}</div>
+      <div class="bnrm"><span class="klive"><span class="kpulse2"></span>${r.stop ? 'Stopping…' : 'Searching now'}${r.by === 'auto' ? ' · started by itself' : ''}</span>
+        <h2>Searching ${esc(bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
+        <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google and each site's own list)</span>
+          <span>${r.step === 'read' ? '●' : '○'} <b>Read the articles</b> ${r.read} of ${r.total} · ${plural(r.found, 'credited photo')} so far</span></div>
+        ${r.now ? `<div class="bnnow mono">${esc(r.now)}</div>` : ''}</div>
+      <button class="btn kbtn" data-act="bnstop"${r.stop ? ' disabled' : ''}>${BNI.stop}${r.stop ? 'Stopping…' : 'Stop'}</button></section>`;
+  }
+  return '';
+}
+let BN_T = null;
+function bnWatch() {
+  clearInterval(BN_T);
+  BN_T = setInterval(async () => {
+    if (state.shown !== 'bn') { clearInterval(BN_T); return; }
+    const r = PP_NEWS.live() || await PP_NEWS.runInfo();
+    const el = document.getElementById('bnRunBox');
+    if (el && r && !r.end) el.innerHTML = bnRunCard(r);
+    if (!r || r.end) { clearInterval(BN_T); render(true); }
+  }, 1000);
+}
+function bnDoneCard(d, cls) {
+  if (!d) return '';
+  const names = Object.keys(d.clients || {});
+  const arts = names.reduce((a, n) => a + (d.clients[n].arts || []).filter(x => !x.known).length, 0);
+  const pics = names.reduce((a, n) => a + (d.clients[n].arts || []).filter(x => !x.known).reduce((b, x) => b + x.pics.length, 0), 0);
+  const empty = names.filter(n => !(d.clients[n].arts || []).length).length;
+  const mins = Math.max(1, Math.round((d.ms || 0) / 60000));
+  const when = d.end ? new Date(d.end) : null;
+  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.' : d.robot ? 'Google asked for a robot check, so it rests for an hour. The news sites\' own lists were still read. PageProof never tries to get past a robot check.' : '';
+  return `<section class="card bnrun done" aria-label="Search finished">${kSq(d.stopped ? KC.amber : KC.green, d.stopped ? BNI.stop : BNI.check, 48)}
+    <div class="bnrm"><h2>${esc(bnLong(d.day))} ${d.stopped ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
+      <div class="bnsteps"><span>${d.by === 'auto' ? 'Ran by itself' : 'Searched'}${when ? ' at <b>' + esc(kClock(when)) + '</b>' + (when.toDateString() !== new Date().toDateString() ? ' on ' + esc(when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') : ''}, took <b>${plural(mins, 'min')}</b></span>
+        <span><b>${arts}</b> ${arts === 1 ? 'article' : 'articles'} with their credit</span><span><b>${pics}</b> credited ${pics === 1 ? 'photo' : 'photos'}</span>
+        ${(d.left || []).length ? `<span><b>${d.left.length}</b> left out: published on another day</span>` : ''}${empty ? `<span><b>${empty}</b> had nothing: No Image Found rows ready</span>` : ''}</div>
+      ${note ? `<p class="kmuted" style="margin:6px 0 0">${esc(note)}</p>` : ''}</div>
+    <button class="btn kbtn" data-act="bnsearch" data-v="${esc(d.day)}">${KI.search}Search again</button></section>`;
+}
+
+// ---------------------------------------------------------------- the day tab
+function bnDayTable(d, cls, openKey) {
+  const names = Object.keys(d.clients || {}).sort((a, b) => a.localeCompare(b));
+  const rows = PP_NEWS.rowsOf(d, cls);
+  const entered = new Set(rows.filter(r => r.entered).map(r => r.key));
+  let h = '';
+  for (const n of names) {
+    const x = d.clients[n], arts = x.arts || [];
+    const ps = arts.reduce((a, b) => a + b.pics.length, 0);
+    h += `<tr class="bncl"><td colspan="4" class="bnclh">${kAv(n)}<b>${esc(n)}</b><span class="kfaint">${esc((x.sites || []).join(', '))} · ${arts.length ? plural(arts.length, 'article') + ' · ' + plural(ps, 'photo') : 'nothing with their credit'}</span>
+      ${(x.sugg || []).length ? `<span class="bnsugtag" title="${esc(x.sugg.join(' · '))}">New credit wording seen</span>` : ''}</td></tr>`;
+    for (const a of arts) {
+      const st = bnArtStat(a), key = n + '|' + a.key, sel = openKey === key;
+      const portal = a.known ? '<span class="bntag done" title="Already entered in the portal (from its export)">In the portal</span>' : entered.has(key) ? '<span class="bntag done">✓ Entered</span>' : a.status === 'look' ? '<span class="bntag none">To look at</span>' : '<span class="bntag none">To enter</span>';
+      h += `<tr class="bnart${sel ? ' sel' : ''}${a.status === 'skip' ? ' skip' : ''}" data-act="bnopen" data-v="${esc(key)}" tabindex="0"><td class="bnu"><span class="u">${esc(a.url)}</span><small>${esc(a.title)}</small></td>
+        <td><span class="bnmini" title="${plural(a.pics.length, 'picture')}">${a.pics.slice(0, 2).map(p => bnPic(p.img)).join('')}${a.pics.length > 2 ? `<b class="kfaint">+${a.pics.length - 2}</b>` : ''}</span></td>
+        <td>${a.status === 'skip' ? '<span class="bntag none">Not hers</span>' : st.length ? st.map(bnTag).join('') : '<span class="bntag none">No photo kept</span>'}${a.via && a.via.length === 1 && a.via[0] === 'list' ? '<span class="bnvia" title="Google did not list this one. It came from the site\'s own list of the day.">site list</span>' : ''}</td><td>${portal}</td></tr>`;
+    }
+    if (!arts.length) h += `<tr class="bnnone"><td class="kfaint" colspan="2">No articles with their credit on ${esc(bnShort(d.day))}</td><td>${bnTag('none')}</td><td>${entered.has(n + '|none') ? '<span class="bntag done">✓ Entered</span>' : '<span class="bntag none">To enter</span>'}</td></tr>`;
+  }
+  return `<section class="card bntbl bnarts" aria-label="Articles"><table><colgroup><col><col style="width:116px"><col style="width:168px"><col style="width:140px"></colgroup><thead><tr><th>Article (URL Found)</th><th>Their photos</th><th>Found from URL</th><th>Portal</th></tr></thead><tbody>${h}</tbody></table>
+    ${(d.left || []).length ? `<details class="bnleft"><summary>${plural(d.left.length, 'article')} left out: published on another day</summary>${d.left.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a> <span class="kfaint">published ${esc(bnShort(l.pub))} · ${esc(l.clients.join(', '))}</span></div>`).join('')}</details>` : ''}</section>`;
+}
+async function bnSide(day, cls, d) {
+  const R = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
+  const gRest = (R.google || 0) > Date.now();
+  const sites = [...new Set(cls.filter(c => c.on).flatMap(c => c.sites))];
+  const c = await PP_NEWS.cfg();
+  const miss = await PP_NEWS.missing();
+  const days = [];
+  for (let i = 7; i >= 1; i--) { const dd = PP_NEWS.dayStr(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - i)); const x = await PP_NEWS.getDay(dd); days.push([dd, x && x.done ? 'ok' : miss.includes(dd) ? 'miss' : 'off']); }
+  const rows = d ? PP_NEWS.rowsOf(d, cls) : [];
+  const ent = rows.filter(r => r.entered).length, none = rows.filter(r => r.statuses[0] === 'none').length;
+  return `<div class="kstack">
+    <section class="card bnside" aria-label="Where it looks"><div class="kh2">Where it looks</div><p class="kmuted">Two ways in, so an article one of them misses still turns up.</p>
+      <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" site:${esc(sites[0] || 'their news site')}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(R.google)) : 'Working'}</span></div>
+      <div class="ksr">${kSq(KC.blue, BNI.news, 36)}<span class="kn1"><b>Each news site's own list of the day</b><span>${sites.length ? esc(sites.join(', ')) : 'Add news sites on the Clients tab'}. Free, no robot checks.</span></span><span class="cst ok">Working</span></div>
+      <div class="ksr">${kSq(KC.grey, BNI.cal, 36)}<span class="kn1"><b>${c.auto ? 'Every morning at ' + esc(bnTime(c.time)) : 'Every morning is off'}</b><span>${c.auto ? 'Searches yesterday for every client that is on, while a PageProof page is open or the browser is running' : 'Turn it on in Past days'}</span></span></div></section>
+    <section class="card bnside" aria-label="Last 7 days"><div class="kh2">Last 7 days</div><p class="kmuted">A day nobody searched stays yellow until it is done.</p>
+      <div class="bndays">${days.map(([dd, k]) => `<button class="bnday ${k}${dd === day ? ' now' : ''}" data-act="bnday" data-v="${dd}">${esc(PP_NEWS.dayOf(dd).toLocaleDateString(undefined, { weekday: 'short' }))}<b>${PP_NEWS.dayOf(dd).getDate()}</b><i>${k === 'ok' ? '✓ done' : k === 'miss' ? 'to do' : 'not due'}</i></button>`).join('')}</div>
+      ${miss.length ? `<div class="bncatch"><button class="btn primary kbtn" data-act="bnsearch" data-v="${miss[0]}">Catch up ${esc(bnShort(miss[0]))}</button><span class="kfaint">${plural(miss.length, 'day')} not searched</span></div>` : ''}</section>
+    ${d ? `<section class="card bnside" aria-label="Portal rows"><div class="kh2">Portal rows for ${esc(bnShort(day))} <span class="kfaint">${plural(rows.length, 'row')}</span></div>
+      <div class="bnkv"><span>Entered in the portal</span><b>${ent}</b></div><div class="bnkv"><span>Ready, still to enter</span><b>${rows.length - ent}</b></div><div class="bnkv"><span>No Image Found rows among them</span><b>${none}</b></div>
+      <div class="bnbtns"><button class="btn primary kbtn" data-act="bntab" data-v="rows">Open Portal rows</button></div></section>` : ''}</div>`;
+}
+const bnTime = t => { const [h, m] = String(t || '07:00').split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+
+// ---------------------------------------------------------------- the article panel
+function bnPanel(d, key) {
+  const [n, ...rest] = key.split('|'), k = rest.join('|');
+  const x = d.clients[n]; if (!x) return '';
+  const a = (x.arts || []).find(y => y.key === k); if (!a) return '';
+  const kept = a.pics.filter(p => p.status !== 'no');
+  const pub = a.pub ? (a.pub === d.day ? `<span class="bnfact ok">✓ Published ${esc(bnLong(a.pub))}</span>` : `<span class="bnfact warn">Published ${esc(bnLong(a.pub))}</span>`) : '<span class="bnfact">No published date on the page</span>';
+  const via = a.via.includes('google') && a.via.includes('list') ? 'Found by Google and the site\'s list' : a.via.includes('google') ? 'Found by Google' : 'Found only by the site\'s own list';
+  const mark = (cap, words) => { let h = esc(cap); for (const w of words.sort((p, q) => q.length - p.length)) h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); return h; };
+  const cl = (BNS.cls || []).find(c => c.name === n) || { words: [n] };
+  const seg = (i, st) => `<div class="wseg kseg bnseg" role="group" aria-label="What is this photo">${[['new', 'New', 'N'], ['pool', 'Pool', 'P'], ['rec', 'Recycled', 'R'], ['no', 'Not hers', 'X']].map(([v, l]) => `<button class="${st === v ? 'on' : ''}" data-act="bnpic" data-v="${i}:${v}" aria-pressed="${st === v}">${l}</button>`).join('')}</div>`;
+  const photos = a.pics.map((p, i) => `<div class="bnphoto${p.status === 'no' ? ' off' : ''}">${bnPic(p.img)}<div>
+      <div class="bnph"><b>Photo ${i + 1}</b><a class="kfaint" href="${safeUrl(p.img)}" target="_blank" rel="noreferrer">biggest copy on the page ${BNI.ext}</a></div>
+      <div class="bncap">${mark(p.cap, cl.words)}</div>${seg(i, p.status)}
+      <label class="bnfield"><span>Saved as</span><input class="mono" data-act="bnfile" data-v="${i}" value="${esc(p.file)}" aria-label="File name for photo ${i + 1}"></label>
+      <label class="bnfield"><span>Artwork Description</span><input data-act="bndesc" data-v="${i}" value="${esc(p.desc)}" aria-label="Artwork description for photo ${i + 1}"></label>
+      ${p.hint ? `<div class="bnhint warn"><div><b>Looks like a photo ${esc(n)} already has</b><br>Lines up with <b>${esc(p.hint.file)}</b>${p.hint.rel ? ` <span class="kfaint">(${esc(p.hint.rel.split('/').slice(-4, -1).join(' › '))})</span>` : ''}. You decide: press Recycled if it is the same shot.</div></div>` : ''}
+      ${p.pool ? '<div class="bnhint info">The caption says pool, so this is suggested as New Image-Pool.</div>' : ''}</div></div>`).join('');
+  const c = BNS.cfg || {};
+  return `<aside class="bnpanel" id="bnPanel" aria-label="${esc(a.title)}"><div class="bnpanh">${kSq(KC.blue, BNI.news, 36)}<div class="kn1"><b>${esc(a.title || a.url)}</b><a href="${safeUrl(a.url)}" target="_blank" rel="noreferrer" class="kfaint">${esc(a.url)}</a></div><button class="kx" data-act="bnclose" title="Close (Esc)" aria-label="Close">${BNI.x}</button></div>
+    <div class="bnpanb"><div class="bnfacts">${pub}<span class="bnfact ok">✓ ${esc(n)}'s credit under ${plural(a.pics.length, 'picture')}</span><span class="bnfact">${via}</span>${a.saved ? `<span class="bnfact ok">✓ ${plural(a.saved, 'photo')} saved</span>` : ''}${a.proof ? '<span class="bnfact ok">✓ Proof PDF saved</span>' : ''}</div>
+      ${photos}</div>
+    <div class="bnopts"><label><input type="checkbox" id="bnProofOn" ${c.proof !== false ? 'checked' : ''}> Also save a proof PDF of the article (publish date and address printed on it)</label>
+      <label><input type="checkbox" id="bnSoonOn" ${c.soon !== false ? 'checked' : ''}> Search these photos for copies first, once they are in Google Drive</label></div>
+    <div class="bnpanf"><button class="btn primary kbtn" data-act="bnsave" data-v="${esc(key)}"${kept.length ? '' : ' disabled data-why="Every photo is marked Not hers."'}>${BNI.down}Save ${plural(kept.length, 'photo')}</button>
+      <button class="btn kbtn" data-act="bnskip" data-v="${esc(key)}">${a.status === 'skip' ? 'Use this article again' : 'Not hers: skip article'}</button>
+      <a class="btn kbtn" href="${safeUrl(a.url)}" target="_blank" rel="noreferrer">${BNI.ext}Open article</a><span class="sp"></span>
+      <span class="bnkeys"><b>N</b> new <b>P</b> pool <b>R</b> recycled <b>X</b> not hers <b>J</b>/<b>K</b> next/previous</span></div>
+    <p class="bnwhere">Saves to Downloads › PageProof › Breaking News › ${esc(n)} › ${esc(PP_NEWS.dots(d.day))}. Nothing is ever written to Google Drive.</p></aside>`;
+}
+
+// ---------------------------------------------------------------- the page
+V.bn = async () => {
+  await bnMergeFill().catch(() => {});
+  if (!BN_TABS.includes(routeArg('tab') || 'day')) history.replaceState(null, '', '#bn');
+  const TAB = state.bnTab = BN_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'day';
+  const cfg = BNS.cfg = await PP_NEWS.cfg();
+  const cls = BNS.cls = await PP_NEWS.clients();
+  const days = await PP_NEWS.dayList();
+  const y = PP_NEWS.yesterday();
+  const day = state.bnDay = /^\d{4}-\d\d-\d\d$/.test(routeArg('day') || '') ? routeArg('day') : y;
+  const d = await PP_NEWS.getDay(day);
+  const run = PP_NEWS.live() || await PP_NEWS.runInfo();
+  const running = run && !run.end && Date.now() - (run.beat || 0) < 90000;
+  if (running) bnWatch();
+  const rowsN = d ? PP_NEWS.rowsOf(d, cls).filter(r => !r.entered).length : 0;
+  const tabs = [['day', day === y ? 'Yesterday' : bnShort(day)], ['clients', 'Clients', cls.length], ['rows', 'Portal rows', rowsN], ['past', 'Past days'], ['stats', 'Stats']];
+  const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Breaking News">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="bntab" data-v="${v}">${esc(l)}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
+    <button class="btn kbtn" data-act="bnhow" aria-expanded="${BNS.how}">${KI.info}How it works</button><button class="btn kbtn" data-act="bntab" data-v="past">${BNI.cal}${cfg.auto ? 'Every morning at ' + esc(bnTime(cfg.time)) : 'Every morning: off'}</button></div>`;
+  const how = BNS.how ? `<section class="card chow" aria-label="How it works"><div class="kh2">How it works</div>
+    ${[[KC.blue, KI.search, 'Find the day\'s articles', 'Google with the date set to that day ("Name" site:nypost.com), and the news site\'s own list of that day\'s articles'], [KC.purple, BNI.news, 'Read each article once', 'Pictures whose caption has the client\'s credit are kept, with the biggest copy. Articles published on another day are left out'], [KC.green, BNI.down, 'Save and enter', 'Save the photos with the firm\'s names, then enter one portal row per article, and a No Image Found row when there was nothing']]
+      .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}
+    <p class="kfoot">Nothing is written to Google Drive. Photos and proof PDFs go to Downloads › PageProof › Breaking News. Move them into Drive yourself, as now.</p></section>` : '';
+
+  let body = '', panel = '';
+  if (!cls.length && TAB !== 'clients') {
+    body = `<section class="card bnempty"><h2>Add your Breaking News clients</h2><p class="kmuted">For each one, PageProof needs the news sites to check (like nypost.com). After that, it searches the day before every morning and gets the portal rows ready.</p><button class="btn primary kbtn" data-act="bntab" data-v="clients">${BNI.plus}Add a Breaking News client</button></section>`;
+  } else if (TAB === 'day') {
+    const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 30).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}${s === y ? ' (yesterday)' : ''}</option>`).join('')}</select></label>`;
+    const due = cls.filter(c => PP_NEWS.dueFor(c, day));
+    const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
+    const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : '';
+    const main = d ? bnDoneCard(d, cls) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : `<section class="card bnempty"><h2>${esc(bnLong(day))} is not searched yet</h2><p class="kmuted">${cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'}</p></section>`);
+    body = `${cmd}<div class="bngrid"><div class="kstack">${live}${main}</div>${await bnSide(day, cls, d)}</div>`;
+    if (d && routeArg('open')) panel = bnPanel(d, routeArg('open'));
+  } else if (TAB === 'clients') body = await bnClientsTab(cls, cfg), panel = routeArg('client') ? bnClientPanel(cls.find(c => c.name === routeArg('client')), d) : '';
+  else if (TAB === 'rows') body = await bnRowsTab(day, d, cls, days, y);
+  else if (TAB === 'past') body = await bnPastTab(days, cls, cfg, y);
+  else body = await bnStatsTab(cls);
+  document.body.classList.toggle('cpopen', !!panel);
+  return head('Copies found', 'Breaking News', '') + `<div class="rvn kpn bnp${panel ? ' withbn' : ''}" data-tab="${TAB}">${ctl}${how}${body}</div>${panel}${BNS.pick ? bnPickBox() : ''}`;
+};
+
+// ---------------------------------------------------------------- Clients tab
+async function bnClientsTab(cls, cfg) {
+  const all = (await FC.DB.all('clients')).map(c => c.name).filter(n => !cls.some(c => c.name === n)).sort((a, b) => a.localeCompare(b));
+  const last = {};
+  for (const day of (await PP_NEWS.dayList()).slice(0, 7)) { const d = await PP_NEWS.getDay(day); if (!d) continue; for (const [n, x] of Object.entries(d.clients || {})) if (!last[n]) last[n] = [day, (x.arts || []).length, (x.arts || []).reduce((a, b) => a + b.pics.length, 0)]; }
+  const add = `<div class="bncmd"><label class="ksearch bnadd">${BNI.plus}<input id="bnAddName" list="bnAddList" placeholder="Add a Breaking News client: type or pick a name" aria-label="Client name"><datalist id="bnAddList">${all.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label><button class="btn primary kbtn" data-act="bnaddcl">Add</button><span class="sp"></span>
+    <label class="btn kbtn bnfilebtn">${BNI.down}Learn from a portal export<input type="file" id="bnExport" accept=".xlsx,.xls,.csv" data-act="bnexport" hidden></label></div>`;
+  if (!cls.length) return add + `<section class="card bnempty"><h2>No Breaking News clients yet</h2><p class="kmuted">Type a client's name above (their PageProof client name, so the recycled check can use their photos), then add their news sites. Or press <b>Learn from a portal export</b> with the file from the portal's BN URLS › Export button: PageProof learns their news sites and the articles already entered.</p></section>`;
+  const row = cl => { const l = last[cl.name], v = esc(cl.name);
+    return `<tr class="${cl.on ? '' : 'off'}${routeArg('client') === cl.name ? ' sel' : ''}" data-act="bnclopen" data-v="${v}" tabindex="0"><td>${kAv(cl.name)}<b>${v}</b></td><td>${cl.sites.map(s => `<span class="bnchip">${esc(s)}</span>`).join('') || '<span class="bntag rec">Add a news site</span>'}</td>
+      <td>${cl.words.map(w => `<span class="bnchip">${esc(w)}</span>`).join('')}${Object.keys(cl.suggest).length ? '<span class="bnsugtag">New wording seen</span>' : ''}</td><td>${cl.on ? (cl.weekdays ? 'Weekdays' : 'Every day') : 'Off'}</td>
+      <td class="kfaint">${l ? esc(bnShort(l[0])) + ': ' + (l[1] ? plural(l[1], 'article') + ' · ' + plural(l[2], 'photo') : 'nothing') : 'Not searched yet'}</td><td>${esc(cl.who || '')}</td>
+      <td><button class="btn kbtn" data-act="bnone" data-v="${v}"${cl.sites.length ? '' : ' disabled data-why="Add a news site first."'}>${BNI.play}Search yesterday</button></td></tr>`; };
+  return add + `<section class="card bntbl" aria-label="Breaking News clients"><table><thead><tr><th>Client</th><th>News sites</th><th>Credit wordings</th><th>Searched</th><th>Last result</th><th>Who does it</th><th></th></tr></thead><tbody>${cls.map(row).join('')}</tbody></table></section>`;
+}
+function bnClientPanel(cl) {
+  if (!cl) return '';
+  const v = esc(cl.name), sug = Object.entries(cl.suggest).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const ex = PP_NEWS.fileName(PP_NEWS.yesterday(), 'Subject', cl.last, false), exP = PP_NEWS.fileName(PP_NEWS.yesterday(), 'Subject', cl.last, true);
+  return `<aside class="bnpanel bnclp" id="bnClPanel" aria-label="${v}"><div class="bnpanh">${kAv(cl.name)}<div class="kn1"><b>${v}</b><span class="kfaint">Breaking News${cl.portalNo ? ' · portal client ' + esc(cl.portalNo) : ''}${cl.lastEntered ? ' · newest entered ' + esc(bnShort(cl.lastEntered)) : ''}</span></div><button class="kx" data-act="bnclclose" title="Close" aria-label="Close">${BNI.x}</button></div>
+    <div class="bnpanb">
+      <section class="bncard"><div class="kh2">Search their news every day <span class="sp"></span>${kSwitch(`data-act="bnclon" data-v="${v}"`, cl.on, 'Search ' + cl.name)}</div>
+        <label class="bnrow"><input type="checkbox" data-act="bnclweek" data-v="${v}" ${cl.weekdays ? 'checked' : ''}> Weekdays only (Saturday and Sunday are not searched)</label></section>
+      <section class="bncard"><div class="kh2">News sites</div><p class="kmuted">Where their work is printed.${Object.keys(cl.known).length ? ' ' + Object.keys(cl.known).length.toLocaleString() + ' articles already in the portal are skipped.' : ''}</p>
+        <div>${cl.sites.map(s => `<span class="bnchip ed">${esc(s)}<button class="kx" data-act="bnsitedel" data-v="${v}" data-s="${esc(s)}" aria-label="Remove ${esc(s)}">${BNI.x}</button></span>`).join('')}</div>
+        <div class="bnaddrow"><input id="bnNewSite" data-v="${v}" placeholder="Add a site, like nypost.com" aria-label="Add a news site"><button class="btn kbtn" data-act="bnsiteadd" data-v="${v}">${BNI.plus}Add</button></div></section>
+      <section class="bncard"><div class="kh2">Credit wordings</div><p class="kmuted">What the caption says under their photos. The name itself always counts.</p>
+        <div>${cl.words.map((w, i) => `<span class="bnchip ed">${esc(w)}${i ? `<button class="kx" data-act="bnworddel" data-v="${v}" data-w="${esc(w)}" aria-label="Remove ${esc(w)}">${BNI.x}</button>` : ''}</span>`).join('')}</div>
+        <div class="bnaddrow"><input id="bnNewWord" data-v="${v}" placeholder="Add a wording, like ${esc(cl.name)}/NY Post" aria-label="Add a credit wording"><button class="btn kbtn" data-act="bnwordadd" data-v="${v}">${BNI.plus}Add</button></div>
+        ${sug.map(([t, n]) => `<div class="bnhint warn"><div><b>New wording seen ${n === 1 ? 'once' : n + ' times'}:</b> "${esc(t)}"</div><button class="btn kbtn sm" data-act="bnsugadd" data-v="${v}" data-w="${esc(t)}">Add it</button><button class="btn kbtn sm" data-act="bnsugno" data-v="${v}" data-w="${esc(t)}">Not theirs</button></div>`).join('')}</section>
+      <section class="bncard"><div class="kh2">File names</div><p class="kmuted">How saved photos are named, the firm's way.</p>
+        <label class="bnfield"><span>Last name in file names</span><input data-act="bnlast" data-v="${v}" value="${esc(cl.last)}" aria-label="Last name in file names"></label>
+        <div class="bnfield"><span>New photo</span><span class="mono">${esc(ex)}</span></div><div class="bnfield"><span>Pool photo</span><span class="mono">${esc(exP)}</span></div></section>
+      <section class="bncard"><div class="kh2">Portal and team</div>
+        <label class="bnfield"><span>Portal client number</span><input data-act="bnportalno" data-v="${v}" value="${esc(cl.portalNo)}" placeholder="like 2893" aria-label="Portal client number"></label>
+        <label class="bnfield"><span>Who does it</span><input data-act="bnwho" data-v="${v}" value="${esc(cl.who)}" placeholder="a name" aria-label="Who does it"></label></section>
+    </div>
+    <div class="bnpanf"><button class="btn primary kbtn" data-act="bnone" data-v="${v}"${cl.sites.length ? '' : ' disabled data-why="Add a news site first."'}>${BNI.play}Search yesterday</button><span class="sp"></span><button class="btn kbtn" data-act="bncldrop" data-v="${v}">Take off Breaking News</button></div></aside>`;
+}
+
+// ---------------------------------------------------------------- Portal rows tab
+async function bnRowsTab(day, d, cls, days, y) {
+  const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 30).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}</option>`).join('')}</select></label>`;
+  if (!d) return `<div class="bncmd">${sel}</div><section class="card bnempty"><h2>${esc(bnLong(day))} is not searched yet</h2><p class="kmuted">Portal rows are made from a day's search.</p><button class="btn primary kbtn" data-act="bnsearch" data-v="${day}">${KI.search}Search it now</button></section>`;
+  const rows = PP_NEWS.rowsOf(d, cls);
+  const show = BNS.rowsShow === 'entered' ? rows.filter(r => r.entered) : BNS.rowsShow === 'all' ? rows : rows.filter(r => !r.entered);
+  const looking = Object.values(d.clients || {}).reduce((a, x) => a + (x.arts || []).filter(z => z.status === 'look' && !z.known).length, 0);
+  const cp = (txt, label) => txt ? `<button class="bncp" data-act="bncopy" data-v="${esc(txt)}" title="Copy ${esc(label)}">${BNI.copy}<span>${esc(txt)}</span></button>` : '<span class="kfaint">(blank)</span>';
+  const detail = r => {
+    const out = [];
+    if (r.news.length) out.push(`<div class="bnsub"><b>#Found (New)</b> URL ${cp('1', 'URL count')} Image ${cp(String(r.news.length), 'image count')}</div>` + r.news.map((p, i) => `<div class="bnsub"><span class="kfaint">Image URL ${i + 1}</span>${cp(p.img, 'Image URL ' + (i + 1))}<span class="kfaint">Upload Image ${i + 1}</span><span class="mono">${esc(p.file)}</span><span class="kfaint">Artwork Description ${i + 1}</span>${cp(p.desc, 'Artwork Description ' + (i + 1))}</div>`).join(''));
+    if (r.pools.length) out.push(`<div class="bnsub"><b>#Found (Pool)</b> URL ${cp('1', 'URL count')} Image ${cp(String(r.pools.length), 'image count')}</div>` + r.pools.map((p, i) => `<div class="bnsub"><span class="kfaint">Pool Image URL ${i + 1}</span>${cp(p.img, 'Pool Image URL ' + (i + 1))}<span class="kfaint">Upload Pool Image ${i + 1}</span><span class="mono">${esc(p.file)}</span></div>`).join(''));
+    if (r.recs.length) out.push(`<div class="bnsub"><b>#Found (Recycled)</b> ${cp(String(r.recs.length), 'recycled count')}</div>` + r.recs.map((p, i) => `<div class="bnsub"><span class="kfaint">Copyright File Name ${i + 1}</span>${p.file ? cp(p.file, 'Copyright File Name ' + (i + 1)) : '<span class="kfaint">(type it)</span>'}<span class="kfaint">Original Article URL ${i + 1}</span><span class="kfaint">(find it by hand)</span></div>`).join(''));
+    return out.join('');
+  };
+  return `<div class="bncmd">${sel}${kSeg('Which rows', 'bnrowsshow', [['ready', 'Ready <span>' + rows.filter(r => !r.entered).length + '</span>'], ['entered', 'Entered <span>' + rows.filter(r => r.entered).length + '</span>'], ['all', 'All <span>' + rows.length + '</span>']], BNS.rowsShow)}<span class="sp"></span>
+      <button class="btn kbtn" data-act="bncsv" data-v="${day}">${BNI.down}Download as spreadsheet</button><button class="btn primary kbtn" data-act="bnfill" data-v="${day}"${rows.some(r => !r.entered) ? '' : ' disabled data-why="Every row is entered."'}>${BNI.fill}Fill the portal for me</button></div>
+    <div class="kbar info">${kSq(KC.blue, KI.info, 28)}<div><b>Same order as the portal's Add URLs form</b><span>Press a field to copy it, or press Fill the portal for me: PageProof types each row into the open Add URLs form and attaches the photos. You check it and press ADD URL yourself.${looking ? ' ' + plural(looking, 'article is', 'articles are') + ' not looked at yet: rows use what PageProof suggested.' : ''}</span></div></div>
+    <section class="card bntbl bnrows" aria-label="Portal rows"><table><thead><tr><th>Search Date</th><th>Client</th><th>URL Found</th><th>Found from URL</th><th>Portal</th></tr></thead><tbody>
+      ${show.map(r => `<tr class="${r.entered ? 'ent' : ''}"><td>${cp(r.date, 'Search Date')}</td><td><b>${esc(r.client)}</b>${r.portalNo ? `<span class="kfaint"> · ${esc(r.portalNo)}</span>` : ''}</td><td class="bnu">${r.url ? cp(r.url, 'URL Found') : '<span class="kfaint">(blank)</span>'}${detail(r)}</td>
+        <td>${r.statuses.map(bnTag).join('')}</td><td>${r.entered ? `<button class="bntag done bnent" data-act="bnentered" data-v="${esc(r.key)}" data-on="0" title="Press to undo">✓ Entered</button>` : `<button class="btn kbtn sm" data-act="bnentered" data-v="${esc(r.key)}" data-on="1">Mark entered</button>`}</td></tr>`).join('') || `<tr><td colspan="5" class="kfaint" style="padding:18px">${BNS.rowsShow === 'ready' ? 'Every row of this day is entered.' : 'No rows here.'}</td></tr>`}
+    </tbody></table></section>`;
+}
+// The portal tab picker for Fill the portal for me.
+function bnPickBox() {
+  const p = BNS.pick;
+  return `<div class="bnscrim" data-act="bnpickx"></div><div class="bnmodal" role="dialog" aria-label="Which tab is the portal?"><div class="bnpanh">${kSq(KC.blue, BNI.fill, 36)}<div class="kn1"><b>Which tab is the portal?</b><span class="kfaint">Open the client's BN URLS › Add URLs form in the portal, then pick that tab.</span></div><button class="kx" data-act="bnpickx" aria-label="Close">${BNI.x}</button></div>
+    <div class="bnpanb">${p.tabs.length ? p.tabs.map(t => `<button class="bntabpick${t.mine ? ' mine' : ''}" data-act="bnpicktab" data-v="${t.id}"><b>${esc(t.title || t.host)}</b><span class="kfaint">${esc(t.host)}${t.mine ? ' · used last time' : ''}</span></button>`).join('') : '<p class="kmuted">No website tabs are open. Open the portal in a tab, then press Fill the portal for me again.</p>'}</div></div>`;
+}
+
+// ---------------------------------------------------------------- Past days tab
+async function bnPastTab(days, cls, cfg, y) {
+  const list = [];
+  const today = new Date();
+  for (let i = 1; i <= 21; i++) {
+    const day = PP_NEWS.dayStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() - i));
+    const d = await PP_NEWS.getDay(day);
+    const due = cls.filter(c => PP_NEWS.dueFor(c, day)).length;
+    const rows = d ? PP_NEWS.rowsOf(d, cls) : [];
+    const arts = d ? Object.values(d.clients || {}).reduce((a, x) => a + (x.arts || []).filter(z => !z.known).length, 0) : 0;
+    list.push({ day, d, due, rows, arts });
+  }
+  const set = `<section class="card bnset" aria-label="Every morning"><div class="kh2">Every morning <span class="sp"></span>${kSwitch('data-act="bnauto"', cfg.auto, 'Search every morning')}</div>
+    <div class="bnrow">Search yesterday at <input type="time" data-act="bntime" value="${esc(cfg.time)}" aria-label="Time"> for every client that is on. A day the computer was off is caught up when a PageProof page opens (up to 3 days at a time).</div>
+    <label class="bnrow"><input type="checkbox" data-act="bnproofdef" ${cfg.proof ? 'checked' : ''}> When saving photos, also save a proof PDF of the article</label>
+    <label class="bnrow"><input type="checkbox" data-act="bnsoondef" ${cfg.soon ? 'checked' : ''}> Search saved photos for copies first, once they are in Google Drive</label></section>`;
+  return `<div class="bngrid"><section class="card bntbl" aria-label="Past days"><table><thead><tr><th>Day</th><th>Searched</th><th>Articles</th><th>Portal rows</th><th></th></tr></thead><tbody>
+    ${list.map(o => `<tr><td><b>${esc(bnLong(o.day))}</b></td><td>${o.d ? (o.d.done ? `<span class="bntag new">✓ ${o.d.by === 'auto' ? 'By itself' : 'Done'}</span>` : '<span class="bntag rec">Partly</span>') : o.due ? '<span class="bntag rec">Not searched</span>' : '<span class="kfaint">Not due</span>'}</td>
+      <td>${o.d ? o.arts : ''}</td><td>${o.d ? `${o.rows.filter(r => r.entered).length} of ${o.rows.length} entered` : ''}</td>
+      <td class="r">${o.d ? `<button class="btn kbtn sm" data-act="bnday" data-v="${o.day}">Open</button>` : ''}${o.due && (!o.d || !o.d.done) ? ` <button class="btn kbtn sm" data-act="bnsearch" data-v="${o.day}">${o.d ? 'Search again' : 'Catch up'}</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></section><div class="kstack">${set}</div></div>`;
+}
+
+// ---------------------------------------------------------------- Stats tab
+async function bnStatsTab(cls) {
+  const now = new Date(), months = [0, 1, 2].map(i => { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); return PP_NEWS.dayStr(d).slice(0, 7); });
+  const m = months.includes(BNS.month) ? BNS.month : months[0];
+  const s = await PP_NEWS.stats(m);
+  const mname = new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const bars = [['New Image Found', s.new, KC.green], ['New Image-Pool', s.pool, KC.purple], ['Recycled', s.rec, KC.amber], ['No Image Found rows', s.none, KC.grey]];
+  const mx = Math.max(1, ...bars.map(b => b[1]));
+  const per = Math.round(s.ms / Math.max(1, s.days) / 60000);
+  const tiles = `<div class="ktiles2">${[[KC.blue, BNI.news, s.arts, 'Articles with a client\'s credit', plural(s.days, 'day') + ' searched'], [KC.green, BNI.down, s.new + s.pool, 'New photos found', s.rec + ' recycled'], [KC.purple, BNI.fill, s.entered + ' of ' + s.rows, 'Portal rows entered', s.none + ' No Image Found rows'], [KC.amber, KI.clock, per ? plural(per, 'min') : '0 min', 'Search time a day', 'all clients together']]
+    .map(([c, i, b, l, t]) => `<div class="card kt2">${kSq(c, i, 40)}<span><b class="num">${esc(String(b))}</b><span class="l">${esc(l)}</span><span class="s">${esc(t)}</span></span></div>`).join('')}</div>`;
+  const ways = `<section class="card" aria-label="Where the articles came from"><div class="kh2">Where the articles came from</div>
+    <div class="bnkv"><span>Google and the site's own list</span><b>${s.both}</b></div><div class="bnkv"><span>Only the site's own list (Google missed them)</span><b>${s.listOnly}</b></div><div class="bnkv"><span>Only Google</span><b>${s.googleOnly}</b></div></section>`;
+  return `<div class="bncmd"><label class="bndate">${BNI.cal}<span>Month</span><select data-act="bnmonth" aria-label="Month">${months.map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(new Date(+x.slice(0, 4), +x.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</option>`).join('')}</select></label></div>${tiles}
+    <div class="bngrid"><section class="card" aria-label="${esc(mname)}"><div class="kh2">${esc(mname)} <span class="kfaint">all Breaking News clients</span></div>
+      ${bars.map(([l, n, c]) => `<div class="bnbar"><span>${esc(l)}</span><span class="bnbart"><i style="width:${Math.round(n / mx * 100)}%;background:${c}"></i></span><b class="num">${n}</b></div>`).join('')}
+      <div class="kh2" style="margin-top:14px">By client</div><table class="bnmini2"><thead><tr><th>Client</th><th>New</th><th>Pool</th><th>Recycled</th><th>No Image Found</th></tr></thead><tbody>
+      ${Object.entries(s.clients).sort((a, b) => a[0].localeCompare(b[0])).map(([n, c]) => `<tr><td>${esc(n)}</td><td>${c.new}</td><td>${c.pool}</td><td>${c.rec}</td><td>${c.none}</td></tr>`).join('') || '<tr><td colspan="5" class="kfaint">Nothing searched this month yet.</td></tr>'}</tbody></table></section>
+    <div class="kstack">${ways}</div></div>`;
+}
+
+// ---------------------------------------------------------------- after drawing: keys and boxes
+V.bn.after = () => {
+  const enter = (id, act) => { const i = document.getElementById(id); if (i) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACTS[act](i.dataset.v || '', i); } }); };
+  enter('bnAddName', 'bnaddcl'); enter('bnNewSite', 'bnsiteadd'); enter('bnNewWord', 'bnwordadd');
+  if (state.shown === 'bn' && !document.getElementById('bnPanel') && !document.getElementById('bnClPanel')) document.body.classList.remove('cpopen');
+  const sel = document.querySelector('.bnart.sel'); if (sel && !BNS.scrolled) { sel.scrollIntoView({ block: 'nearest' }); BNS.scrolled = true; }
+};
+document.addEventListener('keydown', e => {
+  if (state.shown !== 'bn' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+  if (e.key === 'Escape') { if (BNS.pick) { BNS.pick = null; render(true); } else if (routeArg('open')) ACTS.bnclose(); else if (routeArg('client')) ACTS.bnclclose(); return; }
+  if (!routeArg('open')) return;
+  const k = e.key.toLowerCase();
+  const map = { n: 'new', p: 'pool', r: 'rec', x: 'no' };
+  if (map[k]) { e.preventDefault(); ACTS.bnallpics(map[k]); }
+  else if (k === 'j' || k === 'k') { e.preventDefault(); ACTS.bnnext(k === 'j' ? 1 : -1); }
+});
+
+// ---------------------------------------------------------------- actions
+async function bnEditArt(key, fn) {
+  const day = state.bnDay, d = await PP_NEWS.getDay(day); if (!d) return null;
+  const [n, ...rest] = key.split('|'), k = rest.join('|');
+  const a = ((d.clients[n] || {}).arts || []).find(x => x.key === k); if (!a) return null;
+  fn(a, d, n); await PP_NEWS.putDay(d); return a;
+}
+const bnBlob = async url => { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('answered ' + r.status); return r.blob(); };
+// The firm's files are .jpg: a picture in another format is redrawn as a JPEG.
+async function bnJpeg(blob) {
+  if (/jpe?g/i.test(blob.type || '')) return blob;
+  const b = await createImageBitmap(blob);
+  const c = new OffscreenCanvas(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); b.close && b.close();
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
+}
+const bnSafe = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
+Object.assign(ACTS, {
+  bntab: v => { BNS.how = false; bnGo(BN_TABS.includes(v) ? v : 'day', { day: routeArg('day') }); },
+  bnhow: () => { BNS.how = !BNS.how; render(true); },
+  bnpickday: (v, el) => bnGo(state.bnTab, { day: el.value }),
+  bnday: v => { BNS.scrolled = false; bnGo('day', { day: v === PP_NEWS.yesterday() ? '' : v }); },
+  bnmonth: (v, el) => { BNS.month = el.value; render(true); },
+  bnrowsshow: v => { BNS.rowsShow = v; render(true); },
+  bnsearch: async v => {
+    const day = v || PP_NEWS.yesterday();
+    if (await PP_NEWS.runActive()) { toast('A Breaking News search is already running.'); return; }
+    bnGo('day', { day: day === PP_NEWS.yesterday() ? '' : day });
+    const p = PP_NEWS.runDay(day, { by: 'you' });
+    setTimeout(() => { bnWatch(); render(true); }, 300);
+    const r = await p;
+    if (r && r.why === 'none') toast('No client is due that day. Add news sites on the Clients tab.');
+    render(true);
+  },
+  bnone: async v => {
+    if (await PP_NEWS.runActive()) { toast('A Breaking News search is already running.'); return; }
+    bnGo('day');
+    const p = PP_NEWS.runDay(PP_NEWS.yesterday(), { by: 'you', one: v });
+    setTimeout(() => { bnWatch(); render(true); }, 300);
+    await p; render(true);
+  },
+  bnstop: async () => { await PP_NEWS.stop(); render(true); },
+  bnopen: v => { BNS.scrolled = true; bnGo('day', { day: routeArg('day'), open: v }); },
+  bnclose: () => bnGo('day', { day: routeArg('day') }),
+  bnnext: async dir => {
+    const d = await PP_NEWS.getDay(state.bnDay); if (!d) return;
+    const keys = Object.keys(d.clients).sort((a, b) => a.localeCompare(b)).flatMap(n => (d.clients[n].arts || []).map(a => n + '|' + a.key));
+    const i = keys.indexOf(routeArg('open')), j = Math.max(0, Math.min(keys.length - 1, i + dir));
+    if (keys[j]) { BNS.scrolled = false; bnGo('day', { day: routeArg('day'), open: keys[j] }); }
+  },
+  bnpic: async v => {
+    const [i, st] = String(v).split(':');
+    await bnEditArt(routeArg('open'), (a, d, n) => { const p = a.pics[+i]; if (!p) return; p.status = st;
+      const cl = (BNS.cls || []).find(c => c.name === n);
+      const base = (p.file || '').replace(/^[\d.]+_(POOL_)?/, '').replace(/_[^_]*\.jpg$/i, '');
+      p.file = PP_NEWS.fileName(d.day, base || a.subject, cl ? cl.last : PP_NEWS.lastOf(n), st === 'pool');
+      if (a.status === 'look') a.status = 'seen'; });
+    render(true);
+  },
+  bnallpics: async st => { await bnEditArt(routeArg('open'), (a, d, n) => { const cl = (BNS.cls || []).find(c => c.name === n); for (const p of a.pics) { p.status = st; p.file = PP_NEWS.fileName(d.day, (p.file || '').replace(/^[\d.]+_(POOL_)?/, '').replace(/_[^_]*\.jpg$/i, '') || a.subject, cl ? cl.last : PP_NEWS.lastOf(n), st === 'pool'); } a.status = st === 'no' ? 'skip' : 'seen'; }); render(true); },
+  bnfile: async (v, el) => { let f = el.value.trim(); if (f && !/\.jpe?g$/i.test(f)) f += '.jpg'; await bnEditArt(routeArg('open'), a => { if (a.pics[+v]) a.pics[+v].file = f.replace(/[\\/:*?"<>|]+/g, '_'); }); },
+  bndesc: async (v, el) => { await bnEditArt(routeArg('open'), a => { if (a.pics[+v]) a.pics[+v].desc = el.value.trim().slice(0, 300); }); },
+  bnskip: async v => { await bnEditArt(v, a => { a.status = a.status === 'skip' ? 'seen' : 'skip'; }); render(true); },
+  bnsave: async (v, el) => {
+    const proof = (document.getElementById('bnProofOn') || {}).checked !== false, soon = (document.getElementById('bnSoonOn') || {}).checked !== false;
+    const d = await PP_NEWS.getDay(state.bnDay); if (!d) return;
+    const [n, ...rest] = v.split('|'), k = rest.join('|');
+    const a = ((d.clients[n] || {}).arts || []).find(x => x.key === k); if (!a) return;
+    const folder = 'PageProof/Breaking News/' + bnSafe(n) + '/' + PP_NEWS.dots(d.day) + '/';
+    if (el) el.disabled = true;
+    let saved = 0, failed = 0; const names = [];
+    for (const p of a.pics.filter(x => x.status !== 'no')) {
+      try {
+        const blob = await bnJpeg(await bnBlob(p.img));
+        const href = URL.createObjectURL(blob);
+        await api.downloads.download({ url: href, filename: folder + p.file, saveAs: false, conflictAction: 'uniquify' });
+        setTimeout(() => URL.revokeObjectURL(href), 120000);
+        saved++; names.push(p.file);
+      } catch (e) { failed++; console.warn('PageProof Breaking News save:', e); }
+    }
+    if (soon && names.length) { await PP_NEWS.searchSoon(names); try { FC.queueDirty && FC.queueDirty(); } catch (e) { /* rebuilt later */ } }
+    await bnEditArt(v, x => { x.saved = saved; x.savedAt = Date.now(); if (x.status === 'look') x.status = 'seen'; });
+    const c = await PP_NEWS.cfg(); if (c.proof !== proof || c.soon !== soon) { c.proof = proof; c.soon = soon; await PP_NEWS.setCfg(c); }
+    toast(saved ? plural(saved, 'photo') + ' saved to Downloads › PageProof › Breaking News' + (failed ? '. ' + failed + ' could not be downloaded: open the article and save it by hand.' : '.') : 'The photos could not be downloaded. Open the article and save them by hand.');
+    if (proof) {
+      const slug = (() => { try { return new URL(a.url).pathname.split('/').filter(Boolean).pop() || 'article'; } catch (e) { return 'article'; } })().replace(/[^A-Za-z0-9-]+/g, '-').slice(0, 60);
+      const path = folder + PP_NEWS.dots(d.day) + '_' + bnSafe(a.site).replace(/\s/g, '') + '_' + slug + '.pdf';
+      api.runtime.sendMessage({ type: 'bnProof', url: a.url, path }).then(async r => { if (r && r.ok) { await bnEditArt(v, x => { x.proof = Date.now(); }); if (state.shown === 'bn') render(true); } else toast('The proof PDF could not be made: ' + ((r && r.error) || 'no answer') + '.'); }).catch(() => {});
+      toast('Making the proof PDF: the article opens for a moment, then closes by itself.');
+    }
+    render(true);
+  },
+  bncopy: async v => { try { await navigator.clipboard.writeText(v); toast('Copied: ' + (v.length > 60 ? v.slice(0, 60) + '…' : v)); } catch (e) { toast('Copy did not work here. Select the text and copy it.'); } },
+  bnentered: async (v, el) => { await PP_NEWS.markEntered(state.bnDay, v, el.dataset.on === '1'); render(true); },
+  bncsv: async v => {
+    const d = await PP_NEWS.getDay(v); if (!d) return;
+    const blob = new Blob(['\ufeff' + PP_NEWS.csv(PP_NEWS.rowsOf(d, await PP_NEWS.clients()))], { type: 'text/csv' });
+    const href = URL.createObjectURL(blob);
+    await api.downloads.download({ url: href, filename: 'PageProof/Breaking News/Portal rows ' + PP_NEWS.dots(v) + '.csv', saveAs: false, conflictAction: 'uniquify' });
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+    toast('Saved to Downloads › PageProof › Breaking News.');
+  },
+  // Fill the portal for me: pick the portal's tab, then PageProof's small box opens on it.
+  bnfill: async v => {
+    const c = await PP_NEWS.cfg();
+    const me = await api.tabs.getCurrent().catch(() => null);
+    const tabs = (await api.tabs.query({})).filter(t => /^https?:/.test(t.url || '') && (!me || t.id !== me.id)).map(t => ({ id: t.id, title: t.title || '', host: bnHost(t.url), mine: !!c.portalHost && bnHost(t.url) === c.portalHost }));
+    tabs.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0));
+    BNS.pick = { day: v, tabs }; render(true);
+  },
+  bnpickx: () => { BNS.pick = null; render(true); },
+  bnpicktab: async v => {
+    const pick = BNS.pick; BNS.pick = null;
+    const tab = await api.tabs.get(+v).catch(() => null);
+    if (!tab || !pick) { render(true); return; }
+    const d = await PP_NEWS.getDay(pick.day);
+    const rows = PP_NEWS.rowsOf(d, await PP_NEWS.clients()).filter(r => !r.entered);
+    const c = await PP_NEWS.cfg(); c.portalHost = bnHost(tab.url); await PP_NEWS.setCfg(c);
+    await api.storage.local.set({ bnFill: { day: pick.day, rows, at: Date.now() } });
+    try {
+      await api.scripting.executeScript({ target: { tabId: tab.id }, files: ['bnfill.js'] });
+      await api.tabs.update(tab.id, { active: true }); if (api.windows) await api.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    } catch (e) { toast('PageProof could not open its box on that tab: ' + (e.message || e)); }
+    render(true);
+  },
+  // Clients
+  bnaddcl: async () => { const i = document.getElementById('bnAddName'); const n = i && i.value.trim(); if (!n) { toast('Type a client name first.'); return; } await PP_NEWS.addClient(n); bnGo('clients', { client: n }); },
+  bnclopen: v => bnGo('clients', { client: v }),
+  bnclclose: () => bnGo('clients'),
+  bnclon: async (v, el) => { await PP_NEWS.updClient(v, x => { x.on = !!el.checked; }); render(true); },
+  bnclweek: async (v, el) => { await PP_NEWS.updClient(v, x => { x.weekdays = !!el.checked; }); render(true); },
+  bnsiteadd: async v => { const i = document.getElementById('bnNewSite'); const s = PP_NEWS.cleanSite(i && i.value); if (!s || !/\./.test(s)) { toast('Type a site like nypost.com.'); return; } await PP_NEWS.updClient(v, x => { x.sites = [...new Set([...(x.sites || []), s])]; }); render(true); },
+  bnsitedel: async (v, el) => { await PP_NEWS.updClient(v, x => { x.sites = (x.sites || []).filter(s => s !== el.dataset.s); }); render(true); },
+  bnwordadd: async v => { const i = document.getElementById('bnNewWord'); const w = (i && i.value || '').trim().replace(/^["“]|["”]$/g, ''); if (w.length < 3) { toast('Type the credit as it is printed.'); return; } await PP_NEWS.updClient(v, x => { x.words = [...new Set([...(x.words || []), w])].slice(0, 10); }); render(true); },
+  bnworddel: async (v, el) => { await PP_NEWS.updClient(v, x => { x.words = (x.words || []).filter(w => w !== el.dataset.w); }); render(true); },
+  bnsugadd: async (v, el) => { await PP_NEWS.updClient(v, x => { x.words = [...new Set([...(x.words || []), el.dataset.w])].slice(0, 10); if (x.suggest) delete x.suggest[el.dataset.w]; }); render(true); },
+  bnsugno: async (v, el) => { await PP_NEWS.updClient(v, x => { x.no = [...new Set([...(x.no || []), el.dataset.w])]; if (x.suggest) delete x.suggest[el.dataset.w]; }); render(true); },
+  bnlast: async (v, el) => { await PP_NEWS.updClient(v, x => { x.last = el.value.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40); }); render(true); },
+  bnportalno: async (v, el) => { await PP_NEWS.updClient(v, x => { x.portalNo = el.value.trim().slice(0, 20); }); },
+  bnwho: async (v, el) => { await PP_NEWS.updClient(v, x => { x.who = el.value.trim().slice(0, 40); }); },
+  bncldrop: async v => { await PP_NEWS.dropClient(v); toast(v + ' is off Breaking News. Their past days stay.'); bnGo('clients'); },
+  bnexport: async (v, el) => {
+    const f = el.files && el.files[0]; if (!f) return;
+    try {
+      if (typeof XLSX === 'undefined') await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: true });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const got = PP_NEWS.learn(rows);
+      if (!got.cols.url) { toast('This file has no "URL Found" column. Use the Export button on the portal\'s BN URLS tab.'); return; }
+      const cls = await PP_NEWS.clients();
+      const fn = f.name.toLowerCase();
+      const guess = (cls.find(c => fn.includes(c.name.toLowerCase())) || cls.find(c => c.last.length > 3 && fn.includes(c.last.toLowerCase())) || {}).name || routeArg('client') || '';
+      BNS.learn = { got, file: f.name, guess };
+      bnLearnBox();
+    } catch (e) { toast('That file could not be read: ' + (e.message || e)); }
+    el.value = '';
+  },
+  bnlearnok: async () => {
+    const L = BNS.learn; if (!L) return;
+    const sel = document.getElementById('bnLearnWho'), name = (sel && sel.value.trim()) || '';
+    if (!name) { toast('Pick or type the client this file is for.'); return; }
+    await PP_NEWS.addClient(name); await PP_NEWS.applyLearn(name, L.got);
+    BNS.learn = null; document.getElementById('bnLearn')?.remove();
+    toast('Learned from ' + L.got.rows.toLocaleString() + ' rows for ' + name + '.');
+    bnGo('clients', { client: name });
+  },
+  bnlearnx: () => { BNS.learn = null; document.getElementById('bnLearn')?.remove(); },
+  // Past days settings
+  bnauto: async (v, el) => { const c = await PP_NEWS.cfg(); c.auto = !!el.checked; await PP_NEWS.setCfg(c); render(true); },
+  bntime: async (v, el) => { if (!/^\d\d:\d\d$/.test(el.value)) return; const c = await PP_NEWS.cfg(); c.time = el.value; await PP_NEWS.setCfg(c); toast('Every morning at ' + bnTime(el.value) + '.'); },
+  bnproofdef: async (v, el) => { const c = await PP_NEWS.cfg(); c.proof = !!el.checked; await PP_NEWS.setCfg(c); },
+  bnsoondef: async (v, el) => { const c = await PP_NEWS.cfg(); c.soon = !!el.checked; await PP_NEWS.setCfg(c); },
+});
+// Learn from a portal export: what the file holds, and which client it is for.
+async function bnLearnBox() {
+  const L = BNS.learn; if (!L) return;
+  document.getElementById('bnLearn')?.remove();
+  const names = [...new Set([...(await PP_NEWS.clients()).map(c => c.name), ...(await FC.DB.all('clients')).map(c => c.name)])].sort((a, b) => a.localeCompare(b));
+  const g = L.got;
+  const box = document.createElement('div'); box.id = 'bnLearn';
+  box.innerHTML = `<div class="bnscrim" data-act="bnlearnx"></div><div class="bnmodal" role="dialog" aria-label="Learn from a portal export"><div class="bnpanh">${kSq(KC.blue, BNI.down, 36)}<div class="kn1"><b>Learn from a portal export</b><span class="kfaint">${esc(L.file)} · ${g.rows.toLocaleString()} rows</span></div><button class="kx" data-act="bnlearnx" aria-label="Close">${BNI.x}</button></div>
+    <div class="bnpanb"><div class="bnlearn"><div><b>${g.sites.length}</b><span>${g.sites.length === 1 ? 'news site' : 'news sites'}: ${esc(g.sites.slice(0, 4).map(([h, n]) => h + ' (' + n + ')').join(', '))}</span></div><div><b>${Object.keys(g.known).length.toLocaleString()}</b><span>articles already entered. Searches leave them out.</span></div><div><b>${g.last ? esc(bnShort(g.last)) : '-'}</b><span>newest Search Date entered</span></div></div>
+      <label class="bnfield"><span>This file is for</span><input id="bnLearnWho" list="bnLearnList" value="${esc(L.guess)}" placeholder="Client name"><datalist id="bnLearnList">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      <p class="kmuted">Only the article addresses, dates and sites are kept, inside PageProof. The file itself is not changed.</p></div>
+    <div class="bnpanf"><span class="sp"></span><button class="btn kbtn" data-act="bnlearnx">Cancel</button><button class="btn primary kbtn" data-act="bnlearnok">Use this</button></div></div>`;
+  document.body.append(box);
+}
+
+// ---------------------------------------------------------------- the morning run, from any PageProof page
+(async () => {
+  try {
+    api.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'bnAutoRun') PP_NEWS.autoRun('auto').then(() => { if (state.shown === 'bn') render(true); }).catch(e => console.warn('PageProof Breaking News:', e)); });
+  } catch (e) { /* no messages here */ }
+  setTimeout(async () => {
+    try {
+      if (/[?&]auto=1/.test(location.hash) || await PP_NEWS.autoDue()) {
+        const r = PP_NEWS.autoRun('auto');
+        setTimeout(() => { if (state.shown === 'bn') { bnWatch(); render(true); } }, 500);
+        await r; if (state.shown === 'bn') render(true);
+      }
+    } catch (e) { console.warn('PageProof Breaking News morning run:', e); }
+  }, 8000);
+})();
+
+// ---------------------------------------------------------------- Home: what to do now
+(() => {
+  if (typeof homeFinds !== 'function') return;
+  const before = homeFinds;
+  // eslint-disable-next-line no-global-assign
+  homeFinds = async function () {
+    const r = await before.apply(this, arguments);
+    try {
+      const cls = await PP_NEWS.clients();
+      if (!cls.some(c => c.on && c.sites.length)) return r;
+      const y = PP_NEWS.yesterday(), d = await PP_NEWS.getDay(y), miss = (await PP_NEWS.missing()).filter(x => x !== y);
+      let job = null;
+      const chips = (list) => list.length ? '<span class="hchips">' + list.join('') + '</span>' : '';
+      if (d) {
+        const rows = PP_NEWS.rowsOf(d, cls), left = rows.filter(x => !x.entered);
+        const look = Object.entries(d.clients || {}).map(([n, x]) => [n, (x.arts || []).filter(a => a.status === 'look' && !a.known).length]).filter(([, k]) => k);
+        const nLook = look.reduce((a, [, k]) => a + k, 0);
+        if (nLook || left.length) job = { lvl: 'warn', id: 'jobBN', icon: 'find',
+          title: nLook ? 'Breaking News for ' + esc(bnShort(y)) + ': ' + plural(nLook, 'article') + ' to look at' : 'Breaking News for ' + esc(bnShort(y)) + ': ' + plural(left.length, 'portal row') + ' to enter',
+          sub: (d.by === 'auto' ? 'Searched by itself at ' + esc(kClock(d.end)) + '. ' : '') + plural(rows.length, 'portal row') + ', ' + left.length + ' still to enter.' + (miss.length ? ' ' + esc(bnShort(miss[0])) + ' was never searched.' : '') + chips(look.slice(0, 4).map(([n, k]) => `<a class="hchip" href="#bn">${esc(n)} <b>${k}</b></a>`)),
+          btn: { href: nLook ? '#bn' : '#bn?tab=rows', label: nLook ? 'Look at them' : 'Portal rows', main: 1 } };
+      } else if (miss.length || await PP_NEWS.autoDue()) {
+        job = { lvl: 'warn', id: 'jobBN', icon: 'find', title: 'Breaking News: ' + esc(bnShort(y)) + ' is not searched yet', sub: 'It runs by itself every morning while a PageProof page or the browser is open. Press Search to run it now.', btn: { href: '#bn', label: 'Breaking News', main: 1 } };
+      }
+      if (job) { const at = r.jobs.findIndex(j => j.lvl !== 'bad'); if (at < 0) r.jobs.push(job); else r.jobs.splice(at, 0, job); }
+    } catch (e) { console.warn('PageProof Home Breaking News:', e); }
+    return r;
+  };
+})();
