@@ -189,11 +189,21 @@ Object.assign(ACTS, {
 // The Watching page lives in ui/pp-watching.js (calm look).
 
 // ================================================================ 3. Registrations
+// 2026-12-02 speed check: Clients and photos read every copied photo from the database on each
+// redraw (about a fifth of a second on a big library). The same copies list (nothing new found)
+// within a minute reuses that read; registration numbers are still read fresh every time.
+let NT_REG_MEMO = null;
 async function ntRegRows() {
-  const copies = (await FC.allCopies()).filter(c => c.status !== 'removed');
-  const by = new Map();
-  for (const c of copies) { const e = by.get(c.photo) || { copies: 0, stolen: 0, last: '' }; e.copies++; if (c.status === 'stolen') e.stolen++; if ((c.firstSeen || '') > e.last) e.last = c.firstSeen || ''; by.set(c.photo, e); }
-  const photos = (await FC.DB.getMany('photos', [...by.keys()])).filter(Boolean);
+  const all = await FC.allCopies();
+  let by, photos;
+  if (NT_REG_MEMO && NT_REG_MEMO.all === all && Date.now() - NT_REG_MEMO.at < 60000) ({ by, photos } = NT_REG_MEMO);
+  else {
+    const copies = all.filter(c => c.status !== 'removed');
+    by = new Map();
+    for (const c of copies) { const e = by.get(c.photo) || { copies: 0, stolen: 0, last: '' }; e.copies++; if (c.status === 'stolen') e.stolen++; if ((c.firstSeen || '') > e.last) e.last = c.firstSeen || ''; by.set(c.photo, e); }
+    photos = (await FC.DB.getMany('photos', [...by.keys()])).filter(Boolean);
+    NT_REG_MEMO = { all, by, photos, at: Date.now() };
+  }
   const regs = (await FC.meta.get('regs')) || {};
   const seen = (await FC.meta.get('regSeen')) || {};
   let changed = false;

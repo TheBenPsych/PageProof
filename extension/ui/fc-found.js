@@ -679,7 +679,7 @@ function checksParts(c, reg, kind, hits, pub, capturedAt) {
     ${hits.length ? hits.map(ruleRow).join('') : `<span class="faint" style="font-size:13px">${kind ? 'No firm rule stops this copy.' : 'Pick the kind of site to see the firm\'s rules for it.'}</span>`}
   </section>`,
     page: `<section class="dsec"><div class="dsh">What their page says</div>
-    ${busy ? '<span class="muted" style="font-size:13.5px">Reading their page (without your cookies)…</span>'
+    ${busy ? '<div class="pfwait"><span class="muted" style="font-size:13.5px">Reading their page (without your cookies)…</span></div>'
       : !pf.ok ? `<div class="row" style="gap:8px;font-size:13.5px"><span class="muted">Could not read their page: ${esc(pf.why || '')}</span><button class="btn ghost sm" data-act="readpage">Try again</button></div>`
       : `<dl class="facts" style="margin:0">
         <dt>Credit line</dt><dd>${pf.credit ? `<q>${esc(pf.credit)}</q>${pf.agency ? ` <span class="tag blue">${esc(pf.agency)}</span>` : ''}` : `<span class="muted">${pf.imgFound ? 'No credit line next to the photo' : 'The photo was not found in their page\'s code, so no credit line was read'}</span>`}</dd>
@@ -1423,9 +1423,18 @@ V.found.guard = async () => ((await FC.drive()).done ? null : 'connect');
 // build the whole list again (250 rows, about a second on a big library): only the panel is drawn.
 // Anything unusual (the list is being read again, the row isn't on screen, a folded group) still
 // draws the whole page.
-function drawPanel() {
+function drawPanel() { return panelFast() || render(true); }
+// The list itself catches up a moment later (tab numbers, headings), once, even after several
+// quick answers in a row, so each click only waits for the panel.
+let LIST_SOON = 0;
+function listSoon() {
+  clearTimeout(LIST_SOON);
+  LIST_SOON = setTimeout(() => { if (state.shown === 'found') render(true); }, 350);
+}
+function panelFast() {
   const row = id => id ? view.querySelector(`.crow[data-v="${CSS.escape(id)}"]`) : null;
-  if (state.shown !== 'found' || route() !== 'found' || !FCD || FCD_STALE || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open))) return render(true);
+  // (a copy you just answered has already left the list: its panel can still be drawn on its own)
+  if (state.shown !== 'found' || route() !== 'found' || !FCD || FCD_STALE || FCD_P || FCD_AT !== FCD_GEN || !V.found.morph || (state.open && !row(state.open) && !USER_DONE.has(state.open))) return null;
   const me = ++RENDER_N, id = state.open;
   const p = (async () => {
     const html = await drawer(LIST);
@@ -1780,7 +1789,9 @@ async function drawerVerdict2(status, id, c) {
   if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
   else if (state.open === id) state.open = nextId;
   toastUndo(who + ' ' + VERB[status] + (status === 'stolen' ? (isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '') + ' Finish the claim steps here.' : '.') + (nextId && status !== 'stolen' ? ' Next copy opened.' : ''));
-  await render(true);
+  // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
+  const fast = !sis && panelFast();
+  if (fast) { await fast; listSoon(); } else await render(true);
   await saved;     // the page is already drawn; this only lets a caller know when it is saved
 }
 
@@ -1923,7 +1934,9 @@ Object.assign(ACTS, {
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
     toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
-    await render(true); await saved;
+    // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
+    if (sis || state.shown !== 'found') await render(true); else listSoon();
+    await saved;
   },
   // Every new copy from one site, in one go.
   siteall: async v => {
@@ -2366,7 +2379,12 @@ V.review = async () => {
   return `${hd}<div class="rvn">${ctl}<div class="rvn-body split rv"><section class="card rvn-main review-cap" aria-label="Your client's photo and their copy">${pics}${rep}${ans}${cmd}</section>${side}</div></div>`;
 };
 V.review.guard = V.found.guard;
+// 2026-12-02 (Ben, pick 1): One at a time keeps the parts that did not change (title line, buttons,
+// side card pieces) when the next copy comes up, so only the pictures and details swap.
+V.review.morph = '.rvn, .rvn-body, section.rvn-main, aside.rvn-side, .sin';
 V.review.after = () => {
+  // A redraw you clicked for closes the Approve / Hide / More menus (kept pieces would keep them open).
+  if (!(state.draw || {}).auto) document.querySelectorAll('#view details.rvok[open]').forEach(d => { d.open = false; });
   loadOurs();
   const cut = document.getElementById('cut');
   if (cut) cut.oninput = () => ppSlideSet(document.getElementById('swipe'), +cut.value);

@@ -92,6 +92,46 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => renderAuto()); await page.waitForTimeout(500);
   ok(await page.evaluate(() => document.querySelector('details[data-dd="dl"]').open), 'A background redraw leaves an open dropdown open');
 
+  await page.keyboard.press('Escape').catch(() => {});
+
+  // 9. (pick 2) Remove inside the panel: the next copy opens at once without the list being built
+  // again, then the list catches up (tab numbers) a moment later.
+  await page.evaluate(() => { state.fFilter = 'New'; state.fSort = 'act'; state.open = ''; return render(true); }); await page.waitForTimeout(600);
+  const first = await page.evaluate(() => { const r = document.querySelector('.crow[data-v]'); r.click(); return r.dataset.v; }); await page.waitForTimeout(500);
+  n = await tag();
+  const newN = () => page.evaluate(() => { const b = [...document.querySelectorAll('.ansbar [data-act="ffilter"]')].find(x => x.dataset.v === 'New'); return b ? +b.querySelector('span').textContent : -1; });
+  const n0 = await newN();
+  await page.evaluate(() => { document.querySelector('#view').__mark = 1; });
+  const t = await page.evaluate(async () => { const t0 = performance.now(); await drawerVerdict('removed'); return { ms: Math.round(performance.now() - t0), open: state.open }; });
+  c = await count();
+  ok(t.open && t.open !== first && c.on.length === 1 && c.on[0] === t.open, 'Remove in the panel opens the next copy and lights up its row');
+  ok(!(await page.$(`.crow[data-v="${first}"]`)) && c.kept === n - 1, `The answered row leaves and every other row is kept (${c.kept} of ${n - 1})`);
+  await page.waitForTimeout(900);
+  const n1 = await newN();
+  ok(n1 === n0 - 1, `The New number catches up a moment later (${n0} → ${n1})`);
+  // Quick answers in a row are all saved.
+  await page.evaluate(async () => { await drawerVerdict('removed'); await drawerVerdict('removed'); });
+  await page.waitForTimeout(2500);
+  ok(await newN() === n0 - 3, 'Three quick answers in a row are all counted');
+  await page.evaluate(() => { state.open = ''; return render(true); }); await page.waitForTimeout(400);
+
+  // 10. (pick 1) One at a time keeps the parts that did not change when the next copy comes up.
+  await page.evaluate(() => { location.hash = 'review'; }); await page.waitForTimeout(1500);
+  const r0 = await page.evaluate(() => { const h = document.querySelector('#view .rvhead'), a = document.querySelector('#view .rvn-side'); h.__kept = 1; a.__kept = 1; return document.querySelector('.rvn-site h2').textContent; });
+  await page.evaluate(() => document.querySelector('[data-act="rverdict"][data-v="removed"]').click()); await page.waitForTimeout(800);
+  const r1 = await page.evaluate(() => ({ site: document.querySelector('.rvn-site h2').textContent, head: !!document.querySelector('#view .rvhead').__kept, ans: !!document.querySelector('#view .rvn-side').__kept }));
+  ok(r1.site !== r0, 'One at a time moves to the next copy');
+  ok(r1.head && r1.ans, 'One at a time keeps its title line and side card (only what changed swaps)');
+
+  // 11. (pick 3) The live page box keeps the room of the page while it loads.
+  await page.evaluate(() => { location.hash = 'found'; }); await page.waitForTimeout(1200);
+  const box = await page.evaluate(async () => { const id = document.querySelector('.crow[data-v]').dataset.v; await ACTS.openrow(id); await ACTS.dview('page'); const w = document.querySelector('.pgwait.pgload') || document.createElement('div');
+    const b = document.createElement('div'); b.className = 'pgbox'; b.style.width = '400px'; b.innerHTML = '<div class="pgwait pgload">x</div>'; document.body.append(b); const h = b.firstChild.getBoundingClientRect().height; b.remove(); return h; });
+  ok(box >= 240 && box <= 260, `"Looking for a saved picture" keeps the room of their page (${Math.round(box)} px for a 400 px box)`);
+  const pf = await page.evaluate(() => { const b = document.createElement('div'); b.className = 'pfwait'; document.body.append(b); const h = b.getBoundingClientRect().height; b.remove(); return h; });
+  ok(pf >= 80, '"Reading their page" keeps the room of what it will show');
+  await page.evaluate(() => ACTS.dview('side'));
+
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

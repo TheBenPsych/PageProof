@@ -124,7 +124,7 @@ async function allowFraming() {
 }
 const pageAuto = async () => (await api.storage.local.get('fcPageAuto')).fcPageAuto !== false;
 function pageBoxHtml(c) {
-  return `<section class="dsec"><div class="dsh">Their page</div><div class="pgbox" id="pgbox" data-id="${esc(c.id)}"><div class="pgwait">Looking for a saved picture…</div></div></section>`;
+  return `<section class="dsec"><div class="dsh">Their page</div><div class="pgbox" id="pgbox" data-id="${esc(c.id)}"><div class="pgwait pgload">Looking for a saved picture…</div></div></section>`;
 }
 let pageBusy = '';
 // Ben (2026-12-01): their page must stay a live page while you look at it. It used to show live
