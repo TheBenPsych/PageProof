@@ -6,6 +6,8 @@
 //   PP_STATS.max('mem.page', 610)         the highest value of the day
 //   PP_STATS.site('example.com', 'f')     a website that failed (f), was too slow (s) or blocked us (b)
 //   PP_STATS.minute('running')            one minute of Keep searching in this state (runner.js)
+//   PP_STATS.ran('google')                one search (or page read) on a site, for "searches between pauses"
+//   PP_STATS.pause('google', 'robot', { ms: 3600000 })   a pause, cool-down, block or break (see below)
 // Numbers only: never a photo's name, a client's name, a folder or a link. Websites are kept as
 // their plain name (example.com), for the "Problems by website" list.
 // Stored in the browser (storage.local "ppStats"), one entry per day, the last 31 days, about
@@ -19,6 +21,14 @@ const PP_STATS = (() => {
   const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const blank = () => ({ c: {}, t: {}, x: {}, k: {}, s: {} });
   let buf = blank(), dirty = false, timer = null;
+  // 2026-12-02 (Ben: "how often we have to pause or take a break"): every pause, cool-down, robot
+  // check, block or break, one line each, so Claude can tune the pace from the stats file. Kept
+  // apart from the day numbers (storage.local "ppStats".pz): the last 31 days, at most 600 lines.
+  // Each line: { at, src, kind, ms (how long it rests), since (searches on that site since its
+  // last pause), n (how many in a row, or which time today), from/to (speed ladder seconds),
+  // job (keep / new / fifty / credit), sp (the speed settings at that moment) }.
+  let pz = { r: {}, p: [] };
+  const PZ_KEEP = 600;
 
   const soon = () => { dirty = true; if (!timer) timer = setTimeout(() => { timer = null; flush(); }, 15000); };
   function add(k, n = 1) { if (!k || !n) return; buf.c[k] = (buf.c[k] || 0) + n; soon(); }
@@ -47,6 +57,42 @@ const PP_STATS = (() => {
     h[st] = (h[st] || 0) + 1; soon();
   }
 
+  // One search or page read on a site (google, yandex, bing, instagram.com, web, keep...).
+  function ran(src, n = 1) { if (!src || !n) return; pz.r[src] = (pz.r[src] || 0) + n; soon(); }
+  // The speed settings right now: Keep searching pace (and the speed ladder's seconds for this
+  // site's lane), the big search speed, the computer setting and "while you use the PC".
+  async function speedNow(src) {
+    try {
+      const st = await api.storage.local.get(['fcKeep', 'fcLadder', 'rsSettings', 'ppHw', 'ppWhileUsing']);
+      const k = st.fcKeep || {}, L = st.fcLadder || {}, lane = src === 'google' ? 'g' : /^(yandex|bing)$/.test(src) ? 'f' : '';
+      const sp = { keep: k.on ? k.pace || 'Steady' : 'off', big: (st.rsSettings || {}).speed || 'normal', pc: (st.ppHw || {}).choice || 'auto', use: st.ppWhileUsing || 'gentle' };
+      if (k.on && (k.pace || 'Steady') === 'Faster' && k.ladder !== false) {
+        const step = lane && L[lane] && typeof L[lane].step === 'number' ? L[lane].step : null;
+        if (step != null) sp.lad = [120, 90, 60, 40, 30][step];
+      }
+      return sp;
+    } catch (e) { return null; }
+  }
+  // A pause. kind: robot (rested after an "are you a robot" check), robotAsk (a search you watch
+  // waited for you to tick the box), blank (Google sent a blank page: limiting), zeros / noAnswer (found nothing or no answer many times in a
+  // row: rested as broken), slower (the speed ladder stepped down), 429 (too many requests),
+  // guard (a website's robot guard or "access denied"), dayCap (the day's limit for that site),
+  // or a Keep searching break (busy, using, offline, resting, allow, paused).
+  function pause(src, kind, o = {}) {
+    if (!src || !kind) return null;
+    const ev = { at: o.at || Date.now(), src, kind, pre: pz.r[src] || 0 };
+    if (o.ms > 0) ev.ms = Math.round(o.ms);
+    for (const f of ['n', 'from', 'to']) if (o[f] != null) ev[f] = o[f];
+    if (o.job) ev.job = String(o.job).slice(0, 12);
+    if (o.site) { const s = siteName(o.site); if (s) ev.site = s; }
+    pz.r[src] = 0; pz.p.push(ev);
+    add('pz.' + src + '.' + kind);
+    if (ev.ms) add('pz.' + src + '.min', Math.round(ev.ms / 60000));
+    speedNow(src).then(sp => { if (sp) ev.sp = sp; });
+    // Pauses are rare: saved within a few seconds (the background page may stop any moment).
+    clearTimeout(timer); timer = setTimeout(() => { timer = null; flush(); }, 1500);
+    return ev;
+  }
   function mergeInto(D, b) {
     for (const [k, n] of Object.entries(b.c)) D.c[k] = (D.c[k] || 0) + n;
     for (const [k, t] of Object.entries(b.t)) {
@@ -69,6 +115,7 @@ const PP_STATS = (() => {
   async function flush() {
     if (!dirty) return;
     const b = buf; buf = blank(); dirty = false;
+    const z = pz; pz = { r: {}, p: [] };
     clearTimeout(timer); timer = null;
     try {
       await locked(async () => {
@@ -77,6 +124,20 @@ const PP_STATS = (() => {
         const day = dayKey();
         st.days[day] = mergeInto(st.days[day] || blank(), b);
         for (const k of Object.keys(st.days).sort().slice(0, -KEEP)) delete st.days[k];
+        if (z.p.length || Object.keys(z.r).length) {
+          const P = st.pz || (st.pz = { run: {}, ev: [] });
+          P.run = P.run || {}; P.ev = P.ev || [];
+          // Searches since the last pause: what was counted before this page's buffer, plus this
+          // page's searches up to the pause. Then the count starts again.
+          for (const ev of z.p) { ev.since = (P.run[ev.src] || 0) + ev.pre; delete ev.pre; P.run[ev.src] = 0; P.ev.push(ev); }
+          for (const [s, n] of Object.entries(z.r)) P.run[s] = (P.run[s] || 0) + n;
+          const cut = Date.now() - KEEP * 864e5;
+          P.ev = P.ev.filter(e => e.at >= cut).sort((a, b) => a.at - b.at);
+          // Keep searching's breaks never push the search sites' pauses out: at most 250 of them.
+          const kb = P.ev.filter(e => e.src === 'keep');
+          if (kb.length > 250) { const drop = new Set(kb.slice(0, kb.length - 250)); P.ev = P.ev.filter(e => !drop.has(e)); }
+          P.ev = P.ev.slice(-PZ_KEEP);
+        }
         await api.storage.local.set({ [KEY]: st });
       });
     } catch (e) { /* a help page: never worth breaking a search for */ }
@@ -107,10 +168,10 @@ const PP_STATS = (() => {
   const avg = t => (t && t.n ? Math.round(t.s / t.n) : null);
   // The page's own memory, once a minute (Chrome and Edge only), for "Computer strain".
   try {
-    if (globalThis.performance && performance.memory && typeof setInterval === 'function') {
+    if (typeof document !== 'undefined' && globalThis.performance && performance.memory && typeof setInterval === 'function') {
       setInterval(() => { try { max('mem.page', Math.round(performance.memory.usedJSHeapSize / 1048576)); } catch (e) { /* gone */ } }, 60000);
     }
   } catch (e) { /* none */ }
   try { addEventListener('pagehide', () => { flush(); }); addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); } catch (e) { /* worker */ }
-  return { add, time, max, site, siteName, minute, flush, all, sum, usual, avg, dayKey, setMeta, B, _buf: () => buf };
+  return { add, time, max, site, siteName, minute, ran, pause, speedNow, _pz: () => pz, flush, all, sum, usual, avg, dayKey, setMeta, B, _buf: () => buf };
 })();
