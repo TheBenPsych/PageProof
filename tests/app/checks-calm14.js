@@ -42,8 +42,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(top.tabs.join('|') === `Captures 24|Evidence reports ${S.reps}` && top.view.join('|') === 'Pictures*|List' && !top.headBtns, 'Two tabs with their counts, a Pictures / List switch, no buttons in the page header');
 
   // ---- waiting bar (A1: the waiting warning stays)
-  const bar = await page.evaluate(() => { const b = document.querySelector('#evWaitBar'); return b ? { t: b.textContent.replace(/\s+/g, ' '), v: b.querySelector('[data-act="capturecopy"]').dataset.v, nf: b.querySelector('a[href^="#found?filter="]').getAttribute('href') } : null; });
-  ok(bar && bar.t.includes(`${S.waiting.length} Stolen copies are waiting for a capture`) && bar.t.includes(`The oldest has waited ${S.days} days`) && bar.v === S.waiting[0] && bar.nf === '#found?filter=Not%20finished', 'A bar says how many Stolen copies wait for a capture and how long the oldest has waited, with Capture the oldest: ' + (bar && bar.t.slice(0, 90)));
+  const bar = await page.evaluate(() => { const b = document.querySelector('#evWaitBar'); return b ? { t: b.textContent.replace(/\s+/g, ' '), v: b.querySelector('[data-act="capturecopy"]').dataset.v, nf: !!b.querySelector('a[href^="#found?filter="], [data-act="evseeall"]') } : null; });
+  ok(bar && bar.t.includes(`${S.waiting.length} Stolen copies are waiting for a capture`) && bar.t.includes(`The oldest has waited ${S.days} days`) && bar.v === S.waiting[0] && !bar.nf, 'A bar (one Capture button: See them and Open Not finished went in 4.115) says how many Stolen copies wait for a capture and how long the oldest has waited, with Capture the oldest: ' + (bar && bar.t.slice(0, 90)));
 
   // ---- cards
   const c = await page.evaluate(() => ({ n: document.querySelectorAll('#capGrid .evc').length, groups: [...document.querySelectorAll('#capGrid .evgl')].map(g => g.textContent.replace(/\s+/g, ' ').trim()), cols: getComputedStyle(document.querySelector('.evgrid')).gridTemplateColumns.split(' ').length,
@@ -95,7 +95,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.evaluate(() => ACTS.evsel(state.evSel)); await T();
 
   // ---- waiting filter (what is left of Needs a capture)
-  await page.click('#evWaitBar [data-act="evfilter"]'); await page.waitForSelector('#evWaiting .evwr');
+  await page.click('.evfil [data-act="evfilter"][data-v="waiting"]'); await page.waitForSelector('#evWaiting .evwr');   // 4.115: the bar's See them went; the quick filter does it
   const w = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#evWaiting .evwr')].map(r => r.dataset.id), solid: document.querySelectorAll('#evWaiting .btn.primary').length, ages: [...document.querySelectorAll('#evWaiting .evwd')].map(a => a.textContent), bar: !!document.querySelector('#evWaitBar'), foot: document.querySelector('#evWaiting .kfoot').textContent, sort: !!document.querySelector('select[data-act="evsort"]') }));
   ok(w.ids.join() === S.waiting.join() && w.solid === 1 && w.ages.every(a => /Waiting \d+ days?|Marked Stolen today/.test(a)) && !w.bar && /Not finished/.test(w.foot), 'Waiting for a capture lists them oldest first, each with how long it has waited, one solid Capture now');
   await page.click('#evWaiting .evwr [data-act="capdone"]'); await T(900);
@@ -155,7 +155,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(d.card === 'rgb(43, 43, 43)' && +d.ink.match(/\d+/)[0] > 220, `Dark: grey cards, light words (${d.card}, ${d.ink})`);
   await page.evaluate(async () => { await chrome.storage.local.set({ ppTheme: 'light', log: [], fcReports: [] }); const cs = (await FC.allCopies()).filter(c => c.status === 'stolen'); for (const c of cs) c.packAt = new Date().toISOString(); await FC.DB.putMany('copies', cs); });
   await page.reload(); await page.waitForSelector('#evNone', { timeout: 60000 });
-  const e = await page.evaluate(() => ({ t: document.querySelector('#evNone').textContent, bar: !!document.querySelector('#evWaitBar'), dis: document.querySelector('.evfil [data-v="waiting"]').disabled }));
+  const e = await page.evaluate(() => ({ t: document.querySelector('#evNone').textContent, bar: !!document.querySelector('#evWaitBar'), dis: !document.querySelector('.evfil [data-v="waiting"]') }));   // 4.115: a filter with nothing in it is hidden
   ok(/Nothing captured yet/.test(e.t) && !e.bar && e.dis, 'With nothing captured the page says so, and there is no waiting bar when nothing waits');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
