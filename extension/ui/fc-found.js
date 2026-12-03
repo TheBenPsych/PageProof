@@ -723,6 +723,10 @@ function signals(c) {
   if (c.credit === 'removed') s.push(['copy', 'nocredit', 'Credit removed: your client\'s photo has a copyright line in its hidden data and their copy does not', 'Credit removed']);
   if (c.repeat && c.status === 'new' && !isSoc(c)) s.push(['bad', 'repeat', `Repeat offender: you already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${c.repeatWho} as Stolen`, 'Site stolen before']);
   if (c.use === 'shop') s.push(['ok', 'shop', 'Selling something: a shop page, product listing or ad', 'Selling it']);
+  // Next round pick 3: their copy leaves out an edge of your client's photo.
+  if (typeof NX !== 'undefined' && NX.cutSides(c).length) s.push(['copy', 'layers', 'Edge cut off: their copy leaves out the ' + NX.cutWords(c) + ' of your client\'s photo. Names and watermarks often sit there.', 'Edge cut off']);
+  // Next round pick 4: their date is before the camera date.
+  if (typeof NX !== 'undefined' && FCD) { const b = NX.beforeCam(c, FCD.photos.get(c.photo)); if (b) s.push(['bad', 'clock', b.text, 'Before camera date']); }
   return s;
 }
 // Every copy that shows a Stolen before tag: the exact page is on your list, or the site (another of
@@ -734,6 +738,8 @@ const sigIcons = c => { const s = signals(c); return knownTag(c) + spamTag(c) + 
 // Before a copy is marked Stolen: the kind of site (once per site) and the rules that apply.
 // Resolves 'stolen', 'removed' (Remove instead) or null (cancelled).
 async function ruleGate(c) {
+  // Next round pick 4: their date is before the camera date: asked once first.
+  if (typeof NX !== 'undefined' && !(await NX.camGate(c))) return null;
   const kinds = await siteKinds();
   // Only ask when a Stop rule applies (for the kind you saved, or else PageProof's guess). Warn rules stay
   // in the details panel, so everyday copies and embeds go straight through.
@@ -831,6 +837,14 @@ async function drawer(list) {
   else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
+  // Next round picks 3, 4 and 6.
+  if (typeof NX !== 'undefined') {
+    NX.camSoon(p);
+    if (!soc && !c.upl) NX.readUpload(c).then(got => { if (got && state.open === c.id) renderAuto(); }).catch(() => {});
+    const bc = NX.beforeCam(c, p);
+    if (bc) look.push(['bad', 'clock', 'Posted before your client took it', bc.text, 'compare', 'Compare']);
+    if (NX.cutSides(c).length) look.push(['copy', 'layers', 'Edge cut off: ' + NX.cutWords(c), 'Their copy leaves out this part of your client\'s photo. Names and watermarks often sit there. See the strip below.']);
+  }
   const lookN = look.filter(x => x[0] !== 'grey').length;
   const dot = { page: c.credit === 'removed', claim: hits.some(h => h.lvl !== 'info') || (ck.dmg && ck.dmg.lvl !== 'ok'), site: c.risk.level !== 'ok' || (c.repeat && c.status === 'new'), acct: !c.acct || (c.repeat && c.status === 'new') };
   const tabs = soc ? [['sum', 'This copy'], ['page', 'The post'], ['acct', 'Account'], ['claim', 'Claim']] : DTABS;
@@ -857,7 +871,8 @@ async function drawer(list) {
   ${clHtml}
   <section class="attn${lookN ? ' has' : ''}" id="lookbox"><h3>${lookN ? `${ic('warn', 15)} Look at these (${lookN})` : `${ic('check', 15)} Nothing needs a look${fine.length ? `<span class="okline"> · ${fine.map(esc).join(' · ')}</span>` : ''}`}</h3>
     ${look.map(([col, i, t, s, act, b, v]) => `<div class="it"><span class="ico tag ${col}">${ic(i, 15)}</span><div><b>${esc(t)}</b>${s ? `<span class="lkwhy">${esc(s)}</span><span class="lki" tabindex="0" title="${esc(s)}" aria-label="${esc(s)}">ⓘ</span>` : ''}</div>${act ? `<button class="btn sm" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}
-    ${lookN && fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}</section>
+    ${lookN && fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}
+    ${typeof NX !== 'undefined' ? NX.cutStrip(c, p, ourSrc) : ''}</section>
   <div class="dtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="dtab" data-v="${k}">${l}${dot[k] ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('')}</div>
   <div class="dpane" data-tab="sum"${show('sum')}>
     <dl class="facts">
@@ -865,6 +880,7 @@ async function drawer(list) {
       <dt>Photo</dt><dd>${esc(c.photoName)}<span class="calm-sub">${p && p.w ? `${p.w} × ${p.h}` : ''}${p && p.w && stopRow(c) ? ' · ' : ''}${stopRow(c)}</span></dd>
       ${picLinkRow(c, true)}
       <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(byName(c.by))}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
+      ${typeof NX !== 'undefined' ? NX.uploadRow(c) : ''}
       <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button> · <a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a></span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
       ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:13.5px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
       ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
@@ -872,6 +888,7 @@ async function drawer(list) {
       <dt>Hidden data</dt><dd>${c.credit ? CREDIT[c.credit] : `<button class="btn ghost sm" data-act="checkcredit">Check the hidden data</button>`}</dd>`}
     </dl>
     ${keptBoxHtml(c)}
+    ${typeof NX !== 'undefined' ? NX.iaLine(c) : ''}
     ${soc ? '' : ck.page}
   </div>
   ${soc ? `<div class="dpane" data-tab="page"${show('page')}>
@@ -1557,6 +1574,8 @@ async function answerCopies(ids, status, label, h0) {
   if (status === 'removed') {
     for (const id of ids) { const c = FCD.copies.find(x => x.id === id); if (c) learn(c); }
   }
+  // Next round pick 8: a copy at the Internet Archive (only when turned on in Settings).
+  if (typeof NX !== 'undefined') NX.onAnswer(ids, status);
   // 4.94: a Facebook post marked Stolen gets its hidden date read straight away (one at a time, quietly).
   if (status === 'stolen' && typeof PP_POSTDATE !== 'undefined') {
     const need = ids.map(id => FCD.copies.find(x => x.id === id)).filter(c => c && PP_POSTDATE.isFacebook(c.url) && !(PP_POSTDATE.ofCopy(c) || {}).ms && !(c.pdate && c.pdate.tried));
@@ -1784,6 +1803,7 @@ async function drawerVerdict2(status, id, c) {
   // 4.97: everything on screen changes now; the save follows behind.
   const saved = answerQuick([id], status, who + ' ' + VERB[status]);
   state.sis = sis;
+  if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
   // 4.63 : Stolen keeps this copy open and its claim steps start right here. The next copy
   // opens after Sent to legal or Finish later.
   if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
@@ -1933,6 +1953,7 @@ Object.assign(ACTS, {
     const who = isSoc(c) && c.acct ? c.acct.handle : c.site;
     const saved = answerQuick([id], status, who + ' ' + VERB[status]);
     state.sis = sis;
+    if (typeof NX !== 'undefined') NX.showMore(c, status);    // next round pick 5
     toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + who + ' is now a known account.' : '.'));
     // The row left at the click (dropRows); the list catches up a moment later, once for quick clicks in a row.
     if (sis || state.shown !== 'found') await render(true); else listSoon();
@@ -2208,7 +2229,7 @@ async function capPrep(c) {
   } catch (e) { /* the check is skipped */ }
   // 4.32: when the link was an account page and the exact post was found, capture the post.
   const capUrl = (c.rp && c.rp.post) || c.url;
-  await api.storage.local.set({ fcCapFor: { url: capUrl, id: c.id, at: Date.now(), pic, img: /^https?:/i.test(c.img || '') ? c.img : '' } });
+  await api.storage.local.set({ fcCapFor: { url: capUrl, id: c.id, at: Date.now(), pic, img: /^https?:/i.test(c.img || '') ? c.img : '', client: c.clientName || '', photo: c.photoName || '' } });
   return capUrl;
 }
 // The capture page asks for the match report after saving a pack (fcReportReq). Only one open

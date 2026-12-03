@@ -863,6 +863,39 @@ const PP_ALIGN = (() => {
     };
   }
 
+  // ---------- next round pick 3: what the copy cut off ----------
+  // The part of your photo (A) that the copy (B) leaves out, as shares of each side: t, b, l, r.
+  // A side counts from 4% (smaller gaps are the line-up's own slack). Names and watermarks
+  // usually sit in that strip; the copy panel shows the strip so you can see what was there.
+  // (Finding the lettering itself was tried and was not reliable enough to say "watermark".)
+  function edgeCut(Abm, Bbm, T) {
+    if (!T || Math.abs(T.r || 0) > 2 || Math.abs(T.k || 0) > 0.02) return null;
+    const b = bounds(T, Bbm), W = Abm.width, H = Abm.height, cl = v => Math.max(0, Math.min(1, v));
+    const cut = { t: cl(b.y0 / H), b: cl((H - b.y1) / H), l: cl(b.x0 / W), r: cl((W - b.x1) / W) };
+    const sides = Object.keys(cut).filter(k => cut[k] >= 0.04).sort((x, y) => cut[y] - cut[x]);
+    if (!sides.length) return null;
+    // a copy that keeps under 40% of your photo is a slice, not a crop: no answer
+    if ((1 - cut.t - cut.b) * (1 - cut.l - cut.r) < 0.4) return null;
+    const out = {}; for (const k of sides) out[k] = Math.round(cut[k] * 1000) / 1000;
+    return out;
+  }
+  // next round pick 7: where your photo (A) sits on the other picture (B), as shares of B.
+  function whereOn(Abm, Bbm, T) {
+    const { bw, bh } = sizes(T, Bbm), a = T.r * Math.PI / 180, cx = T.x + bw / 2, cy = T.y + bh / 2;
+    const back = (x, y) => {
+      const dx = x - cx, dy = y - cy;
+      let lx = dx * Math.cos(a) + dy * Math.sin(a); const ly = -dx * Math.sin(a) + dy * Math.cos(a);
+      lx -= (T.k || 0) * ly;
+      let u = (lx / bw + 0.5) * Bbm.width; const v = (ly / bh + 0.5) * Bbm.height;
+      if (T.flip) u = Bbm.width - u;
+      return [u / Bbm.width, v / Bbm.height];
+    };
+    const ps = [[0, 0], [Abm.width, 0], [0, Abm.height], [Abm.width, Abm.height]].map(([x, y]) => back(x, y));
+    const cl = v => Math.max(0, Math.min(1, v)), r = v => Math.round(cl(v) * 1000) / 1000;
+    const bx = [r(Math.min(...ps.map(p => p[0]))), r(Math.min(...ps.map(p => p[1]))), r(Math.max(...ps.map(p => p[0]))), r(Math.max(...ps.map(p => p[1])))];
+    return bx[2] - bx[0] > 0.01 && bx[3] - bx[1] > 0.01 ? bx : null;
+  }
+
   // ---------- 7. one spot (a face, a logo) compared on its own ----------
   // box = { x, y, w, h } in the original's pixels. The same spot is cut from the lined-up copy,
   // allowing it to have moved a little (AI edits often nudge people), and the two cut-outs are
@@ -1459,5 +1492,5 @@ fn cy(y: i32) -> u32 { return u32(clamp(y, 0, i32(p.h) - 1)); }
     return B0;
   }
 
-  return { align, findCut, score, changes, spot, repeats, shot, grayOf, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
+  return { align, findCut, score, changes, spot, repeats, shot, grayOf, edgeCut, whereOn, place, drawCopy, bounds, reshape, sizes, mapPoint, ready, fast: () => !!W, gpu: gpuInUse, gpuKind: i => (i ? gpuKind(i) : GPU.kind || ''), gpuWhy: () => GPU.why + (Object.keys(CAL).length ? ' [' + Object.entries(CAL).map(([k, c]) => k + ' ' + (c.off ? 'off' : 'on') + (c.tries ? ' ' + Math.round(c.g / c.tries) + '/' + Math.round(c.c / c.tries) + ' ms' : '')).join(', ') + ']' : ''), _t: { detail, moment, features, match, W: () => W, grayOf, refine, refineGPU, gpuReady, featuresGPU, matchGPU, CAL } };
 })();

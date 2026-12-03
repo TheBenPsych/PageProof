@@ -427,8 +427,9 @@ const runList = p => job.engines.map(e => p.runs[e]);
 const picDone = p => runList(p).every(r => !['wait', 'go', 'captcha'].includes(r.state));
 const picBusy = p => runList(p).some(r => ['go', 'captcha'].includes(r.state));
 
-async function picPayload(p) {
-  const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(p.blob); });
+async function picPayload(p, crop) {
+  const blob = crop && p.cropBlob ? p.cropBlob : p.blob;      // next round pick 1: the close crop
+  const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
   // A plain name: the search sites never see the photo's real file name.
   return { dataUrl, name: 'photo.jpg' };
 }
@@ -439,7 +440,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!t) return false;
   if (msg.type === 'rsHello') {
     if (t.captcha) captchaCleared(t);
-    if (t.stage === 'upload') { picPayload(t.p).then(pic => sendResponse({ task: true, stage: 'upload', pic })); return true; }
+    if (t.stage === 'upload') { picPayload(t.p, t.crop).then(pic => sendResponse({ task: true, stage: 'upload', pic })); return true; }
     sendResponse({ task: true, stage: t.stage });
     return false;
   }
@@ -488,7 +489,7 @@ async function runOne(p, engine) {
   tagTab(tab.id); const light = ppLightTab(tab.id, ENGINES[engine].start);   // lighter search pages (pick)
   // Search tabs are pinned (small icons at the left of the tab bar) so they don't fill it. A
   // pinned tab can't be in a tab group, so the old coloured groups are no longer made.
-  await new Promise(done => R.tasks.set(tab.id, { p, engine, tabId: tab.id, stage: 'upload', deadline: Date.now() + TASK_TIMEOUT, done, start: Date.now(), light }));
+  await new Promise(done => R.tasks.set(tab.id, { p, engine, tabId: tab.id, stage: 'upload', deadline: Date.now() + TASK_TIMEOUT, done, start: Date.now(), light, crop: !!run.crop }));
 }
 
 // Marks PageProof's own search tabs, so rsearch.js puts the PageProof logo on them straight away
@@ -706,7 +707,10 @@ function onResults(t, msg) {
     finishTask(t, 'fail', ENGINES[t.engine].short + ' showed results that PageProof could not read: its page has changed. A copy of the page is saved for Claude.');
     return;
   }
+  // The close crop (next round pick 1): links it adds are marked, so their copies say how they were found.
+  const had = t.crop ? new Set(p.links.map(x => x.key)) : null;
   for (const l of (msg.links || []).slice(0, 150)) addLink(p, l, t.engine);
+  if (had) for (const x of p.links) if (!had.has(x.key)) x.crop = 1;
   const run = p.runs[t.engine];
   run.count = (msg.links || []).length;
   run.pageUrl = msg.pageUrl;
@@ -1037,6 +1041,7 @@ async function measure(p, bmp, deep) {
     if (best && !w && best.sc.lines >= 0.3) {
       const A = deep ? await bigBitmap(p) : await origBitmap(p), Sh = PP_ALIGN.shot(A, small, best);
       Object.assign(best, { backdrop: Sh.backdrop, logos: Sh.logos, place: Sh.place, spot: Sh.emblem || Sh.slice || Sh.pattern, photo: Sh.photo });
+      try { const cut = PP_ALIGN.edgeCut(A, small, best); if (cut) best.cut = cut; } catch (x) { /* no answer */ }
     }
     const out = PP_VERDICT.fields(best, SCORE_VERSION);
     if (!deep) statCheck(out, Date.now() - t0 - (w && w._w || 0)); else PP_STATS.time('chk.deep', Date.now() - t0 - (w && w._w || 0));
@@ -1702,15 +1707,46 @@ function maybeIngest(p) {
     return;
   }
   if (p.links.some(l => verdict(l) === 'pending' && !RS_LISTS.isHidden(l.site, l.url))) return;
-  p.ingested = true;
   const links = p.links.filter(l => ['same', 'maybe'].includes(verdict(l)) && !RS_LISTS.isHidden(l.site, l.url) && !isRejected(p, l))
     .map(l => ({ ...l, verdict: verdict(l) }));
+  if (p.crop === 'go') p.crop = 'done';
+  if (cropWanted(p, links)) { cropRun(p); return; }
+  p.ingested = true;
   const done = job.engines.filter(e => p.runs[e].state === 'done');
   INGESTING.add(p);
-  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length); } })
+  const cropped = p.crop === 'done' ? { found: links.filter(l => l.crop).length } : null;
+  FC.ingest(p, links, BY[job.kind] || 'a search', { engines: done, crop: cropped }).then(r => { statPhoto(p, r && r.fresh || 0); if (!p.healthNoted) { p.healthNoted = true; return FC.engineResults(health, r.photo.id, !links.length); } })
     .catch(err => { p.ingested = false; console.warn('PageProof: could not add the copies', err); })
     .then(() => alikeCheck(p))
     .finally(() => { INGESTING.delete(p); saveJob(); autoDone(); });
+}
+// ---------- next round pick 1: a second try with a close crop ----------
+// When Keep searching's full search (Google Lens done) finds no copy at all, Google Lens gets one
+// more try with only the middle of the photo, where the person or subject is. Copies cropped tight,
+// or with a headline or border added, often only match on the middle. Your photo is still the one
+// every link is checked against. At most once every 180 days per photo (pic.cropOk, runner.js).
+const CROP_BOX = [0.2, 0.15, 0.8, 0.85];      // left, top, right, bottom (share of the photo)
+function cropWanted(p, links) {
+  if (!job || job.kind !== 'keep' || job.selftest || R.stop || p.crop || !p.cropOk || links.length) return false;
+  const g = p.runs.google;
+  return !!(g && g.state === 'done' && !R.gaveUp.google && !R.paused.google);
+}
+async function cropBlobOf(blob) {
+  const b = await createImageBitmap(blob);
+  const [x0, y0, x1, y1] = CROP_BOX, sx = Math.round(b.width * x0), sy = Math.round(b.height * y0);
+  const w = Math.max(1, Math.round(b.width * (x1 - x0))), h = Math.max(1, Math.round(b.height * (y1 - y0)));
+  const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(b, sx, sy, w, h, 0, 0, w, h);
+  b.close && b.close();
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+}
+async function cropRun(p) {
+  p.crop = 'go';
+  try { p.cropBlob = await cropBlobOf(p.blob); } catch (e) { p.crop = 'done'; maybeIngest(p); return; }
+  PP_STATS.add('keep.crop.tried');
+  Object.assign(p.runs.google, { state: 'wait', crop: true }); delete p.runs.google.why;
+  saveJob(); renderSoon();
+  await takeSlot();
+  try { await runOne(p, 'google'); } finally { giveSlot(); }
 }
 // From search to copy, and why each link was thrown out (How PageProof is doing). Counts only.
 function statPhoto(p, fresh) {

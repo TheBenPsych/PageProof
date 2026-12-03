@@ -163,6 +163,9 @@ const PP_EVIDENCE = (() => {
       copy.acct && copy.acct.handle ? ['Posted by', { t: (copy.acctInfo && copy.acctInfo.ok && copy.acctInfo.name && copy.acctInfo.name !== copy.acct.handle ? copy.acctInfo.name + ' (' + copy.acct.handle + ')' : copy.acct.handle) + (copy.acct.url ? '  ' + copy.acct.url : ''), mono: true, max: 2 }] : null,
       // 4.94 : when the post went up, and how PageProof knows (Facebook and LinkedIn hide it).
       ...postedRows(copy),
+      // Next round picks 6 and 8: when their picture was uploaded, and the Internet Archive copy.
+      ...(typeof NX !== 'undefined' ? (u => u ? [['Uploaded', { t: [u.month ? u.month.text + ' (the month folder in their picture\'s address)' : '', u.server ? dayText(new Date(u.server.ms).toISOString()) + ' (the date their server gives for the file)' : ''].filter(Boolean).join('; '), max: 3 }]] : [])(NX.uploadOf(copy)) : []),
+      copy.ia && copy.ia.url ? ['Internet Archive', { t: copy.ia.url + '  (saved ' + dayText(copy.ia.at) + ')', mono: true, max: 3 }] : null,
       copy.acctInfo && copy.acctInfo.ok ? ['The account', { t: [
         copy.acctInfo.followers != null ? copy.acctInfo.followers.toLocaleString('en-US') + ' ' + copy.acctInfo.fw + ' on ' + dayText(copy.acctInfo.at) : '',
         { blue: 'Verified', paid: 'Paid check (bought, not verification)', gold: 'Verified organisation (gold check)', grey: 'Government account (grey check)', meta: 'Instagram/Facebook check (paid or earned)', yes: 'Verified by the site', no: 'No check' }[copy.acctInfo.verified] || '',
