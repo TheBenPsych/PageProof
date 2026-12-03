@@ -672,6 +672,27 @@ async function saveDiag(engine, kind, diag) {
 }
 // 4.111 (pick 4): a copy of a results page PageProof could not read goes to Documents ›
 // PageProof › problems (at most one per site every 3 hours, the newest 12 kept), for Claude.
+// 2026-12-03 safety check: a problem page is kept only so its layout can be looked at, so its
+// code is taken out before it is saved. Google's and Bing's pages are full of packed-up code,
+// which an antivirus may wrongly flag in a file in Documents, and opening the file by double-click
+// would run it. Scripts, frames and plug-ins are removed, on...= code is renamed (pp-inert.js), and
+// a rule at the top tells the browser never to run code in the file. Returns '' if it can't.
+function defusePage(html) {
+  try {
+    const s = String(html || '');
+    const note = /^<!--[^\n]*-->\n/.exec(s);
+    const doc = new DOMParser().parseFromString(ppInertHtml(s), 'text/html');
+    doc.querySelectorAll('script, noscript, iframe, frame, frameset, object, embed, applet, base, meta[http-equiv], link[rel~=preload], link[rel~=modulepreload], link[rel~=prefetch]').forEach(el => el.remove());
+    doc.querySelectorAll('[href], [src], [action], [formaction]').forEach(el => {
+      for (const a of ['href', 'src', 'action', 'formaction']) if (/^\s*(javascript|vbscript|data:text\/html)/i.test(el.getAttribute(a) || '')) el.setAttribute(a, '#');
+    });
+    const csp = doc.createElement('meta');
+    csp.setAttribute('http-equiv', 'Content-Security-Policy');
+    csp.setAttribute('content', "script-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'");
+    (doc.head || doc.documentElement).prepend(csp);
+    return '<!DOCTYPE html>\n' + (note ? note[0] : '') + '<!-- Code removed by PageProof: this copy is for looking at only. -->\n' + doc.documentElement.outerHTML;
+  } catch (e) { return ''; }
+}
 async function saveProblemPage(engine, html) {
   if (!html) return '';
   try {
@@ -682,8 +703,9 @@ async function saveProblemPage(engine, html) {
     const dir = await d.getDirectoryHandle('problems', { create: true });
     const n = new Date(), two = x => String(x).padStart(2, '0');
     const name = engine + '-page-' + n.getFullYear() + '-' + two(n.getMonth() + 1) + '-' + two(n.getDate()) + '-' + two(n.getHours()) + two(n.getMinutes()) + '.html';
+    const safe = defusePage(html); if (!safe) return '';
     const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
-    await w.write(html); await w.close();
+    await w.write(safe); await w.close();
     st[engine] = Date.now(); await api.storage.local.set({ ppProblemAt: st });
     const names = []; for await (const [k, h] of dir.entries()) if (h.kind === 'file' && /-page-\d{4}-\d\d-\d\d-\d{4}\.html$/.test(k)) names.push(k);
     names.sort((a, b) => a.slice(-20).localeCompare(b.slice(-20)));
