@@ -68,11 +68,11 @@ const piece = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); if (i
     const dir = { name: 'problems', async getDirectoryHandle() { return dir; }, async getFileHandle(n) { files[n] = files[n] || ''; return { async createWritable() { return { async write(x) { files[n] = typeof x === 'string' ? x : await new Response(x).text(); }, async close() {} }; } }; }, async removeEntry(n) { delete files[n]; }, async *entries() { for (const n of Object.keys(files)) yield [n, { kind: 'file' }]; } };
     RS_DOCS.dir = async () => dir; RS_DOCS.state = async () => 'granted';
     await chrome.storage.local.remove('ppProblemAt');
-    await window.__realSave('google', '<html>g</html>');
+    await window.__realSave('google', '<html><head><script>bad()</script></head><body><img src=x onerror="bad()"><p>g</p></body></html>');
     await window.__realSave('google', '<html>g2</html>');            // within 3 hours: not again
     return files;
   }).catch(e => ({ err: String(e) }));
-  ok(Object.keys(pr).length === 1 && /^google-page-\d{4}-\d\d-\d\d-\d{4}\.html$/.test(Object.keys(pr)[0]) && Object.values(pr)[0] === '<html>g</html>', 'Saved as problems\\google-page-<date>.html, at most once every 3 hours per site ' + JSON.stringify(Object.keys(pr)));
+  ok(Object.keys(pr).length === 1 && /^google-page-\d{4}-\d\d-\d\d-\d{4}\.html$/.test(Object.keys(pr)[0]) && /<p>g<\/p>/.test(Object.values(pr)[0]) && !/<script|\sonerror=/.test(Object.values(pr)[0]) && /script-src 'none'/.test(Object.values(pr)[0]), 'Saved as problems\\google-page-<date>.html, at most once every 3 hours per site, with its code taken out ' + JSON.stringify(Object.keys(pr)));
 
   // ---- 3: the daily check
   ok(/Apollo_17\.jpg\/500px-/.test(RUN) && /330px-/.test(RUN), 'The daily check uses a famous public-domain photo (the Earth from space), with a smaller copy if the first will not load');
