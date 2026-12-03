@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.127.2** (3 Dec 2026).
+Last updated: version **4.128.0** (3 Dec 2026).
 
 ---
 
@@ -179,6 +179,7 @@ Last updated: version **4.127.2** (3 Dec 2026).
 - **Published frames.** A frame found on the client's own paper is tagged Published and searched every 7 days. (4.125)
 - **Catching up after rests.** Photos searched while a site rested get that site's search once the rest is over: every other Keep searching turn, and big searches finish the skipped photos by themselves. (4.126)
 - **Big shoots test.** Tools › Big shoots test: pick a folder, PageProof searches the Smart frames and then every frame, and reports copies caught or missed, searches and time saved. Print or save as PDF, hide the name. Test photos never join a client. (4.127)
+- **Tracking tags taken off found links.** ?utm_…, yclid, gclid, fbclid, ved and the like come off every link a search finds (content tags like id= stay), older copies cleaned once and repeats joined with their answer kept; "Link as found" keeps the original address. (4.128)
 
 ## 5. Review the copies found
 
@@ -643,3 +644,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.127 | 3 Dec | Big shoots test: Smart vs every frame, printable report |
 | 4.127.1 | 3 Dec | Fix: Big shoots test reads photos faster |
 | 4.127.2 | 3 Dec | Fix: Lens keeps going after a text-search robot check |
+| 4.128 | 3 Dec | Tracking tags taken off found links (old ones too) |
