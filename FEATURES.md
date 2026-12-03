@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.128.0** (3 Dec 2026).
+Last updated: version **4.128.1** (3 Dec 2026).
 
 ---
 
@@ -645,3 +645,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.127.1 | 3 Dec | Fix: Big shoots test reads photos faster |
 | 4.127.2 | 3 Dec | Fix: Lens keeps going after a text-search robot check |
 | 4.128 | 3 Dec | Tracking tags taken off found links (old ones too) |
+| 4.128.1 | 3 Dec | Fix: Big shoots test says Step 1 of 2 and Step 2 of 2 |
