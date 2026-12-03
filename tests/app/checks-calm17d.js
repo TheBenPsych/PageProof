@@ -22,13 +22,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const fr = page.frames().find(f => /convert\.html/.test(f.url()));
   ok(!!fr, 'Convert files opens inside PageProof');
   const e0 = await fr.evaluate(state);
-  ok(/Convert files/.test(e0.h1) && !e0.old && e0.tabs.join('|') === 'Convert files*|Open odd files', 'One calm title and two tabs: ' + e0.tabs.join(' · '));
+  ok(/Open or convert files/.test(e0.h1) && !e0.old && e0.tabs.join('|') === 'Convert*|Open', 'One calm title and two tabs: ' + e0.tabs.join(' · '));
   ok(e0.empty && e0.pick && e0.what === 'What Convert can do' && !e0.main && !e0.side && !e0.add && !e0.start && !e0.over, 'Nothing open: one drop card with Add files and what Convert can do, no empty column on the right');
 
   // ---- the Open odd files tab
   await fr.click('#fTabOpen'); await T(500);
   const e1 = await fr.evaluate(state);
-  ok(e1.tabs.join('|') === 'Convert files|Open odd files*' && e1.what === 'What Open odd files can open' && /\?open=1$/.test(fr.url()), 'Open odd files is the second tab, with its own list of what it opens');
+  ok(e1.tabs.join('|') === 'Convert|Open*' && e1.what === 'What Open odd files can open' && /\?open=1$/.test(fr.url()), 'Open odd files is the second tab, with its own list of what it opens');
   await fr.click('#fTabConvert'); await T(500);
 
   // ---- two pictures
@@ -56,7 +56,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // the Open odd files tab with files in
   await fr.click('#fTabOpen'); await T(900);
   const s3 = await fr.evaluate(() => ({ tabs: [...document.querySelectorAll('#fTop .utabs button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')), h3: document.querySelector('#taskBox h3').textContent, tasks: [...document.querySelectorAll('#tasks .task b')].map(b => b.textContent), opens: !!document.getElementById('fOpens').offsetParent, chips: document.querySelectorAll('#fOpens .ktag').length, list: document.querySelectorAll('#view .odd .li').length }));
-  ok(s3.tabs[1] === 'Open odd files*' && s3.h3 === 'What you can do' && s3.tasks.join('|') === 'Open and look inside|Save as PDF' && s3.opens && s3.chips >= 10 && s3.list === 2, 'Open odd files keeps the files: What you can do, and the kinds of file it opens');
+  ok(s3.tabs[1] === 'Open*' && s3.h3 === 'What you can do' && s3.tasks.join('|') === 'Open and look inside|Save as PDF' && s3.opens && s3.chips >= 10 && s3.list === 2, 'Open odd files keeps the files: What you can do, and the kinds of file it opens');
 
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await T(2200);   // the job buttons fade to the new colour
   const dk = await fr.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] < 0.5 ? -1 : (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; return [...document.querySelectorAll('body *')].filter(e => e.offsetParent && !e.closest('img,canvas,input,textarea,.pane') && e.getBoundingClientRect().width > 30 && lum(getComputedStyle(e).backgroundColor) > 0.85).slice(0, 3).map(e => e.tagName + '.' + e.className + ' ' + getComputedStyle(e).backgroundColor); });
@@ -79,7 +79,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#openfiles')); await T(2500);
   const of = page.frames().find(f => /convert\.html/.test(f.url()));
   const o1 = of ? await of.evaluate(state) : { tabs: [] };
-  ok(o1.tabs.join('|') === 'Convert files|Open odd files*' && await page.evaluate(() => !!document.querySelector('#side .subs a.on[href="#files"]')), 'The Open odd files link opens Convert files on its second tab');
+  ok(o1.tabs.join('|') === 'Convert|Open*' && await page.evaluate(() => !!document.querySelector('#side .subs a.on[href="#files"]')), 'The Open odd files link opens Convert files on its second tab');
 
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

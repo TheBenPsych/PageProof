@@ -592,7 +592,7 @@ input.cpick{width:16px;height:16px;opacity:.35}
 .dhead{display:flex;align-items:center;gap:8px;position:sticky;top:-14px;margin:-14px -20px 0;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);z-index:3}
 .drawer .pair{gap:8px}
 .drawer .frame{border-radius:10px}
-.keptline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;min-height:22px}
+.keptline{display:inline}
 .pgbox{display:flex;flex-direction:column;gap:8px}
 .pgwait.pgload{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}   /* 2026-12-02: the same room the live page or its picture takes, so nothing below jumps */
 .pfwait{min-height:84px}   /* the room "What their page says" takes once read */

@@ -47,5 +47,5 @@
       e.preventDefault(); state.open = cur; render(true);
     }
   }, true);
-  document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('keysBtn'); if (b) { b.innerHTML = ic('help', 20); b.addEventListener('click', () => show(true)); } });
+  document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('keysBtn'); if (b) { b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span>'; /* 2026-12-02: a keyboard and "Keys", not a ? sign */ b.addEventListener('click', () => show(true)); } });
 })();

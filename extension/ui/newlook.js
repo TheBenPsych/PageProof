@@ -36,7 +36,10 @@ async function undoAt(i) {
 }
 document.addEventListener('DOMContentLoaded', () => {
   $id('topSearchIc').innerHTML = ic('find', 16);
-  $id('capBtn').innerHTML = `${ic('cam', 16)}<span>Capture a page</span>`;
+  $id('capBtn').innerHTML = `${ic('cam', 16)}<span>Capture <b id="capSite" style="font-weight:400;opacity:.85"></b></span>`;
+  // 2026-12-02 (Ben): the top Capture button captures the last website tab, and says which site.
+  const capName = async () => { try { const t = await lastWebTab(); const el = $id('capSite'); if (el) el.textContent = t ? site(t.url) : 'a page'; } catch (e) { /* no tabs */ } };
+  capName(); window.addEventListener('focus', capName); document.addEventListener('visibilitychange', () => { if (!document.hidden) capName(); });
   const sb = $id('topSearch'); if (sb && !sb.querySelector('.kbd')) sb.insertAdjacentHTML('beforeend', '<span class="kbd" title="Press / to search">/</span>');
   $id('undoBtn').addEventListener('click', e => {
     if (e.target.closest('[data-undolist]')) { undoMenu($id('undoMenu').hidden); return; }
@@ -237,15 +240,16 @@ Object.assign(ACTS, {
 });
 
 // Their copy, kept from the moment it was found.
-function keptBoxHtml(c) { return `<div class="keptline" id="keptline" data-id="${esc(c.id)}"></div>`; }
+// 2026-12-02 (Ben): a small link on the Their picture row, not a line of its own.
+function keptBoxHtml(c) { return `<span class="keptline" id="keptline" data-id="${esc(c.id)}"></span>`; }
 async function ppKeptLine() {
   const el = $id('keptline');
   if (!el) return;
   const k = await FC.kept.get(el.dataset.id).catch(() => null);
   if ($id('keptline') !== el) return;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-  el.innerHTML = k ? `<span class="tag ok">Their copy is kept</span><span class="muted">Saved ${shortDate(k.at)} · ${kb(k.size)}</span><button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}">Download it</button><span class="faint mono" title="SHA-256 fingerprint of the kept file">${esc(k.sha.slice(0, 16))}…</span>`
-    : `<span class="muted">Their copy isn't kept yet.</span><button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}">Keep it now</button>`;
+  el.innerHTML = k ? ` · <button class="linkbtn" data-act="keptsave" data-v="${esc(el.dataset.id)}" title="${esc('Their copy, kept on this computer ' + shortDate(k.at).toLowerCase() + ' (' + kb(k.size) + ')')}">Download kept copy</button>`
+    : ` · <button class="linkbtn" data-act="keptnow" data-v="${esc(el.dataset.id)}" title="Save their copy of the picture on this computer">Keep a copy</button>`;
 }
 Object.assign(ACTS, {
   keptnow: async v => {

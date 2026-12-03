@@ -1,6 +1,6 @@
 // The calm look, step 2: All copies and the copy panel. A short title, one command bar, the
 // column names once above the list (click Match or Found to sort), rows as cards with a tick box
-// for all, no clock button on rows, and a copy panel with three tabs, a facts line and a width
+// for all, no clock button on rows, and a copy panel with two tabs, a facts line and a width
 // you can drag.
 const { start } = require('./h.js'); const { seed } = require('./seed.js');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -64,7 +64,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       w: Math.round(d.getBoundingClientRect().width), grip: !!d.querySelector('#dgrip'), used: /How it.s used/.test(d.querySelector('.dpane[data-tab="sum"]').textContent),
     };
   });
-  ok(d.tabs.join() === 'This copy,Claim,The site', 'The panel has three tabs: This copy, Claim, The site');
+  ok(d.tabs.join() === 'This copy,The site', 'The panel has two tabs: This copy, The site (Claim went in 4.115)');
   ok(d.facts >= 2 && /Your client's/.test(d.caps) && /Theirs/.test(d.caps), `A line of facts sits under the pictures, which are named "Your client's" and "Theirs" (${d.facts} facts)`);
   ok(d.ans >= 3 && d.kbd === 0 && !d.used, 'The answer buttons have no key letters on them, and "How it\'s used" is not repeated in the list');
   // Drag the left edge to make the panel wider; it is remembered.

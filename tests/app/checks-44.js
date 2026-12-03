@@ -83,9 +83,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- Ready for legal (stolen copies)
   await page.evaluate(async i => { const c = await FC.DB.get('copies', i); c.status = 'stolen'; await FC.DB.put('copies', c); FCD = null; state.open = i; await render(true); }, id);
   await page.waitForTimeout(1500);
-  // 4.63: the old Ready for legal list became the Finish this claim steps.
-  const lg = await page.evaluate(() => { const b = document.querySelector('#claimsteps'); return b && { rows: b.querySelectorAll('.clstep').length, t: b.innerText }; });
-  ok(lg && lg.rows === 5 && /Capture their page/i.test(lg.t) && /viable/i.test(lg.t), 'Finish this claim shows 5 steps, one for the company (' + (lg ? lg.rows : 0) + ')');
+  // 2026-12-02: no claim steps; a Stolen copy has Portal lines and Mark sent to legal.
+  const lg = await page.evaluate(() => ({ steps: !!document.querySelector('#claimsteps'), b: [...document.querySelectorAll('.drawer .clfoot button')].map(x => x.textContent.trim()).join('|') }));
+  ok(!lg.steps && /Portal lines/.test(lg.b) && /Mark sent to legal/.test(lg.b), 'A Stolen copy has no steps, just Portal lines and Mark sent to legal (' + lg.b + ')');
 
   // ---- Research steps on Who's behind this site
   await go('who?site=site0.com'); await page.waitForTimeout(1500);

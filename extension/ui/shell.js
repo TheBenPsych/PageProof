@@ -16,7 +16,7 @@ const PP_MENU = [
   { id: 'library', label: 'Evidence', href: 'library',
     subs: [['All evidence', 'library'], ['Overview', 'capture'], ['Weekly summary', 'weekly']] },
   { id: 'tools', label: 'Tools', href: 'tools', icon: 'tools',
-    subs: [['All tools', 'tools'], ['Inspect a photo', 'inspect'], ['Compare two photos', 'compare'], ['Mark up a copy', 'markup'], ['Convert files', 'files'], ['Verify a pack', 'verify']] },
+    subs: [['All tools', 'tools'], ['Inspect a photo', 'inspect'], ['Compare two photos', 'compare'], ['Mark up a copy', 'markup'], ['Open or convert files', 'files'], ['Verify a pack', 'verify']] },
   { id: 'settings', label: 'Settings', href: 'settings',
     subs: [['General', 'settings'], ['Searching', 'ssearch'], ['Site lists', 'hidden'], ['Backups and team', 'backups'], ['Health', 'health'], ['Help and about', 'help']] },
 ];
@@ -35,8 +35,8 @@ const PP_CRUMBS = {
   home: 'Home', tools: 'Tools', capture: 'Evidence › Overview', search: 'New search', searches: 'All searches', found: 'All copies found',
   review: 'One at a time', clients: 'Clients and photos', folders: 'Client folders', photos: 'Clients and photos', owners: 'Site owners',
   who: 'Who\'s behind this site', keep: 'Keep searching', connect: 'Connect your photos', weekly: 'Evidence › Weekly summary', tocapture: 'Evidence › All evidence',
-  inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', files: 'Tools › Convert files',
-  openfiles: 'Tools › Open odd files', library: 'Evidence › All evidence', verify: 'Tools › Verify a pack', browser: 'Toolbar', settings: 'Settings',
+  inspect: 'Tools › Inspect a photo', compare: 'Tools › Compare two photos', markup: 'Tools › Mark up a copy', training: 'Tools › Training round', files: 'Tools › Open or convert files',
+  openfiles: 'Tools › Open or convert files', library: 'Evidence › All evidence', verify: 'Tools › Verify a pack', browser: 'Toolbar', settings: 'Settings',
   hidden: 'Settings › Site lists', computer: 'Settings › Searching', whatsnew: 'Settings › Help and about › What\'s new', health: 'Settings › Health', stats: 'Settings › Health › Stats', skipped: 'Skipped photos', setup: 'First-time setup', help: 'Settings › Help and about'
 };
 const PP_BADGES = {};

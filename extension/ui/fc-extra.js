@@ -171,7 +171,7 @@ const NX = (() => {
       b.remove();
       if (!ids.length || !MORE_VERB[status]) return;
       const saved = answerQuick(ids, status, plural(ids.length, 'more copy', 'more copies') + ' ' + VERB[status]);
-      toastUndo(plural(ids.length, 'more copy', 'more copies') + ' ' + VERB[status] + '.' + (status === 'stolen' ? ' Their claim steps wait in Not finished.' : ''));
+      toastUndo(plural(ids.length, 'more copy', 'more copies') + ' ' + VERB[status] + '.');
       await render(true);
       await saved;
     },

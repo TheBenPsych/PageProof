@@ -337,18 +337,16 @@ V.home = async () => {
   <div class="hlevel${most ? '' : ' one'}">${jobs}${most}</div>
   ${fc.board || ''}</div>${await homePhotoPanel()}`;
 };
-// 4.40: four number tiles at the top of Home. Each one is a click to the matching list.
+// 4.40: number tiles at the top of Home (2 since 2026-12-02: photos searched today, every photo searched once). Each one is a click to the matching list.
 function homeTiles(s) {
   if (!s) return '';
   const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
   const ring = `<svg class="ring" width="52" height="52" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="var(--sunk)" stroke-width="7"/><circle cx="27" cy="27" r="22" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(138.2 * (pct || 0) / 100).toFixed(1)} 138.2" transform="rotate(-90 27 27)"/></svg>`;
   const t = (href, label, n, sub) => `<a class="card htile" href="${href}"><span class="hn num">${n}</span><span class="hl">${label}</span><span class="hs">${sub}</span></a>`;
-  const ans = s.answered ? ` · ${s.answered.toLocaleString()} answered today` : '';
   return `<section class="htiles" id="homeTiles" aria-label="Today in numbers">
-    ${t('#found', 'New copies to answer', s.nNew.toLocaleString(), (s.newToday ? `<b class="up">+${s.newToday.toLocaleString()}</b> in the last day` : 'none in the last day') + ans)}
-    ${t('#found?filter=Not%20finished', 'Stolen, need a capture', s.caps.toLocaleString(), s.caps ? (s.oldest ? `<b class="${s.oldest >= 3 ? 'late' : ''}">Oldest has waited ${s.oldest} ${s.oldest === 1 ? 'day' : 'days'}</b>` : 'Marked today') : 'All captured')}
+    ${''/* 2026-12-02 (Ben): New copies and Stolen counts live in the list below, not in tiles too. */}
     ${t('#keep', 'Photos searched today', s.searched.toLocaleString(), s.found ? `${s.found} new ${s.found === 1 ? 'copy' : 'copies'} found` : 'no new copies yet')}
-    <a class="card htile hring" href="#keep?clients=1" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
+    <a class="card htile hring" href="#clients" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
   </section>`;
 }
 const homeFirstLine = (F, by) => F && F.total ? F.done.toLocaleString() + ' of ' + F.total.toLocaleString() + (F.never ? (by && by !== 'Done' ? ' · done ' + esc(String(by).replace(/^~ /, 'about ')) : '') : ' · all done') : 'Counting your photos';
@@ -497,7 +495,7 @@ async function homeFinds() {
     sub: esc(fin.map(n => n.name + ' (' + n.n.toLocaleString() + ' photos)').slice(0, 4).join(', ')) + (fin.length > 4 ? ' and more' : '') + '. New photos still get their first search when they arrive.', btn: { href: '#keep', label: 'See progress' }, btn2: { act: 'firstseen', label: 'OK' } });
   // 4. all is well: one quiet line saying searching is running
   // (calm look: "Keep searching is running" left the list, the status tile at the top says it)
-  if (!k.on) jobs.push({ lvl: 'warn', title: 'Keep searching is off', sub: 'Turn it on to search your clients\' photos all day.', btn: { href: '#keep', label: 'Turn it on' } });
+  // (2026-12-02: "Keep searching is off" left the list too; the status tile at the top says it.)
   // The small cards under the jobs.
   const most = S.most;
   let mostHtml = '';
@@ -720,6 +718,8 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Fewer buttons, less text, no doubled ways in', 'A big trim of buttons that didn\'t make sense, extra text and doubled ways to the same place. Home has 2 tiles. The top bar\'s Capture button names the site it will capture, and Keys has a keyboard picture. "How to capture", the extra "How it works" buttons, the Registrations button, "See them" buttons and the One at a time Undo button are gone (U still undoes). Open files and Convert files are one tool. Keep searching has 3 tabs (Clients lives only in Clients and photos). Settings: "How hard this computer works", "While I use my PC: Ease off", one Files menu on Site lists, one Pick My Drive on Backups, shorter Health lines. Copies found has one Quick filters row, the copy panel\'s ••• menu only lists what\'s not already on screen, and empty filters, empty tabs and "Not named" words are hidden.'],
+  ['Stolen without the 5 steps, and a calmer copy panel', 'Pressing Stolen now works like Licensed: the answer is saved and the next copy opens. The 5 claim steps are gone. A Stolen copy\'s panel has two buttons: Portal lines (the legal portal lines, ready to copy) and Mark sent to legal. Not finished lists Stolen copies not sent to legal yet. The copy panel is calmer too: 2 tabs (This copy, The site), "Maybe the same" in the line under the pictures, the yellow box only for real problems, one Undo (on the note and the U key), small links on the Their picture row, and plain Evidence report and Capture buttons.'],
   ['Copies found answers and opens copies faster, without jumping', 'Opening a copy, the arrows in the panel, closing it and answering inside the panel now only draw the panel (the next copy shows at once, the list catches up a moment later), and an answer on a row only takes that row away. Rows keep their pictures, One at a time only swaps what changed, the copy panel stays where you were reading while details fill in, and their page keeps its space while it loads. Clients and photos also redraws about 5 times faster.'],
   ['Registration dates read from more folder names', 'The registration date after "reg" in a folder name is now read in many more ways (Reg 11.3.20, reg. 11/03/2020, reg 110320, registered 11-3-20, reg date: 11.3.20, reg Nov 3 2020 and more), from the photo\'s own folder and every folder above it. Copies that said "Damages: unknown, registration not found" get their answer straight away, with no new folder read needed. Shoot date ranges are still never taken as the registration date.'],
   ['Skip photos in a big search', 'On a big search\'s page, every photo still waiting or being searched has a Skip button on its square, and tick boxes let you skip several at once with Skip ticked. A skipped photo is left out of this search only (its search tabs close and the search goes on to the next photo). It is not Stop searching this photo, and Search it again puts it back once the search is done.'],

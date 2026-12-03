@@ -19,7 +19,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     group: document.querySelectorAll('.top .tgroup button, .top .tgroup a').length,
     undoLabel: (document.querySelector('#undoBtn') || {}).getAttribute ? document.querySelector('#undoBtn').getAttribute('aria-label') : '',
   }));
-  ok(r.tiles === 4, 'Home shows 4 number tiles (' + r.tiles + ')');
+  ok(r.tiles === 2, 'Home shows 2 number tiles (4.115) (' + r.tiles + ')');
   ok(r.ring, 'The "searched once" tile has its ring');
   ok(r.mains <= 1, 'At most one big blue button in the job list (' + r.mains + ')');
   ok(r.status, 'The status tiles sit at the top right of the page, not in the menu');

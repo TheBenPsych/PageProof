@@ -14,10 +14,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // Tools menu item with the four tools under it
   await page.goto(url('app.html#compare')); await page.waitForTimeout(1500);
   const m = await page.evaluate(() => ({ on: (document.querySelector('#side .nav.on') || {}).textContent || '', sub: [...document.querySelectorAll('#side .subs a')].map(a => a.textContent.trim()), cur: !!document.querySelector('#side .subs a.on[href="#compare"]') }));
-  ok(/Tools/.test(m.on) && m.cur && ['Inspect a photo', 'Compare two photos', 'Mark up a copy', 'Convert files'].every(t => m.sub.includes(t)), 'Tools menu item lists Inspect, Compare, Mark up, Convert: ' + m.sub.join(', '));
+  ok(/Tools/.test(m.on) && m.cur && ['Inspect a photo', 'Compare two photos', 'Mark up a copy', 'Open or convert files'].every(t => m.sub.includes(t)), 'Tools menu item lists Inspect, Compare, Mark up, Convert: ' + m.sub.join(', '));
 
   // Each tool: page heading, no logo, no link list, blue main button
-  for (const [f, h1] of [['inspect', 'Inspect a photo'], ['compare', 'Compare two photos'], ['markup', 'Mark up a copy'], ['convert', 'Convert files']]) {
+  for (const [f, h1] of [['inspect', 'Inspect a photo'], ['compare', 'Compare two photos'], ['markup', 'Mark up a copy'], ['convert', 'Open or convert files']]) {
     await page.goto(url(f + '.html')); await page.waitForTimeout(900);
     const r = await page.evaluate(() => ({
       h1: (document.querySelector('.tp-head h1') || {}).textContent || '', acts: document.querySelectorAll('#tpAct > *').length,
@@ -59,7 +59,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // Tools page: the six real tools (Opened lately is checked in checks-calm17.js)
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
   const tl = await page.evaluate(() => [...document.querySelectorAll('#tlTiles .tn-tile')].map(a => a.dataset.tool));
-  ok(tl.join() === 'inspect,compare,markup,files,openfiles,verify', 'Tools: the six tools: ' + tl.join(', '));
+  ok(tl.join() === 'inspect,compare,markup,files,verify', 'Tools: the five tools: ' + tl.join(', '));
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERR', e); process.exit(1); });

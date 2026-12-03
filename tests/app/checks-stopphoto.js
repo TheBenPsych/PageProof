@@ -51,13 +51,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(s2.st === 'new', 'U brings the match back to New');
   await page.evaluate(id => { state.fFilter = 'All'; state.open = id; return render(true); }, c.id); await page.waitForTimeout(1200);
   // More menu
-  await page.locator('.drawer [data-act="dmore"]').click(); await page.waitForTimeout(400);
-  const mi = page.locator('#rowMenu [data-act="stopphoto"]');
-  ok(await mi.count() === 1, 'More menu has Stop searching this photo');
+  const mi = page.locator('.drawer [data-act="stopphoto"]');
+  ok(await mi.count() === 1, 'The panel has Stop searching this photo (once: the ••• menu does not repeat it)');
   // The panel can redraw while it reads their page, so click it straight away (as other checks do).
-  await page.evaluate(() => document.querySelector('#rowMenu [data-act="stopphoto"]').click()); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('.drawer [data-act="stopphoto"]').click()); await page.waitForTimeout(500);
   await page.locator('dialog.stopask .stopok').check(); await page.locator('dialog.stopask .stopgo').click(); await page.waitForTimeout(1000);
-  ok(await page.evaluate(async c => !!(await FC.DB.get('photos', c.photo)).stopped, c), 'More menu stops it');
+  ok(await page.evaluate(async c => !!(await FC.DB.get('photos', c.photo)).stopped, c), 'The panel button stops it');
   // Backup carries it
   ok(await page.evaluate(async c => { FC.backupSoon(true); const s = await FC.settingsSnapshot(); return JSON.stringify(s.flags || []).includes(c.photo); }, c).catch(() => false), 'Settings backup lists the stopped photo');
   // Client's photos page: banner, badge, Search again

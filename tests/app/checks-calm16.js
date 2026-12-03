@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const b = await page.evaluate(() => ({ sub: document.querySelector('#wkClients .kh2').textContent.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#wkClients .wk-cr')].map(r => [r.querySelector('.wk-name b').textContent, r.querySelectorAll('.num')[1].textContent, r.getAttribute('href')]), more: document.querySelector('#wkClients .wk-more').textContent.trim(), none: document.querySelector('#wkNone').textContent.replace(/\s+/g, ' '), noneLink: document.querySelector('#wkNone a').getAttribute('href'), sort: document.querySelector('#wkClients .wk-ch .on').textContent.trim() }));
   ok(/22 clients searched this week/.test(b.sub) && b.rows.length === 14 && b.rows[0][0] === S.top && b.rows[0][1] === String(S.topFound) && b.sort === 'Copies found' && b.more === 'Show all 22 clients', 'By client: the top 14 by copies found, with Show all 22 clients');
   ok(b.rows[0][2] === '#found?client=' + encodeURIComponent(S.top), 'A client row opens that client in Copies found');
-  ok(/Not searched this week: /.test(b.none) && /and \d+ more|Media/.test(b.none) && b.noneLink === '#keep?tab=clients', 'Clients that were not searched this week are named in one line: ' + b.none.slice(0, 90));
+  ok(/Not searched this week: /.test(b.none) && /and \d+ more|Media/.test(b.none) && b.noneLink === '#clients', 'Clients that were not searched this week are named in one line: ' + b.none.slice(0, 90));
   await page.click('#wkClients .wk-more'); await T();
   ok(await page.evaluate(() => document.querySelectorAll('#wkClients .wk-cr').length) === 22, 'Show all lists every client');
   await page.click('#wkClients .wk-ch [data-v="name"]'); await T();

@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- list
   const t = await page.evaluate(() => [...document.querySelectorAll('.qf')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-  ok(t.length === 3 && /Found today/.test(t[0]) && /last 3 months/.test(t[2]), 'Three Quick filter buttons (Back online is gone in 4.15) (' + t.join(' | ') + ')');
+  ok(t.length >= 3 && /Found today/.test(t[0]) && t.some(x => /last 3 months/.test(x)) && !t.some(x => /Back online/.test(x)), 'One row of Quick filter buttons (4.115 joined the two rows; Back online is gone in 4.15) (' + t.join(' | ') + ')');
   await page.click('.qf[data-v="fresh"]'); await page.waitForTimeout(600);
   const fr = await page.evaluate(id => ({ n: LIST.length, has: LIST.includes(id) }), ids.fresh);
   ok(fr.n >= 1 && fr.has, 'The "Published in the last 3 months" tile filters to recent photos (' + fr.n + ')');
@@ -76,12 +76,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { look: !!d.querySelector('#lookbox'), tabs: [...d.querySelectorAll('.dtabs button')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), pinned: f.bottom <= innerHeight + 1 && f.top > innerHeight / 2, ans: d.querySelectorAll('.dfoot [data-act="dverdict"]').length, noReg: !d.querySelector('#regIn') };
   });
   ok(p.look, 'Panel has the "Look at these" box');
-  ok(p.tabs.join() === 'This copy,Claim,The site' && p.shown.join() === 'sum', 'Three tabs, This copy open first');
+  ok(p.tabs.join() === 'This copy,The site' && p.shown.join() === 'sum', 'Two tabs, This copy open first');
   ok(p.pinned && p.ans === 5, 'Answer buttons are pinned at the bottom of the panel');
   ok(p.noReg, 'Still no "Add the number" box in the panel');
-  await page.click('.dtabs [data-v="claim"]'); await page.waitForTimeout(300);
-  const cl = await page.evaluate(() => ({ shown: [...document.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab).join(), rules: !!document.querySelector('.dpane[data-tab="claim"] #rulesbox'), dmg: /Dates and damages/.test(document.querySelector('.dpane[data-tab="claim"]').textContent) }));
-  ok(cl.shown === 'claim' && cl.rules && cl.dmg, 'Claim tab has firm rules and dates and damages');
+  await page.click('.dtabs [data-v="site"]'); await page.waitForTimeout(300);
+  const cl = await page.evaluate(() => ({ shown: [...document.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab).join(), rules: !!document.querySelector('.dpane[data-tab="site"] #rulesbox'), dmg: /Dates and damages/.test(document.querySelector('.dpane[data-tab="sum"]').textContent) }));
+  ok(cl.shown === 'site' && cl.rules && cl.dmg, 'The site tab has the firm rules; This copy has dates and damages');
   await page.evaluate(id => { state.open = id; return render(true); }, ids.nodate); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => state.dTab === 'sum' && !/Dates and damages/.test(document.getElementById('drawer').textContent)), 'Next copy opens on Summary; no publish date means no damages section');
   // picture views
@@ -101,9 +101,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const before = ids.nodate;
   await page.evaluate(id => { state.open = id; return render(true); }, before); await page.waitForTimeout(500);
   await page.click('.dfoot [data-act="dverdict"][data-v="licensed"]'); await page.waitForTimeout(1200);
-  const af = await page.evaluate(async id => ({ open: state.open, st: (await FC.DB.get('copies', id)).status, undo: !!document.querySelector('.dfoot .undoline') }), before);
-  ok(af.st === 'licensed' && af.open && af.open !== before && af.undo, 'Answer in the panel opens the next copy, Undo shows at the bottom');
-  await page.click('.dfoot .undoline'); await page.waitForTimeout(1000);
+  const af = await page.evaluate(async id => ({ open: state.open, st: (await FC.DB.get('copies', id)).status, undo: !document.querySelector('.dfoot .undoline') && HIST.length > 0 }), before);
+  ok(af.st === 'licensed' && af.open && af.open !== before && af.undo, 'Answer in the panel opens the next copy; Undo is on the note and the U key, not a line in the panel');
+  await page.evaluate(() => undoLast()); await page.waitForTimeout(1000);
   ok(await page.evaluate(async id => (await FC.DB.get('copies', id)).status, before) === 'new', 'Undo puts it back');
   // Hide site from the panel: the next copy opens
   await page.evaluate(id => { state.fView = 'list'; state.open = id; return render(true); }, ids.nodate); await page.waitForTimeout(800);
@@ -112,7 +112,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click('#hidebox [data-act="hidesite"] >> nth=-1'); await page.waitForTimeout(1200);
   const h1 = await page.evaluate(() => ({ open: state.open, site: state.open && FCD.copies.find(x => x.id === state.open).site }));
   ok(h1.open && h1.site !== h0, 'Hide site in the panel opens the next copy (' + h0 + ' -> ' + h1.site + ')');
-  await page.click('.dfoot .undoline'); await page.waitForTimeout(1200);
+  await page.evaluate(() => undoLast()); await page.waitForTimeout(1200);
   ok(await page.evaluate(id => state.open === id, ids.nodate), 'Undo shows the site again and reopens its copy');
   // One at a time: Hide site, then the next copy; Undo brings it back
   await go('review'); await page.waitForTimeout(800);

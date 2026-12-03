@@ -48,7 +48,8 @@ const kAv = name => {
 };
 const kSeg = (label, act, opts, cur, v = x => x) => `<div class="wseg kseg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([val, l, title]) => `<button role="radio" aria-checked="${val === cur}" class="${val === cur ? 'on' : ''}" data-act="${act}" data-v="${esc(v(val))}"${title ? ` title="${esc(title)}"` : ''}>${l}</button>`).join('')}</div>`;
 const kSwitch = (attrs, on, label) => `<label class="switch"><input type="checkbox" ${attrs} aria-label="${esc(label)}" ${on ? 'checked' : ''}><span></span></label><span class="wswl">${on ? 'On' : 'Off'}</span>`;
-const KEEP_TABS = ['now', 'progress', 'clients', 'settings'];
+// 2026-12-02 (Ben): no Clients tab here; Clients › Clients and photos has the same list and columns.
+const KEEP_TABS = ['now', 'progress', 'settings'];
 const KENG = { google: ['g', 'G'], yandex: ['y', 'Y'], bing: ['b', 'B'] };
 const KSOC = { 'instagram.com': ['ig', 'IG'], 'facebook.com': ['fb', 'f'], 'x.com': ['x', 'X'], 'tiktok.com': ['tt', 'TT'], 'threads.net': ['x', '@'], 'linkedin.com': ['fb', 'in'], 'tumblr.com': ['x', 't'], 'youtube.com': ['y', '▶'] };
 const kDay = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -114,7 +115,7 @@ function libText(m, k) {
 const keepFresh = () => { if (state.shown === 'keep') renderAuto(); };
 V.keep = async () => {
   if (routeArg('start50')) { history.replaceState(null, '', '#keep'); setTimeout(() => ACTS.fifty(), 300); }
-  if (routeArg('clients')) history.replaceState(null, '', '#keep?tab=clients');
+  if (routeArg('clients') || routeArg('tab') === 'clients') { location.hash = 'clients'; return ''; }
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
   const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
@@ -141,9 +142,9 @@ V.keep = async () => {
   const fifty = !!(store.fcFifty && store.fcFifty.beat && store.fcFifty.running !== false && Date.now() - store.fcFifty.beat < 5 * 60000);
 
   // ---- control line: the tabs, then on/off, Pause and Show search window
-  const tabs = [['now', 'Now'], ['progress', 'Progress'], ['clients', 'Clients', rows.length], ['settings', 'Settings']];
+  const tabs = [['now', 'Now'], ['progress', 'Progress'], ['settings', 'Settings']];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Keep searching">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="keeptab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
-    <div class="konoff"><label class="switch"><input type="checkbox" data-act="keepon" aria-label="Keep searching" ${k.on ? 'checked' : ''}><span></span></label><span class="wswl" id="keepState">${k.on ? 'On' : 'Off'}</span></div>
+    ${k.on ? `<div class="konoff"><label class="switch"><input type="checkbox" data-act="keepon" aria-label="Keep searching" checked><span></span></label><span class="wswl" id="keepState">On</span></div>` : ''}
     ${k.on ? `${store.fcPause ? `<button class="btn kbtn" data-act="keeppause">${KI.play}Resume</button>` : kPauseMenu()}<button class="btn kbtn" data-act="keepshow">${KI.win}Show search window</button>` : ''}</div>`;
 
   // ---- info bars (the old banners)
@@ -167,7 +168,7 @@ V.keep = async () => {
     const hero = `<section class="card khero" id="keepNow">
       ${cur ? `<img class="kbig" src="${safeImg(cur.thumb)}" alt="">` : `<span class="kbig none">${KI.photo}</span>`}
       <div class="khm">
-        <span class="klive${s === 'running' ? '' : ' idle ' + s}">${s === 'running' ? '<span class="kpulse2"></span>Searching now' : esc(tl)}</span>
+        ${s === 'off' ? '' : `<span class="klive${s === 'running' ? '' : ' idle ' + s}">${s === 'running' ? '<span class="kpulse2"></span>Searching now' : esc(tl)}</span>`}
         <h2>${cur ? esc(cur.name) : s === 'off' ? 'Keep searching is off' : esc(offText ? tl : alive ? st.text || tl : 'Starting the search window…')}</h2>
         ${chips}
         ${!cur && offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}
@@ -275,7 +276,7 @@ V.keep = async () => {
       <div class="kln"><span class="kll">Yandex + Bing</span><div class="ksb sharebar" id="quickLane" role="img" aria-label="Yandex and Bing: a quick look at every never-searched photo first, then re-searches"><span class="s4" style="flex:${Math.max(1, F.total - q)}">Quick look at never-searched</span><span class="s3" style="flex:${Math.max(1, Math.round(F.total / 6))}">then re-searches</span></div></div>
       <p class="kmuted">The two lanes run side by side. Inside each client, 2 of every 3 first searches are its newest photos and 1 comes from a random older year.</p>`
       : '<p class="kmuted">Every photo has had its first search, so all searches go to keeping photos up to date. When new photos arrive, they get their share again.</p>'}
-      <div class="kshset"><span class="kfaint">Share for never-searched photos</span>${kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share)}</div></section>`;
+      <div class="kshset"><span class="kfaint">Share for never-searched photos: <b>1 in ${share}</b> · <a href="#keep?tab=settings">Change it in Settings</a></span></div></section>`;
     const order = `<section class="card korder" id="keepOrder"><div class="kh2">Which photos go first</div><ol>
       ${[[KC.red, KI.flag, '⚑ High priority photos', 'Next in line, then every 3 days'], [KC.amber, KI.star, '★ Priority clients', 'Right after'], [KC.blue, KI.sun, 'Newest photos', 'By year, quarter and day'], [KC.purple, KI.star, 'Popular and stolen before', 'Every 7 days'], [KC.teal, KI.clock, 'Everything else', 'The longest-waiting first'], [KC.grey, KI.week, 'Quiet photos', 'Last']].map(([c, i, b, x], j) => `<li><span class="kon">${j + 1}</span>${kSq(c, i, 30)}<span><b>${b}</b><span>${x}</span></span></li>`).join('')}</ol>
       <p class="kmuted">On top of that, 1 in ${share} searches goes to a photo that was never searched, until there are none left.</p></section>`;
@@ -348,8 +349,7 @@ V.keep = async () => {
       <div class="kcol">
         <div class="kgh">Where and what</div>
         <section class="card kgroup">
-          ${row(KC.blue, KI.win, 'Where searches run', 'A separate minimized window keeps your own window clear. It opens by itself for a robot check.', kSeg('Where searches run', 'searchplace', [['window', 'Separate minimized window'], ['pinned', 'Pinned tabs']], place))}
-          ${row(KC.pink, KI.acct, 'Read account details', esc(acct.now), kSwitch('id="acctread" data-act="acctread"', acct.on, 'Read account details'))}
+          ${''/* 2026-12-02 (Ben): Where searches run and Read account details live only in Settings › Searching */}
           ${row(KC.teal, KI.search, 'Whole library check', esc(libText(lib, k)), kSwitch('data-act="keeplib"', k.libCheck !== false, 'Whole library check'))}
           ${row(KC.green, KI.share, 'Share for never-searched photos', '⚑ High priority photos always go first', kSeg('Share for never-searched photos', 'firstshare', [[4, '1 in 4'], [3, '1 in 3'], [2, '1 in 2']], share))}
         </section>

@@ -21,7 +21,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const e = await page.evaluate(() => ({ h1: document.querySelector('.head h1').textContent.replace(/\s+/g, ' ').trim(), subs: [...document.querySelectorAll('.subs a')].map(a => a.textContent.trim()), t: document.querySelector('#ovEmpty').textContent, steps: document.querySelectorAll('#ovEmpty .cpsteps > div').length, btns: [...document.querySelectorAll('.head .headact .btn')].map(b => b.textContent.trim()), tiles: !!document.querySelector('#ovTiles'), cap: document.querySelector('#capBtn').getAttribute('href') }));
   ok(/Overview/.test(e.h1) && e.subs.join('|') === 'All evidence|Overview|Weekly summary', 'Capture a page is now Evidence › Overview: ' + e.subs.join(' · '));
   ok(/No captures yet/.test(e.t) && e.steps === 3 && !e.tiles && /not captured by themselves/.test(e.t), 'With no captures it shows a calm first-time card with three steps, and says Stolen copies are not captured by themselves');
-  ok(e.btns.join('|') === 'How to capture|Open packs folder' && e.cap === '#capture?how=1', 'The top has How to capture and Open packs folder (Verify a pack lives in Tools): ' + e.btns.join(' · '));
+  ok(e.btns.join('|') === 'Open packs folder', 'The top has only Open packs folder (How to capture went in 4.115; Verify a pack lives in Tools): ' + e.btns.join(' · '));
 
   // ---- 24 captures: 12 of Stolen copies, 12 other, taking turns (so some week has both kinds on
   // whatever day the check runs; one block after the other failed on some weekdays); the newer ones carry the new counts
@@ -70,14 +70,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(h.tsa.DigiCert.includes(`Answered ${S.digi} of ${S.saved} packs`) && /Every time|Missed/.test(h.tsa.DigiCert) && h.tsa.Sectigo.includes(`Answered ${S.sect} of ${S.saved}`) && /Missed/.test(h.tsa.Sectigo) && /Stepped in for 1 pack/.test(h.tsa.GlobalSign) && /Spare, used when/.test(h.tsa.Entrust), 'Trusted timestamps shows how often each service answered, and the spares: ' + h.tsa.Sectigo);
   ok(/Downloads › PageProof › case number/.test(h.where) && /kept in this browser/.test(h.where) && h.folder, 'Where your packs are, with Open folder');
 
-  // ---- how to capture (the tool, behind a button), tip closes for good
-  await page.click('.head [data-act="ovhow"]'); await page.waitForSelector('#ovHow');
-  const hw = await page.evaluate(() => ({ steps: document.querySelectorAll('#ovHow .cpsteps > div').length, last: document.querySelector('#ovHow .cplast').textContent, pressed: document.querySelector('.head [data-act="ovhow"]').getAttribute('aria-expanded') }));
-  ok(hw.steps === 3 && /last tab|Open the web page you want/.test(hw.last) && hw.pressed === 'true', 'How to capture opens the three steps and your last tab with Capture this page');
-  await page.click('#ovHow .kx'); await T();
-  ok(!(await page.$('#ovHow')), 'Its X closes it again');
-  await page.goto(url('app.html#home')); await T(800); await page.click('#capBtn'); await page.waitForSelector('#ovHow', { timeout: 30000 });
-  ok(await page.evaluate(() => location.hash === '#capture'), 'The blue Capture a page button in the top bar opens Overview with How to capture showing');
+  // ---- 4.115: no How to capture card; the top bar's Capture button captures your last website tab
+  ok(!(await page.$('.head [data-act="ovhow"], #ovHow')), 'No How to capture button or card');
+  await page.goto(url('app.html#home')); await T(800);
+  ok(await page.evaluate(() => document.getElementById('capBtn').dataset.act === 'capturelast' && /^Capture/.test(document.getElementById('capBtn').textContent.trim())), 'The blue Capture button in the top bar captures the last website tab you looked at');
+  await page.goto(url('app.html#capture')); await page.waitForSelector('#ovTiles', { timeout: 60000 }); await T(500);
   await page.click('#ovTip .kx'); await T(700);
   await page.reload(); await page.waitForSelector('#ovTiles', { timeout: 60000 });
   ok(!(await page.$('#ovTip')) && !(await page.$('#ovHow')), 'The tip stays closed once you close it');

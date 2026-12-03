@@ -28,8 +28,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- 2: Home counts the same new copies as the menu number and Copies found
   await page.evaluate(() => chrome.storage.local.remove('ppHomeSum'));
   await go('home', 3500);
-  const h = await page.evaluate(async () => ({ tile: +(document.querySelector('a.htile .hn, .htile .hn') || {}).textContent.replace(/\D/g, ''), badge: await FC.countNew() }));
-  ok(h.tile === h.badge && h.badge > 0, `Home's New copies to answer matches the menu number (${h.tile} = ${h.badge})`);
+  const h = await page.evaluate(async () => ({ tile: PP_BADGES.newCopies, badge: await FC.countNew(), dup: /New copies to answer/.test(document.querySelector('.hnew').textContent) }));
+  ok(h.tile === h.badge && h.badge > 0 && !h.dup, `The menu number is the real count of new copies, and Home doesn't repeat it as a tile (4.115) (${h.tile} = ${h.badge})`);
 
   // ---- 3, 4, 5: Evidence › Overview
   await page.evaluate(() => chrome.storage.local.set({ log: [] }));
@@ -54,7 +54,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- 7: Open odd files wording
   await go('tools');
   const odd = await page.evaluate(() => document.getElementById('view').textContent);
-  ok(!/RAW/.test(odd) && /ZIP, RAR and 7Z/.test(odd), 'Open odd files says what it really opens');
+  ok(!/RAW/.test(odd) && /ZIP, RAR,? (and )?7Z/.test(odd), 'Open odd files says what it really opens');
 
   // ---- 9, 10: short How it's used words; Damages column hides when empty
   await go('found');

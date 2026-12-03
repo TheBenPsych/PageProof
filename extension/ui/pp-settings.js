@@ -98,9 +98,9 @@ const SX = (() => {
     ['Video controls on Instagram and Facebook', 'video seek pause play frame reels bar', 'settings', 'sxVid'], ['Stop videos at the end', 'loop repeat video', 'settings', 'sxVidEnd'],
     ['Videos wait for you', 'autoplay video play by itself', 'settings', 'sxVidWait'], ['Keyboard keys for videos', 'space arrows comma video', 'settings', 'sxVidKeys'],
     ['Capture shortcut', 'keyboard keys alt shift p', 'settings', 'sxShort'], ['Right-click menu', 'context', 'settings', 'sxRc'], ['PageProof version and what\'s new', 'about update', 'settings', 'sxAbout'],
-    ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I\'m using my PC', 'gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
+    ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I use my PC', 'ease off gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
-    ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['Speed level', 'light normal strong', 'ssearch', 'sxSpeed'],
+    ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['How hard this computer works', 'speed level light medium normal strong', 'ssearch', 'sxSpeed'],
     ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'],
     ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'], ['Training round', 'practice new team member trainer quiz', 'backups', 'sxTrain'],
     ['Your photos folder', 'google drive reconnect pick again', 'backups', 'sxPhotos'], ['PageProof folder', 'documents', 'backups', 'sxDocs'], ['Backup folder', 'my drive', 'backups', 'sxBkFolder'],
@@ -270,8 +270,8 @@ V.ssearch = async () => {
     <div class="sx-col">
       ${group('Where searches run', `<div class="sx-picks" role="radiogroup" aria-label="Where searches run">${pick('window', 'win', 'Separate minimized window', 'Every search tab opens in one small PageProof window, kept minimized, so your own window stays clear')}${pick('pinned', 'pin', 'Pinned tabs', 'Small pinned tabs at the left of your own window, like before')}</div>`, 'sxPlace')}
       ${group('While searching',
-        row('pc', 'While I\'m using my PC', (use === 'full' ? 'Searches run at full speed all the time.' : use === 'pause' ? 'Keep searching waits while you use the mouse or keyboard, and carries on a minute after you step away. A search you start yourself still runs, gently.' : 'Searches work more gently while you use the mouse or keyboard, and go back to full speed a minute after you step away. ' + useSay + '.'),
-          `<select id="usesel" aria-label="While I'm using my PC">${[['gentle', 'Gentle'], ['full', 'Full speed'], ['pause', 'Pause Keep searching']].map(([v, l]) => `<option value="${v}"${use === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxUse' }) +
+        row('pc', 'While I use my PC', (use === 'full' ? 'Searches run at full speed all the time.' : use === 'pause' ? 'Keep searching waits while you use the mouse or keyboard, and carries on a minute after you step away. A search you start yourself still runs, gently.' : 'Searches work more gently while you use the mouse or keyboard, and go back to full speed a minute after you step away. ' + useSay + '.'),
+          `<select id="usesel" aria-label="While I use my PC">${[['gentle', 'Ease off'], ['full', 'Full speed'], ['pause', 'Pause Keep searching']].map(([v, l]) => `<option value="${v}"${use === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxUse' }) +
         row('page', 'Lighter search pages', 'In PageProof\'s own search tabs only: videos, web fonts and ads are not loaded, so the pages take less work. A site that stops answering gets normal pages for a day.', sw('data-act="lightpages"', light, 'Lighter search pages'), { id: 'sxLight' }) +
         row('acct', 'Read account details by itself', 'Followers, verified and owner company of social accounts, one a minute, only while Keep searching is on', sw('data-act="acctread"', acct, 'Read account details by itself'), { id: 'sxAcct' }) +
         row('page', 'Show their pages by themselves', 'Loads the site’s page in a copy’s panel and keeps a small picture of it', sw('data-act="pageauto"', pageAuto, 'Show their pages by themselves'), { id: 'sxPages' }) +
@@ -281,15 +281,15 @@ V.ssearch = async () => {
       ${group('This computer',
         row('pc', `${esc(hw.system)} · ${hw.cores} cores · ${hw.memGB} GB memory`, `${hw.freeGB !== null ? hw.freeGB + ' GB free now · ' : ''}${L.trim ? 'fewer tabs and checks at once while so little memory is free · ' : ''}checked at every search`, tag(hw.level + ' computer', hw.level === 'Light' ? 'warn' : 'ok'), { id: 'sxPc' }) +
         `<div class="sx-row sx-tilesrow"><div class="sx-tiles" id="sxLimits">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><span>${l}</span></div>`).join('')}</div></div>` +
-        row('speed', 'Speed level', `Daily batch takes ${L.fifty} at this level`, `<select id="hwsel" aria-label="Speed level">${[['auto', `Let PageProof decide (${hw.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Normal'], ['Strong', 'Strong: fast computer']].map(([v, l]) => `<option value="${v}" ${hw.choice === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxSpeed' }) +
+        row('speed', 'How hard this computer works', `Daily batch takes ${L.fifty} at this level`, `<select id="hwsel" aria-label="How hard this computer works">${[['auto', `Let PageProof decide (${hw.auto === 'Normal' ? 'Medium' : hw.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Medium'], ['Strong', 'Strong: fast computer']].map(([v, l]) => `<option value="${v}" ${hw.choice === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxSpeed' }) +
         fold('sxBack', 'pause', 'It also backs off by itself', 'When memory is nearly full or a laptop battery is low',
           '<ul><li>Keep searching pauses while almost all of the memory is in use (under 5% free; with a little more free it carries on one photo at a time), or on a laptop running on battery below 30%, and picks up again when that passes.</li><li>Big searches (the daily batch, a search you start) slow down to one photo check and one search tab at those times instead, so they still finish, and go back to full speed a minute later.</li><li>A busy processor doesn\'t slow searching down: it counts PageProof\'s own photo checks too.</li><li>Never goes over the limits above, even if you pick a faster pace or search speed.</li><li>This only sets how much work your computer does. How often Google, Yandex and Bing are asked stays at the safe search speed, so a stronger computer never causes more robot checks.</li></ul>', true))}
     </div></div></div>`;
 };
 V.ssearch.after = () => {
   SX.after();
-  document.getElementById('hwsel').onchange = async e => { await api.storage.local.set({ ppHw: { choice: e.target.value } }); toast('Speed level saved'); render(true); };
-  document.getElementById('usesel').onchange = async e => { await api.storage.local.set({ ppWhileUsing: e.target.value }); toast({ gentle: 'Searches work gently while you use your PC.', full: 'Searches run at full speed all the time.', pause: 'Keep searching waits while you use your PC.' }[e.target.value] || 'Saved'); render(true); };
+  document.getElementById('hwsel').onchange = async e => { await api.storage.local.set({ ppHw: { choice: e.target.value } }); toast('Saved'); render(true); };
+  document.getElementById('usesel').onchange = async e => { await api.storage.local.set({ ppWhileUsing: e.target.value }); toast({ gentle: 'Searches ease off while you use your PC.', full: 'Searches run at full speed all the time.', pause: 'Keep searching waits while you use your PC.' }[e.target.value] || 'Saved'); render(true); };
 };
 // "Your computer" is part of Searching now. Its old address still works.
 V.computer = async () => { state.sxFlash = 'sxPc'; setTimeout(() => location.replace('#ssearch'), 0); return ''; };
@@ -367,7 +367,7 @@ V.backups = async () => {
     st === 'granted' ? tag('Connected', 'ok') + '<button class="btn kbtn" data-act="bkpick">Change</button>'
     : st === 'prompt' ? tag('Needs one click', 'warn') + '<button class="btn primary kbtn" data-act="bkallow">Allow</button>'
     : st === 'offline' ? tag('Isn’t answering', 'bad') + '<button class="btn kbtn" data-act="bkretry">Try again</button><button class="btn kbtn" data-act="bkpick">Pick again</button>'
-    : tag('Not set up', 'grey') + '<button class="btn kbtn" data-act="bkpick">Pick My Drive</button>', { id: 'sxBkFolder' });
+    : tag('Not set up', 'grey'), { id: 'sxBkFolder' });
 
   // Moving to a new computer: the three steps, folded under one row.
   const today = bk && new Date(bk.at).toDateString() === new Date().toDateString();
@@ -464,7 +464,7 @@ V.hidden = async () => {
     return `<div class="sx-lrow"><span class="sx-site">${esc(h)}</span><span><span class="sx-kind">${kindOf(h)}</span></span><span class="sx-who">${who(h)}</span><span class="sx-lact">${typeof ppTeamBtn === 'function' ? ppTeamBtn(h, tab) : ''}${undo(h, tab === 'hidden' ? 'Show again' : 'Remove')}</span></div>`;
   };
   const cmd = `<div class="sx-cmd">
-    ${!flat ? b('hidadd', 'plus', tab === 'hidden' ? 'Hide a site' : 'Approve a site', ' primary') : ''}${b('hidload', 'file', 'Add from a file', tab === 'stolen' ? ' primary' : '')}${b('hidsave', 'down', 'Download list')}${b('exportlists', 'down', 'Export all lists')}${flat && tab !== 'stolen' ? '' : b('hidunload', 'bin', 'Take out a file’s sites')}
+    ${!flat ? b('hidadd', 'plus', tab === 'hidden' ? 'Hide a site' : 'Approve a site', ' primary') : ''}${tab === 'stolen' ? b('hidload', 'file', 'Add from a file', ' primary') : ''}<details class="ddw sxfiles"><summary class="btn kbtn">${ic('file', 16)}Files <span class="caret" aria-hidden="true">▾</span></summary><div class="ddm" role="menu">${tab === 'stolen' ? '' : b('hidload', 'file', 'Add from a file')}${flat && tab !== 'stolen' ? '' : b('hidunload', 'bin', 'Take out a file’s sites')}${b('hidsave', 'down', 'Download list')}${b('exportlists', 'down', 'Export all lists')}</div></details>
     <span class="sp"></span>${findBox(tab === 'stolen' ? 'Find a link' : tab === 'rejected' ? 'Find a rejected link' : tab === 'client' ? 'Find a site or a client' : 'Find or add a site, like patch.com or x.com/examplenews')}
     ${!flat ? `<select data-act="sxkind" aria-label="What it covers">${SX_KINDS.map(k => `<option value="${k}" ${state.hidKind === k ? 'selected' : ''}>${k === 'All' ? 'All kinds' : k}</option>`).join('')}</select>` : ''}</div>`;
   const note = tab === 'client' ? 'Add one from a copy: open it in Copies found and press Approve site.'
@@ -540,7 +540,9 @@ V.health = async () => {
   const bad = lights.filter(l => l[0] === 'bad'), warn = lights.filter(l => l[0] === 'warn');
   SX.DOT.health = bad.length + warn.length; SX.DOT.at = Math.max(SX.DOT.at, Date.now() - 50000);
   const isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);
-  const L = ([c, title, text, btn]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^Signed in: /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
+  // 2026-12-02 (Ben): a problem is explained once, in the box on top; the lists below say it in a few words.
+  const short = (c, text) => (c === 'bad' || c === 'warn') && bad.length + warn.length ? String(text).split(/\. /)[0].replace(/\.$/, '') + ' · see the box above' : text;
+  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^Signed in: /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
   const rows = test => lights.filter(l => test(l[1])).map(L).join('');
   // The bar on top: what needs you first, with its button.
   const need = [...bad, ...warn], first = need.find(l => l[3]) || need[0];
