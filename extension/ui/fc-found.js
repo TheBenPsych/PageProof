@@ -1301,10 +1301,14 @@ V.found = async () => {
     const multi = foldSites ? pageStoryKeys(xs) : null;
     // Social posts fold per account (never "N more from instagram.com").
     for (const c of xs) { const b = !foldSites ? c.id : isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : (multi.get(c.id) || FC.baseOf(c.site)); if (!clusters.has(b)) clusters.set(b, []); clusters.get(b).push(c); }
+    const order = foldSites ? sisterOrder(clusters, k) : [...clusters].map(e => [e[0], e[1], null]);
     body += `<div class="clist" data-for="${esc(k)}">`;
     let sawSure = false, maybeSep = false;
-    for (const [b, cs] of clusters) {
+    for (const [b, cs, run] of order) {
       if (shown >= state.more) break;
+      // Ben (2026-12-03): copies on sister sites (same owner) of the same client sit one under the
+      // other, with a quiet line above them naming the owner.
+      if (run) body += `<div class="sisrun" data-for="sisrun-${esc(run.key)}" role="note"><b>Sister sites</b> · ${plural(run.n, 'site')} owned by ${esc(run.owner)}${run.photo ? ' · same photo' : ''}</div>`;
       // Pick 1: a quiet line where the Maybes start, under the sure copies.
       if (state.fSort === 'act' && k !== 'weak') {
         if (cs[0].match === 'maybe') { if (sawSure && !maybeSep) { body += '<div class="maybesep" role="note">Maybes below: the checker is not sure about these</div>'; maybeSep = true; } }
@@ -1498,6 +1502,42 @@ function siteStrip(base, xs) {
 // 4.43 (picks): which copies share a row. Same page (2+ of your photos on it), else the same
 // story (same headline on 3+ sites, found within 3 days). Returns copy id -> row key.
 const storyKey = t => { const s = String(t || '').split(/\s[|–—-]\s|\s·\s/)[0].toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); return s.split(' ').length >= 4 && s.length >= 20 ? s : ''; };
+// Ben (2026-12-03): "put sister sites above or below each other if it's the same photo or same
+// client". Site clusters whose sites share a real owner and the same client are pulled up under the
+// first one, keeping the list's order otherwise. Sure copies and Maybes are never mixed, so the
+// "Maybes below" line stays right. Social posts and "photos on this page"/"Same story" rows stay put.
+// Returns [key, copies, run] with run set on the first cluster of each sister run of 2+ sites.
+function sisterOrder(clusters, gk) {
+  const ents = [...clusters];
+  const keyOf = (b, cs) => {
+    if (gk === 'weak' || /^(pg|st):/.test(b)) return '';
+    const c = cs[0];
+    if (isSoc(c)) return '';
+    const o = FCD.ownerOf.get(c.site);
+    if (!o || !o.real || o.sites.length < 2) return '';
+    return (c.match === 'maybe' ? 'm' : 's') + '|' + o.key + '|' + (c.clientName || '~');
+  };
+  const keys = ents.map(([b, cs]) => keyOf(b, cs));
+  const runs = new Map();
+  keys.forEach((s, i) => { if (s) { if (!runs.has(s)) runs.set(s, []); runs.get(s).push(i); } });
+  const out = [], used = new Set();
+  ents.forEach(([b, cs], i) => {
+    if (used.has(i)) return;
+    const s = keys[i], idx = s ? runs.get(s) : [i];
+    const sites = new Set(idx.map(j => FC.baseOf(ents[j][1][0].site)));
+    const together = s && idx.length > 1 && sites.size > 1;
+    idx.forEach((j, n) => {
+      used.add(j);
+      let run = null;
+      if (together && n === 0) {
+        const o = FCD.ownerOf.get(cs[0].site), ph = new Set(idx.flatMap(x => ents[x][1].map(c => c.photo)));
+        run = { key: gk + '|' + s, owner: o.name, n: sites.size, photo: ph.size === 1 };
+      }
+      out.push([ents[j][0], ents[j][1], run]);
+    });
+  });
+  return out;
+}
 function pageStoryKeys(xs) {
   const out = new Map(), pages = new Map(), stories = new Map();
   for (const c of xs) {
