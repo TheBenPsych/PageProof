@@ -3026,7 +3026,7 @@ const FC = (() => {
     if (!p.published && all.some(c => c.status === 'licensed' && /for this client/.test(c.auto || ''))) p.published = now;
     // A new copy of a frame in a look-alike set wakes the set: each frame gets one search, so the
     // exact frame that was copied is found.
-    if (fresh > 0 && p.bigSet && !opts.shared) { try { await DB.put('photos', p); const nw = await wakeShoot(p.id, p.bigSet); const me = await DB.get('photos', p.id); if (me && me.woke) p.woke = me.woke; if (nw > 1 && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.bigWake'); } catch (e) { /* the set waits its turn */ } }
+    if (fresh > 0 && p.bigSet && !opts.shared) { try { await DB.put('photos', p); const nw = await wakeShoot(p.id, p.bigSet); const me = await DB.get('photos', p.id); if (me && me.woke) p.woke = p.lastSearched && p.lastSearched < me.woke ? p.lastSearched : me.woke;   // this frame was just searched: only the rest of its set goes if (nw > 1 && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.bigWake'); } catch (e) { /* the set waits its turn */ } }
     p.copies = all.filter(c => c.status !== 'removed').length;
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
