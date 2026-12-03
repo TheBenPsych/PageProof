@@ -3,6 +3,9 @@
 // page never freezes while hundreds of links are checked. Nothing leaves the computer.
 importScripts('align.js');
 
+// How far the copy had to be stretched or slanted to line up (0 = not at all). A copy cut from
+// your photo is only resized; a poster or sign photographed at an angle needs both (4.121).
+const skewOf = T => Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0));
 const originals = new Map();   // picture number -> your picture (kept so its details are found once)
 
 self.onmessage = async e => {
@@ -19,7 +22,7 @@ self.onmessage = async e => {
     if (!A) throw new Error('no original');
     // 4.47: m.deep = the slower, full-size second look (close calls, Google's exact matches).
     const best = await PP_ALIGN.align(A, m.bmp, undefined, { fast: !m.deep });
-    out = best ? { lines: best.sc.lines, inliers: best.inliers || 0, matched: best.sc.matched, strength: best.sc.strength, midTex: best.sc.midTex, midMatched: best.sc.midMatched, inside: best.sc.inside } : { none: true };
+    out = best ? { lines: best.sc.lines, inliers: best.inliers || 0, matched: best.sc.matched, strength: best.sc.strength, midTex: best.sc.midTex, midMatched: best.sc.midMatched, inside: best.sc.inside, overlapA: best.sc.overlapA, skew: skewOf(best) } : { none: true };
     // Could count as a copy: check it isn't only a repeating press wall, a logo, or another shot
     // of the same building that lines up.
     if (best && best.sc.lines >= 0.3) {

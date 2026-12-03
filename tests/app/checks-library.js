@@ -169,6 +169,72 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   });
   ok(none === false, 'A page with a different photo adds nothing');
 
+  // ---- 4.121 (2026-12-03): the small fingerprint alone is not enough. Ben saw a Gorilla Glue can
+  // shown as "Maybe 76%" for a portrait. The real photo check must agree before a copy is added,
+  // and old fingerprint-only copies move to Removed once.
+  const A1 = 'd:Client A Media/Registered images/2026/11.20.26_Gala/A1.jpg';
+  const imgs = await page.evaluate(async () => {
+    const toData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+    const can = new OffscreenCanvas(500, 500), x = can.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 500, 500); x.fillStyle = '#e86a1c'; x.fillRect(200, 60, 100, 380); x.fillStyle = '#222'; x.fillRect(215, 40, 70, 30);
+    return { same: await toData(await T.camera(21)), other: await toData(await can.convertToBlob({ type: 'image/jpeg' })) };
+  });
+  const rs = await ctx.newPage();
+  rs.on('pageerror', e => { fails++; console.log('PAGEERROR', String(e).slice(0, 300)); });
+  await rs.goto(url('revsearch.html?job=none')); await rs.waitForTimeout(800);
+  const lc = await rs.evaluate(async ([id, imgs]) => {
+    const same = await libCheck(id, { url: 'https://news.example.com/s2', img: imgs.same });
+    const other = await libCheck(id, { url: 'https://shop.example.com/can', img: imgs.other });
+    return { same: same && { v: same.v, pct: same.pct, n: same.n }, other };
+  }, [A1, imgs]);
+  await rs.close();
+  ok(lc.same && (lc.same.v === 'same' || lc.same.v === 'maybe'), 'A real copy of the other photo passes the photo check: ' + JSON.stringify(lc.same));
+  ok(lc.other === null, 'An unrelated product picture is thrown out by the photo check');
+  const cl = await page.evaluate(async id => {
+    const mk = (k, extra) => FC.DB.put('copies', { id: id + '|' + k, photo: id, client: 'Client A Media', url: 'https://' + k + '/p', key: k + '/p', pk: k + '/p', site: k, match: 'maybe', pct: 76, status: 'new', ...extra });
+    await mk('guess.example.com', { via: 'library' });
+    await mk('checked.example.com', { via: 'library', full: 1 });
+    await mk('stolen.example.com', { via: 'library', status: 'stolen' });
+    await FC.meta.set('libGuessFix', '');
+    const n = await FC.dropLibGuesses(), again = await FC.dropLibGuesses();
+    const st = async k => (await FC.DB.get('copies', id + '|' + k)).status;
+    return { n, again, g: await st('guess.example.com'), c: await st('checked.example.com'), s: await st('stolen.example.com'),
+      why: ppMaybeWhy({ via: 'library', full: 1, match: 'maybe', status: 'new', pct: 45 }) };
+  }, A1);
+  ok(cl.n >= 1 && cl.again === 0 && cl.g === 'removed', 'Old fingerprint-only copies move to Removed once (' + cl.n + ')');
+  ok(cl.c === 'new' && cl.s === 'stolen', 'Photo-checked copies and answered copies stay');
+  ok(!/fingerprint only/.test(cl.why), 'A photo-checked library copy gives the normal Why Maybe: ' + cl.why);
+
+  // ---- 4.121: a poster's artwork on its own is not your photo of someone holding it, and one
+  // post matched to several frames of one shoot is one row.
+  const sg = await page.evaluate(async () => {
+    const m = { pct: 52, inl: 60, tiles: 30, str: 0.9, mid: 0.6, n: 120 };
+    const rule = { small: PP_VERDICT.score({ ...m, cov: 0.09, skew: 0.16 }), flat: PP_VERDICT.score({ ...m, cov: 0.09, skew: 0.01 }), old: PP_VERDICT.score(m), big: PP_VERDICT.score({ ...m, cov: 0.6, skew: 0.16 }) };
+    // A street photo with the art on a sign, photographed at an angle, against the art itself.
+    const art = T.draw(300, 400, 31), street = T.draw(1200, 800, 32), x = street.getContext('2d');
+    x.save(); x.translate(520, 260); x.transform(0.84, 0, 0.12, 1, 0, 0); x.drawImage(art, 0, 0, 220, 300); x.restore();
+    const A = await createImageBitmap(street), B = await createImageBitmap(art);
+    const best = await PP_ALIGN.align(A, B, undefined, { fast: true });
+    const f = PP_VERDICT.fields(best, 0);
+    return { rule, f: { pct: f.pct, cov: f.cov, skew: f.skew, n: f.n, tiles: f.tiles, inl: f.inl }, v: PP_VERDICT.score(f) };
+  });
+  ok(sg.rule.small === 'no' && sg.rule.flat === 'maybe' && sg.rule.old === 'maybe' && sg.rule.big === 'maybe', 'A small shared part that had to be stretched or slanted is not your photo: ' + JSON.stringify(sg.rule));
+  ok(sg.v === 'no' && sg.f.cov < 0.2, 'The artwork alone against a photo of the sign: ' + sg.v + ' ' + JSON.stringify(sg.f));
+  const fold = await page.evaluate(async () => {
+    const dir = 'd:Client A Media/Registered images/2026/11.20.26_Gala/', A1 = dir + 'A1.jpg', A2 = dir + 'A2.jpg';
+    const mk = (ph, k, extra) => FC.DB.put('copies', { id: ph + '|' + k, photo: ph, client: 'Client A Media', url: 'https://www.instagram.com/' + k, key: 'instagram.com/' + k, pk: 'instagram.com/' + k, site: 'instagram.com', use: 'social', match: 'maybe', status: 'new', ...extra });
+    await mk(A1, 'p/POST1/', { pct: 28 }); await mk(A2, 'p/POST1/', { pct: 52 });
+    await mk(A1, 'p/POST2/', { pct: 90, match: 'same' }); await mk(A2, 'p/POST2/', { pct: 95, match: 'same' });
+    await FC.meta.set('frameFold', '');
+    const n = await FC.foldFramesOnce(), again = await FC.foldFramesOnce();
+    const g = async (ph, k) => FC.DB.get('copies', ph + '|' + k);
+    const k1 = await g(A2, 'p/POST1/'), f1 = await g(A1, 'p/POST1/'), s1 = await g(A1, 'p/POST2/'), s2 = await g(A2, 'p/POST2/');
+    return { n, again, keep: k1.status, frames: (k1.frames || []).map(x => x.pct), folded: f1.status, into: f1.foldedInto === k1.id, same: [s1.status, s2.status], tag: ppFrameTag(k1) };
+  });
+  ok(fold.n === 1 && fold.again === 0 && fold.keep === 'new' && fold.folded === 'removed' && fold.into && fold.frames.join() === '28', 'One post matched to 2 frames of a shoot is one row, the best match kept: ' + JSON.stringify(fold));
+  ok(fold.same.join() === 'new,new', 'Same matches keep their own rows');
+  ok(/\+1 other frame/.test(fold.tag), 'The kept row says "+1 other frame"');
+
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

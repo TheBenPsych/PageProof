@@ -2744,6 +2744,7 @@ const FC = (() => {
     await DB.putMany('copies', out);
     // Their copy of the photo is kept the moment it is found (not for sites already approved).
     keepSoon(out.filter(c => c.times === 1 && c.status === 'new'));
+    if (out.some(c => c.status === 'new' && c.match === 'maybe')) try { await foldFrames([folderOf(p.id)]); } catch (e) { console.warn('PageProof: one row per post', e); }
     const all = await copiesOf(p.id);
     const firstTime = !searchedOnce(p);
     let gOn = true;
@@ -2912,6 +2913,71 @@ const FC = (() => {
       }
       if (bad.length) { await DB.putMany('copies', bad); await recount(photos); backupCopiesSoon(); touch('copies'); }
       await meta.set('dotFix', now);
+      return bad.length;
+    });
+  }
+  // 4.121 (Ben, 2026-12-03): one Instagram post showed as 4 rows, matched to 4 frames of one
+  // shoot (near-duplicate shots). Maybe copies of ONE page for several frames of the same shoot
+  // (same folder, same day) become one row: the best match is kept (a Same if there is one, else
+  // the highest %), the others move to Removed with foldedInto, and the kept row lists them in
+  // frames. Same matches always keep their own rows (a story can really use 3 frames).
+  const foldRank = c => (c.match === 'same' ? 1000 : 0) + (c.pct || 0);
+  async function foldFrames(folders) {
+    const now = new Date().toISOString(), put = [], photos = new Set();
+    for (const f of folders) {
+      if (!f) continue;
+      const ph = new Map((await DB.prefix('photos', f)).map(p => [p.id, p]));
+      const groups = new Map();
+      for (const c of await DB.prefix('copies', f)) {
+        if (c.status !== 'new' || c.foldedInto || !ph.has(c.photo) || folderOf(c.photo) !== f) continue;   // put back by hand: its own row
+        const g = (c.client || '') + '|' + (c.pk || pageKey(c.url)) + '|' + shootKey(ph.get(c.photo));
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(c);
+      }
+      for (const cs of groups.values()) {
+        if (new Set(cs.map(c => c.photo)).size < 2 || !cs.some(c => c.match === 'maybe')) continue;
+        cs.sort((a, b) => foldRank(b) - foldRank(a));
+        const keep = cs[0], fold = cs.slice(1).filter(c => c.match === 'maybe' && c.photo !== keep.photo);
+        if (!fold.length) continue;
+        const fr = new Map((keep.frames || []).map(x => [x.photo, x]));
+        for (const c of fold) {
+          for (const x of c.frames || []) if (x.photo !== keep.photo) fr.set(x.photo, x);
+          fr.set(c.photo, { photo: c.photo, pct: c.pct, id: c.id });
+          delete c.frames;
+          c.status = 'removed'; c.answered = now; c.removedBy = 'checker'; c.foldedInto = keep.id;
+          put.push(c); photos.add(c.photo);
+        }
+        keep.frames = [...fr.values()].filter(x => x.photo !== keep.photo);
+        put.push(keep); photos.add(keep.photo);
+      }
+    }
+    if (put.length) { await DB.putMany('copies', put); await recount(photos); backupCopiesSoon(); touch('copies'); }
+    return put.filter(c => c.foldedInto).length;
+  }
+  // Once: copies found before 4.121 are folded the same way.
+  async function foldFramesOnce() {
+    if (await meta.get('frameFold')) return 0;
+    return navigator.locks.request('pp-frame-fold', async () => {
+      if (await meta.get('frameFold')) return 0;
+      const n = await foldFrames([...new Set((await allCopies()).filter(c => c.status === 'new' && c.match === 'maybe').map(c => folderOf(c.photo)))]);
+      await meta.set('frameFold', new Date().toISOString());
+      return n;
+    });
+  }
+  // One time (4.121, 2026-12-03): copies added by the whole library check on the small fingerprint
+  // alone (before the real photo check was needed) and not answered yet move to Removed. Ben saw a
+  // Gorilla Glue can shown as "Maybe 76%" for a portrait. Put back still works.
+  async function dropLibGuesses() {
+    if (await meta.get('libGuessFix')) return 0;
+    return navigator.locks.request('pp-lib-guess-fix', async () => {
+      if (await meta.get('libGuessFix')) return 0;
+      const now = new Date().toISOString(), bad = [], photos = new Set();
+      for (const c of await allCopies()) {
+        if (c.via !== 'library' || c.full || !['new', 'later'].includes(c.status)) continue;
+        c.status = 'removed'; c.answered = now; c.removedBy = 'checker'; bad.push(c); photos.add(c.photo);
+      }
+      if (bad.length) { await DB.putMany('copies', bad); await recount(photos); backupCopiesSoon(); touch('copies'); }
+      await meta.set('libGuessFix', now);
       return bad.length;
     });
   }
@@ -3648,7 +3714,7 @@ const FC = (() => {
     }
   }
 
-  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
