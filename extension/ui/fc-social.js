@@ -254,7 +254,7 @@ const folOf = c => { const i = infoOf(c); return i && i.ok ? i.followers : null;
 function passAcct(c) {
   if (state.fVer !== 'Any') { const v = verOf(c); if (state.fVer === 'real' ? !REAL_V.includes(v) : v !== state.fVer) return false; }
   if (!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') return false;
-  if (!state.fRepost && c.rp && c.rp.state === 'repost') return false;
+  if (!state.fRepost && c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') return false;
   // 4.35 : a person's own account (just a name, no company or contact) is hidden too.
   if (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen') return false;
   if (state.fFol !== 'Any' && PP_SOCIAL.folBand(folOf(c)) !== state.fFol) return false;
@@ -265,7 +265,7 @@ function passAcct(c) {
 // 4.36.x ("Socials shows 9 matches but I see none"): copies hidden by the Show government,
 // Show reposts and shares and Show personal accounts ticks. The Social media tab number and the
 // Quick filter numbers leave them out, so a number never counts copies you can't see.
-const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && !!c.rp && c.rp.state === 'repost') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
+const ruleHidden = c => !!c && isSoc(c) && ((!state.fGov && state.fType !== 'Government' && typeOf(c) === 'Government') || (!state.fRepost && !!c.rp && c.rp.state === 'repost' && !c.backIn && state.fFilter !== 'Set aside') || (!state.fPerson && state.fType !== 'Person' && typeOf(c) === 'Person' && c.status !== 'stolen'));
 // passAcct, leaving one filter out (for the numbers in its own menu).
 function passAcctBut(c, k) { const was = state[k]; state[k] = 'Any'; try { return passAcct(c); } finally { state[k] = was; } }
 function acctFilterLine(dd, xsAll) {
