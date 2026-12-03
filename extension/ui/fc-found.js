@@ -284,7 +284,7 @@ function passStatus(c, f = state.fFilter) {
   if (f === 'Removed') return c.status === 'removed';
   if (c.status === 'removed') return false;
   if (f === 'All') return true;
-  if (f === 'Not finished') return typeof clOpen === 'function' && clOpen(c);   // claim steps not done (pp-claim.js)
+  if (f === 'Not finished') return typeof clOpen === 'function' && clOpen(c);   // Stolen, not sent to legal yet (pp-claim.js)
   return STATUS[c.status][0] === f;
 }
 // Sister sites: after you mark a copy stolen, other new copies of the same photo (or the same
@@ -776,7 +776,9 @@ async function ruleGate(c) {
 // Calm look: a picture address short enough for one line: the site, then the file name.
 const shortPic = u => { const t = String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''); const parts = t.split('/'); return parts.length > 3 ? parts[0] + '/…/' + parts[parts.length - 1].slice(-48) : t.slice(0, 80); };
 // Calm look: three tabs. "Their page" went: its title, other addresses and hidden data are in This copy.
-const DTABS = [['sum', 'This copy'], ['claim', 'Claim'], ['site', 'The site']];
+// 2026-12-02 (Ben): 2 tabs. Kind of site and the firm rules sit in The site, registration and
+// damages in This copy, and the Drive path is a link on the Photo row.
+const DTABS = [['sum', 'This copy'], ['site', 'The site']];
 async function drawer(list) {
   if (!state.open) return '';
   const c = FCD.copies.find(x => x.id === state.open);
@@ -799,22 +801,18 @@ async function drawer(list) {
   if (needsPostCheck(c) && !POST_BUSY.has(c.id)) postCheck(c).then(() => { if (state.open === c.id) renderAuto(); }).catch(() => {});
   else if (!c.pf && !PF_BUSY.has(c.id)) readTheirPage(c).then(() => { if (state.open === c.id) renderAuto(); }).catch(() => {});
   const ck = checksParts(c, reg, kind, hits, pub, capturedAt);
-  // Stolen: the claim steps (pp-claim.js) sit right under the pictures.
-  const clx = { p, reg, kind, hits, capturedAt, f, reports: logR.fcReports || [] };
-  const clHtml = c.status === 'stolen' && typeof clCard === 'function' ? await clCard(c, clx) : '';
-  const clOn = c.status === 'stolen' && typeof clOpen === 'function' && clOpen(c);
+  // 2026-12-02 (Ben): no claim steps after Stolen. The legal portal lines show only when asked for.
+  const clHtml = c.status === 'stolen' && state.portalFor === c.id && typeof ppPortalCard === 'function' ? await ppPortalCard(c, p, reg) : '';
   const sz = c.w && p && p.w ? (Math.abs(c.w / c.h - p.w / p.h) / (p.w / p.h) > 0.06 ? 'cropped' : (c.w * c.h) / (p.w * p.h) > 1.15 ? 'bigger than your client\'s' : (c.w * c.h) / (p.w * p.h) < 0.85 ? 'smaller' : 'same size') : '';
   const idx = list.indexOf(c.id);
-  const last = HIST[HIST.length - 1];
   // "Look at these": only problems, each with where to go next. The rest folds into one green line.
   const look = [], fine = [];
   if (linkCardOf(c)) look.push(['bad', 'warn', 'Only in a link preview', LINK_CARD(c), 'openpost', 'Open post']);
   else if (notInPost(c)) look.push(['bad', 'warn', 'Not seen in the post', NOT_IN_POST(c), 'openpost', 'Open post']);
   else if (coverWait(c)) look.push(['warn', 'maybe', 'Checking the post', COVER_WAIT, 'openpost', 'Open post']);
-  if (c.match === 'maybe') look.push(['warn', 'maybe', 'Maybe the same photo', 'The checker is not sure. Compare them closely.', 'compare', 'Compare']);
+  // 2026-12-02 (Ben): "Maybe the same" sits in the line under the pictures; the yellow box is for real problems.
   if (c.risk.level === 'sus') look.push(['bad', 'warn', 'Suspicious site', c.risk.why.join(' · '), 'dtab', 'Site', 'site']);
   else if (c.risk.level === 'watch') look.push(['warn', 'warn', 'Worth a look', c.risk.why.join(' · '), 'dtab', 'Site', 'site']);
-  else if (!soc) fine.push('Site looks normal');
   if (c.credit === 'removed') look.push(['copy', 'nocredit', 'Credit removed', 'Your client\'s photo carries a copyright line in its hidden data. Their copy has none.']);
   else if (c.credit === 'kept') fine.push('Credit kept');
   if (soc && c.rp && c.rp.state === 'repost') look.push(['warn', 'repeat', `${rpWord(c)} of ${origName(c)}'s post`, 'This account only passed someone else\'s post along. The original poster is the lead. See The post tab.', 'dtab', 'The post', 'page']);
@@ -825,15 +823,16 @@ async function drawer(list) {
   if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before.']);
   if (soc && c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Known account: marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before`, `You marked ${c.acct.handle}'s posts stolen before${c.repeatAt && c.repeatAt.length ? ' (' + c.repeatAt.slice(-3).map(shortDate).join(', ') + ')' : ''}.`, 'dtab', 'Account', 'acct']);
   else if (c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Repeat offender (${c.repeat} stolen before)`, `${c.knownN ? `${c.repeatWho} has ${c.knownN === 1 ? 'a link' : c.knownN + ' links'} on your stolen-before list.` : `You already marked copies on ${c.repeatWho} as Stolen.`}`]);
-  for (const h of hits.filter(h => h.lvl === 'stop' || h.lvl === 'warn')) look.push([h.lvl === 'stop' ? 'bad' : 'warn', 'warn', 'Firm rule: ' + PP_CHECKS.LVL[h.lvl][0], h.text, 'dtab', 'Claim', 'claim']);
-  if (ck.dmg && ck.dmg.lvl === 'warn') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
-  else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
-  else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'Claim', 'claim']);
+  for (const h of hits.filter(h => h.lvl === 'stop' || h.lvl === 'warn')) look.push([h.lvl === 'stop' ? 'bad' : 'warn', 'warn', 'Firm rule: ' + PP_CHECKS.LVL[h.lvl][0], h.text, 'dtab', soc ? 'Account' : 'The site', soc ? 'acct' : 'site']);
+  if (ck.dmg && ck.dmg.lvl === 'warn') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
+  else if (ck.dmg && ck.dmg.lvl === 'bad') look.push(['bad', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
+  else if (ck.dmg && ck.dmg.lvl === 'unk') look.push(['warn', 'clock', ck.dmg.title, ck.dmg.text, 'dtab', 'This copy', 'sum']);
   else if (ck.dmg && ck.dmg.lvl === 'ok') fine.push('Statutory damages');
   if (!c.clientName) look.push(['warn', 'who', 'Client unknown', 'Set the client in the This copy tab.', 'dtab', 'This copy', 'sum']);
   const lookN = look.filter(x => x[0] !== 'grey').length;
-  const dot = { page: c.credit === 'removed', claim: hits.some(h => h.lvl !== 'info') || (ck.dmg && ck.dmg.lvl !== 'ok'), site: c.risk.level !== 'ok' || (c.repeat && c.status === 'new'), acct: !c.acct || (c.repeat && c.status === 'new') };
-  const tabs = soc ? [['sum', 'This copy'], ['page', 'The post'], ['acct', 'Account'], ['claim', 'Claim']] : DTABS;
+  const ruleDot = hits.some(h => h.lvl !== 'info'), dmgDot = !!(ck.dmg && ck.dmg.lvl !== 'ok');
+  const dot = { page: c.credit === 'removed', sum: dmgDot, site: c.risk.level !== 'ok' || (c.repeat && c.status === 'new') || ruleDot, acct: !c.acct || (c.repeat && c.status === 'new') || ruleDot };
+  const tabs = soc ? [['sum', 'This copy'], ['page', 'The post'], ['acct', 'Account']] : DTABS;
   if (!soc && dot.page) dot.sum = true;
   if (!tabs.some(t => t[0] === state.dTab)) state.dTab = 'sum';
   const tab = state.dTab, show = k => tab === k ? '' : ' hidden';
@@ -853,26 +852,27 @@ async function drawer(list) {
   <div class="dview">${viewer}</div>
   ${view === 'side' ? `<div class="calm-caps"><span><b>Your client's</b>${p && p.w ? ` · ${p.w} × ${p.h}` : ''}</span><span><b>Theirs</b>${c.w ? ` · ${c.w} × ${c.h}` : ''}</span></div>` : ''}
   <div class="dvbar"><div class="seg sm" role="radiogroup" aria-label="Picture view">${[['side', 'Side by side'], ['slide', 'Slider'], ['page', soc ? 'The post' : 'Their page']].map(([k, l]) => `<button role="radio" aria-checked="${view === k}" class="${view === k ? 'on' : ''}" data-act="dview" data-v="${k}">${l}</button>`).join('')}</div><button class="btn ghost sm" data-act="compare">${ic('layers', 15)} Compare closely</button></div>
-  <div class="dchips factline">${c.pct >= 0 && c.pct != null ? `<span class="fchip" data-gloss="Lines up"><b class="num">${c.pct}%</b> lines up</span>` : ''}<span class="fchip" title="${esc(FC.USE[c.use][1])}">${esc(FC.USE[c.use][0])}</span>${c.country ? `<span class="fchip">${esc(c.country)}</span>` : ''}${sz ? `<span class="fchip">${esc(/^(bigger|smaller)/.test(sz) ? sz.split(' ')[0] + ' copy' : sz)}</span>` : ''}</div>
+  <div class="dchips factline">${c.match === 'maybe' ? '<span class="fchip fmaybe" title="The checker is not sure. Compare them closely.">Maybe the same</span>' : ''}${c.pct >= 0 && c.pct != null ? `<span class="fchip" data-gloss="Lines up"><b class="num">${c.pct}%</b> lines up</span>` : ''}<span class="fchip" title="${esc(FC.USE[c.use][1])}">${esc(FC.USE[c.use][0])}</span>${c.country ? `<span class="fchip">${esc(c.country)}</span>` : ''}${sz ? `<span class="fchip">${esc(/^(bigger|smaller)/.test(sz) ? sz.split(' ')[0] + ' copy' : sz)}</span>` : ''}</div>
   ${clHtml}
-  <section class="attn${lookN ? ' has' : ''}" id="lookbox"><h3>${lookN ? `${ic('warn', 15)} Look at these (${lookN})` : `${ic('check', 15)} Nothing needs a look${fine.length ? `<span class="okline"> · ${fine.map(esc).join(' · ')}</span>` : ''}`}</h3>
+  ${lookN ? `<section class="attn has" id="lookbox"><h3>${ic('warn', 15)} Look at these (${lookN})</h3>
     ${look.map(([col, i, t, s, act, b, v]) => `<div class="it"><span class="ico tag ${col}">${ic(i, 15)}</span><div><b>${esc(t)}</b>${s ? `<span class="lkwhy">${esc(s)}</span><span class="lki" tabindex="0" title="${esc(s)}" aria-label="${esc(s)}">ⓘ</span>` : ''}</div>${act ? `<button class="btn sm" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${b}</button>` : ''}</div>`).join('')}
-    ${lookN && fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}</section>
+    ${fine.length ? `<div class="okline">${ic('check', 14)} ${fine.map(esc).join(' · ')}</div>` : ''}</section>` : ''}
   <div class="dtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="dtab" data-v="${k}">${l}${dot[k] ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('')}</div>
   <div class="dpane" data-tab="sum"${show('sum')}>
     <dl class="facts">
       <dt>Client</dt><dd>${c.clientName ? esc(c.clientName) : `<span style="color:var(--warn);font-weight:600">Client unknown</span> <select data-act="setclient" aria-label="Set the client" style="border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px;padding:2px 4px"><option value="">Set…</option>${clients.map(n => `<option>${esc(n)}</option>`).join('')}</select>`}</dd>
-      <dt>Photo</dt><dd>${esc(c.photoName)}<span class="calm-sub">${p && p.w ? `${p.w} × ${p.h}` : ''}${p && p.w && stopRow(c) ? ' · ' : ''}${stopRow(c)}</span></dd>
+      <dt>Photo</dt><dd>${esc(c.photoName)}<span class="calm-sub">${p && p.w ? `${p.w} × ${p.h}` : ''}${path ? `${p && p.w ? ' · ' : ''}<button class="linkbtn" data-act="copytext" data-v="${esc(path)}" title="${esc(path)}">Copy Drive path</button>` : ''}${(p && p.w || path) && stopRow(c) ? ' · ' : ''}${stopRow(c)}</span></dd>
       ${picLinkRow(c, true)}
       <dt>Seen</dt><dd>${shortDate(c.firstSeen)}${c.lastSeen && c.lastSeen !== c.firstSeen ? ' → ' + shortDate(c.lastSeen) : ''}, ${c.times > 1 ? c.times + ' times' : 'once'}${c.by ? `<br><span class="muted" style="font-size:13px">First found by ${esc(byName(c.by))}${c.engines && c.engines.length ? ' on ' + c.engines.map(e => ({ google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' }[e] || esc(e))).join(', ') : ''}</span>` : ''}</dd>
-      <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button> · <a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a></span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
+      <dt>Their picture</dt><dd>${/^https?:/i.test(c.img || '') ? `<a class="picaddr" href="${safeUrl(c.img)}" target="_blank" rel="noreferrer" title="${esc(c.img)}">${esc(shortPic(c.img))}</a><span class="calm-sub"><button class="linkbtn" data-act="copytext" data-v="${esc(c.img)}">Copy</button> · <a href="${safeUrl(c.img)}" target="_blank" rel="noreferrer">Open</a>${keptBoxHtml(c)}${c.credit ? '' : ' · <button class="linkbtn" data-act="checkcredit">Check hidden data</button>'}</span>` : `The search site's small preview <span class="muted" style="font-size:13px">(PageProof did not get the picture from their page itself)</span>${!isSoc(c) && c.onPage === 'unknown' ? '<br><span class="muted" style="font-size:13px">Their page could not be read, so this stays a Maybe until you look.</span>' : ''}`}${isSoc(c) ? `<br><span class="muted" style="font-size:13px">${POST_BUSY.has(c.id) || !c.postChk ? 'Checking the post\'s own picture…' : c.postChk.state === 'seen' ? `The post's own picture matches (${c.postChk.pct}% lines up).` : c.postChk.state === 'notSeen' ? `<b style="color:var(--bad)">${c.postChk.browser === 'notSeen' ? 'None of the post\'s pictures is this photo.' : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo.`}</b>` : c.postChk.state === 'unsure' ? 'The post\'s picture looks close but not clearly the same. Compare closely.' : 'The post\'s own pictures could not be read (sign in to Facebook or Instagram in this browser so PageProof can look).'}${c.postChk && c.postChk.pic ? ` <a href="${safeUrl(c.postChk.pic)}" target="_blank" rel="noreferrer">See it</a>` : ''}${c.postChk ? ` · <a href="#" data-act="postagain">Check again</a>` : ''}</span>` : ''}</dd>
       ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:13.5px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
       ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
       ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
-      <dt>Hidden data</dt><dd>${c.credit ? CREDIT[c.credit] : `<button class="btn ghost sm" data-act="checkcredit">Check the hidden data</button>`}</dd>`}
+      ${c.credit ? `<dt>Hidden data</dt><dd>${CREDIT[c.credit]}</dd>` : ''}`}
     </dl>
-    ${keptBoxHtml(c)}
     ${soc ? '' : ck.page}
+    ${p && p.rel && reg ? `<section class="dsec"><div class="dsh">Copyright registration</div>${regBox(p, reg)}</section>` : ''}
+    ${ck.damages}
   </div>
   ${soc ? `<div class="dpane" data-tab="page"${show('page')}>
     <dl class="facts">
@@ -884,15 +884,9 @@ async function drawer(list) {
     ${ck.page}
     ${soc ? (view !== 'page' || livePage ? postCard(c) : '') : view !== 'page' ? `<button class="btn sm" style="align-self:flex-start" data-act="dview" data-v="page">${ic('eye', 15)} See their page above</button>` : ''}
   </div>` : ''}
-  ${soc ? `<div class="dpane" data-tab="acct"${show('acct')}>${acctPane(c)}</div>` : ''}
-  <div class="dpane" data-tab="claim"${show('claim')}>
-    ${c.status === 'stolen' ? '' : ck.legalBox}
-    ${p && p.rel && reg ? `<section class="dsec"><div class="dsh">Copyright registration</div>${regBox(p, reg)}</section>` : ''}
-    ${ck.damages}
-    ${ck.rules}
-    ${p && p.rel ? `<section class="dsec"><div class="dsh">Your client's photo in Drive</div>${pathBox(path)}</section>` : ''}
-  </div>
+  ${soc ? `<div class="dpane" data-tab="acct"${show('acct')}>${acctPane(c)}${ck.rules}</div>` : ''}
   ${soc ? '' : `<div class="dpane" data-tab="site"${show('site')}>
+    ${ck.rules}
     <a class="lookup" href="#who" data-act="gowho" data-v="${esc(c.id)}">${ic('owner', 18)}<span><b>Who's behind this site</b><br><span class="muted" style="font-size:13px">${f ? esc(f.names && f.names[0] ? 'Probably ' + f.names[0] : 'Names, contacts and domain facts') : 'Read names, contacts and domain facts off the site'}</span></span><span style="margin-left:auto">${ic('chev', 16)}</span></a>
     <dl class="facts">
       ${o && o.real ? `<dt>Site owner</dt><dd><a href="#owners" data-act="gowner" data-v="${esc(o.key)}" style="font-weight:600">${esc(o.name)}</a><br><span class="muted" style="font-size:13px">${esc(o.kind)}${o.sites.length > 1 ? ' · ' + FCD.copies.filter(x => o.sites.includes(x.site) && x.status !== 'removed').length + ' copies on their sites' : ''}</span></dd>` : ''}
@@ -912,18 +906,16 @@ async function drawer(list) {
   </div>`}
   </div>
   <div class="dacts dfoot">
-  ${last ? `<button class="undoline" data-act="undo">↶ Undo: ${esc(last.label)}<span class="kbd" style="margin-left:auto">U</span></button>` : ''}
   ${c.status === 'removed' ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Removed</b><br><span class="muted">Hidden from your results. It won't come back for this photo.</span></span><button class="btn" data-act="putback">Put back</button></div>` : `
-    ${['stolen', 'licensed'].includes(c.status) ? `<div class="row" style="gap:8px;font-size:13.5px"><span>Your answer: ${tagFor(c)}</span><button class="btn ghost sm" style="margin-left:auto" data-act="changeans">Change answer</button></div>` : ''}
     ${c.status === 'later' ? `<div class="row" style="gap:8px;font-size:13.5px"><span>${tagFor(c)} Answer it when you're ready.</span><button class="btn ghost sm" style="margin-left:auto" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button></div>` : ''}
-    ${clOn ? clFoot(c, clx) : `<div class="dans ansstrip" title="Choose one and the next copy opens here">
+    ${['stolen', 'licensed'].includes(c.status) ? (c.status === 'stolen' && typeof clFoot === 'function' ? clFoot(c) : '') : `<div class="dans ansstrip" title="Choose one and the next copy opens here">
       <button class="btn stolen" data-act="dverdict" data-v="stolen" title="Stolen (key Y)"><b>Stolen</b></button>
       <button class="btn licensed" data-act="dverdict" data-v="licensed" title="Licensed (key L)"><b>Licensed</b></button>
       <button class="btn" data-act="dverdict" data-v="removed" title="Remove (key N)"><b>Remove</b></button>
       ${c.status === 'later' ? '' : `<button class="btn later" data-act="dverdict" data-v="later" title="Not sure yet: move it to Check later (key C)"><b>Check later</b></button>`}
       <button class="btn" data-act="dverdict" data-v="skip" title="Skip (key →)"><b>Skip</b></button>
     </div>`}`}
-    <div class="dfoot2"><span class="dnav"><button class="btn sm icon" data-act="dstep" data-v="-1" aria-label="Previous copy"${idx > 0 ? '' : ' disabled data-why="This is the first copy in the list."'}>‹</button><span class="muted num">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}</span><button class="btn sm icon" data-act="dstep" data-v="1" aria-label="Next copy"${idx >= 0 && idx < list.length - 1 ? '' : ' disabled data-why="This is the last copy in the list."'}>›</button></span><span style="flex:1"></span><button class="btn sm primary" data-act="evidence">${ic('doc', 15)} Evidence report</button><button class="btn sm" data-act="capturecopy">${ic('capture', 15)} Capture</button><button class="btn sm" data-act="dmore" data-v="${esc(c.id)}" aria-label="More choices" title="More choices">${ic('dots', 15)}</button></div>
+    <div class="dfoot2"><span class="dnav"><button class="btn sm icon" data-act="dstep" data-v="-1" aria-label="Previous copy"${idx > 0 ? '' : ' disabled data-why="This is the first copy in the list."'}>‹</button><span class="muted num">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}</span><button class="btn sm icon" data-act="dstep" data-v="1" aria-label="Next copy"${idx >= 0 && idx < list.length - 1 ? '' : ' disabled data-why="This is the last copy in the list."'}>›</button></span><span style="flex:1"></span><button class="btn sm" data-act="evidence">${ic('doc', 15)} Evidence report</button><button class="btn sm" data-act="capturecopy">${ic('capture', 15)} Capture</button><button class="btn sm" data-act="dmore" data-v="${esc(c.id)}" aria-label="More choices" title="More choices">${ic('dots', 15)}</button></div>
   </div></aside>`;
 }
 
@@ -1003,7 +995,7 @@ function copyRow(c) {
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}
     </div>
     <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
-    <div class="acts">${c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done && typeof clOpen === 'function' && clOpen(c) ? `<button class="btn sm" data-act="openrow" data-v="${esc(c.id)}" title="Open the claim steps where you left off">Continue</button>` : done ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`
+    <div class="acts">${c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`
       : `<button class="btn sm stolen" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;
 }
@@ -1352,7 +1344,7 @@ V.found = async () => {
     ${shownOn.length ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
     ${recent.length ? `<div class="row activebar">
       <details class="justhid" style="margin-left:auto;max-width:100%"${state.justHidOpen ? ' open' : ''}><summary class="faint" style="cursor:pointer;text-align:right">Just hidden (${recent.length})</summary><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">${recent.map(h => `<button class="chip" style="cursor:pointer;text-decoration:line-through;text-decoration-color:var(--faint)" data-act="showsite" data-v="${esc(h)}" title="Show ${esc(h)} again">${esc(h)} <span style="text-decoration:none">↺</span></button>`).join('')}</div></details></div>` : ''}
-    <div class="cbody${state.fDense ? ' dense' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every claim is finished</b>When you mark a copy Stolen, its claim steps open right away. A claim you put aside with Finish later waits here.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
+    <div class="cbody${state.fDense ? ' dense' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
   </section>
   ${state.sis ? `<div class="bulk sis"><div style="flex:1 1 300px;min-width:0"><b>Same ${state.sis.same ? 'photo' : 'article'} on ${plural(state.sis.sites.length, 'sister site')} of ${esc(state.sis.owner)}</b><div style="font-size:13px;opacity:.85;overflow-wrap:anywhere">${esc(state.sis.sites.slice(0, 5).join(', '))}${state.sis.sites.length > 5 ? '…' : ''}</div></div><button class="btn" data-act="sisall">Mark ${state.sis.ids.length === 1 ? 'it' : 'all ' + state.sis.ids.length} stolen too</button><button class="btn" data-act="sisno">Not now</button></div>` : ''}
   ${state.picked.length ? `<div class="bulk float" role="toolbar" aria-label="Answer the picked copies"><b class="num">${state.picked.length} picked</b><i class="bsep" aria-hidden="true"></i><button class="bb stolen" data-act="bulk" data-v="stolen">Stolen</button><button class="bb licensed" data-act="bulk" data-v="licensed">Licensed</button><button class="bb" data-act="bulk" data-v="removed">Remove</button><button class="bb" data-act="bulk" data-v="later">Check later</button>${['Stolen', 'Not finished'].includes(state.fFilter) ? '<button class="bb" data-act="bulksent" title="Mark the picked Stolen copies as already sent to legal">Sent to legal</button>' : ''}<button class="bb" data-act="bulkhide">${state.fTab === 'social' ? 'Hide accounts' : 'Hide sites'}</button><button class="bb x" data-act="clearpick" aria-label="Clear the picks" title="Clear">✕</button></div>` : ''}
@@ -1784,11 +1776,9 @@ async function drawerVerdict2(status, id, c) {
   // 4.97: everything on screen changes now; the save follows behind.
   const saved = answerQuick([id], status, who + ' ' + VERB[status]);
   state.sis = sis;
-  // 4.63 : Stolen keeps this copy open and its claim steps start right here. The next copy
-  // opens after Sent to legal or Finish later.
-  if (status === 'stolen') { state.clNext = nextId; state.clOpenStep = ''; state.dTab = 'sum'; }
-  else if (state.open === id) state.open = nextId;
-  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' ? (isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '') + ' Finish the claim steps here.' : '.') + (nextId && status !== 'stolen' ? ' Next copy opened.' : ''));
+  // 2026-12-02 (Ben): Stolen works like Licensed, the next copy opens. No claim steps.
+  if (state.open === id) state.open = nextId;
+  toastUndo(who + ' ' + VERB[status] + (status === 'stolen' && isSoc(c) && c.acct ? '. ' + c.acct.handle + ' is now a known account.' : '.') + (nextId ? ' Next copy opened.' : ''));
   // 2026-12-02 (Ben, pick 2): the next copy's panel shows at once; the list follows a moment later.
   const fast = !sis && panelFast();
   if (fast) { await fast; listSoon(); } else await render(true);
@@ -1965,7 +1955,7 @@ Object.assign(ACTS, {
       <button data-act="mdo" data-v="okall|${id}">${ic('check', 16)}<span>For every client</span></button>` : ''}
       <small>${isSoc(c) ? 'Hide' : 'Hide this site'}</small>
       ${hideChoices(c).map(([h, l, d, warn]) => `<button data-act="mhide" data-v="${esc(h)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}
-      ${typeof clOpen === 'function' && clOpen(c) ? `<hr><button data-act="mdo" data-v="changeans|${id}">${ic('undo', 16)}<span>Change answer</span></button>` : ''}
+      ${['stolen', 'licensed'].includes(c.status) ? `<hr><button data-act="mdo" data-v="changeans|${id}">${ic('undo', 16)}<span>Change answer</span></button>` : ''}
       <hr>
       <button data-act="mdo" data-v="compare|${id}">${ic('layers', 16)}<span>Compare the two photos</span></button>
       <button data-act="mdo" data-v="evidence|${id}">${ic('doc', 16)}<span>Make evidence report</span></button>
@@ -2425,8 +2415,6 @@ Object.assign(ACTS, {
       // 4.97: the next copy shows now; the answer is saved behind (Undo is ready at once).
       saved = answerQuick([c.id], v, c.site + ' ' + VERB[v]);
       if (state.rvHold === c.id) state.rvHold = '';
-      // 4.63 (2a): Stolen opens the same claim steps; Sent to legal or Finish later comes back here.
-      if (v === 'stolen') { state.open = c.id; state.clBack = 'review'; state.clNext = ''; state.clOpenStep = ''; state.dTab = 'sum'; toastUndo(c.site + ' marked stolen. Finish the claim steps here.'); location.hash = 'found'; return; }
       toastUndo(c.site + ' ' + VERB[v] + '.');
       await render(true);
     } finally { answering = false; }
@@ -2461,7 +2449,7 @@ document.addEventListener('keydown', e => {
   if (r === 'found' && state.open) {
     if (k === 'Escape') { state.open = ''; drawPanel(); return; }
     const c = FCD && FCD.copies.find(x => x.id === state.open);
-    if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later') && !(typeof clOpen === 'function' && clOpen(c))) { e.preventDefault(); drawerVerdict(map[k]); }
+    if (map[k] && c && c.status !== 'removed' && !(map[k] === 'later' && c.status === 'later')) { e.preventDefault(); drawerVerdict(map[k]); }
   } else if (r === 'review' && state.rvTab === 'grid' && /^[1-9]$/.test(k)) {
     const b = document.querySelectorAll('.mgc')[+k - 1];
     if (b) { e.preventDefault(); ACTS.mgpick(b.dataset.v); }
