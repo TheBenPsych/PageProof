@@ -1,0 +1,53 @@
+// Why a search site rests (4.125, Ben 2026-12-03): the Search sites card said "Asked are you a
+// robot?" for every Google rest. Now each rest keeps its reason and start time, a blank page gets
+// a second look and a short 20-minute test rest, and robot words in a text-search page only count
+// when the page has no results.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { chromium } = require('playwright');
+let fails = 0;
+const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8');
+const STORE = X('fc-store.js'), RV = X('revsearch.js'), RS = X('rsearch.js'), W = X('fc-watch.js'), NEWS = X('pp-news.js');
+
+// FC.restWords, run on its own.
+const a = STORE.indexOf('  function restWords('), b = STORE.indexOf('  // Sites resting because they look broken');
+const box = {}; vm.runInNewContext(STORE.slice(a, b) + '\nthis.restWords = restWords;', box);
+const until = Date.now() + 3600000;
+ok(/^Asked "are you a robot\?" at /.test(box.restWords('google', until, {})), 'an old rest with no reason still reads as a robot check');
+ok(/^Sent blank pages at .*not a robot check/.test(box.restWords('google', until, { fcRestWhy: { google: 'blank' }, fcRestAt: { google: Date.now() } })), 'a blank-page rest says so, not "robot"');
+ok(/Breaking News/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotNews' } })), 'a Breaking News robot check says where it happened');
+ok(/Credit search/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotCredit' } })), 'a Credit search robot check says where it happened');
+ok(/restWords, ENGINE_NAME/.test(STORE), 'FC.restWords is shared');
+for (const f of ['ui/fc-keep.js', 'ui/pp-home.js', 'ui/fc-health.js', 'ui/pp-credit.js']) {
+  const s = X(f);
+  ok(/FC\.restWords\(/.test(s) && /fcRestAt/.test(s) && !/- 3600000\)/.test(s), f + ' words the rest from its real reason and start time');
+}
+
+// Every place that rests a site keeps the reason.
+const on = RV.slice(RV.indexOf('async function onCaptcha'), RV.indexOf('function captchaCleared'));
+ok(/rwhy\[t\.engine\] = 'robot'; rat\[t\.engine\] = Date\.now\(\)/.test(on), 'a Lens robot check keeps its reason and time');
+ok(/LIMIT_TEST = 20 \* 60000/.test(on) && /ms = Date\.now\(\) - \(ba\[t\.engine\] \|\| 0\) < LIMIT_AGAIN \? LIMIT_REST : LIMIT_TEST/.test(on), 'a first blank page rests 20 minutes, a second within 2 hours rests an hour');
+ok(/why\[eng\] = 'robotCredit'/.test(W), 'Credit search keeps its reason');
+ok(/google: 'robotNews'/.test(NEWS) && /PP_STATS\.pause\('google', 'robot'/.test(NEWS), 'Breaking News keeps its reason and logs the pause');
+
+// Google robot check in the Lens tab: only Google's real /sorry page or captcha box.
+ok(/form\[action\*="\/sorry\/"\]/.test(RS) && !/form\[action\*="sorry"\]/.test(RS), 'Lens robot check needs the real /sorry/ form');
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const fnA = W.indexOf('  async function readResultsInTab('), fnB = W.indexOf('  async function engineResting(');
+  const code = W.slice(fnA, fnB) + '\nwindow.__read = readResultsInTab;';
+  const read = async html => { await page.setContent(html); await page.addScriptTag({ content: code }); return page.evaluate(() => window.__read('bing')); };
+  const r1 = await read('<ol id="b_results"><li class="b_algo"><h2><a href="https://news.example.com/a">How a captcha stops unusual traffic</a></h2></li></ol>');
+  ok(!r1.robot && r1.links.length === 1, 'a result that talks about captchas is a result, not a robot check');
+  const r2 = await read('<p>Our systems have detected unusual traffic from your computer network.</p>');
+  ok(r2.robot && r2.how === 'words', 'a page with no results and robot words is a robot check');
+  const r3 = await read('<form id="captcha-form"></form>');
+  ok(r3.robot && r3.how === 'page', 'Google\'s captcha form is a robot check');
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})();

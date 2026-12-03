@@ -162,7 +162,10 @@ const PP_WATCH = (() => {
       } catch (e) { /* read what is there */ }
     }
     const body = (document.body ? document.body.innerText : '').slice(0, 4000);
-    if (/\/sorry\/|\/challenge/.test(location.pathname) || /unusual traffic|not a robot|captcha|verify you are (a )?human/i.test(body) || document.querySelector('form#captcha-form, #recaptcha, iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare"], #b_captcha')) return { robot: true };
+    if (/\/sorry\/|\/challenge/.test(location.pathname) || document.querySelector('form#captcha-form, #recaptcha, iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare"], #b_captcha')) return { robot: true, how: 'page' };
+    // 4.125: robot words in the page text only count when the page has no results at all. A news
+    // result that talks about "captcha" or "unusual traffic" is a result, not a robot check.
+    const robotWords = /unusual traffic|not a robot|captcha|verify you are (a )?human/i.test(body);
     const out = [];
     const push = (u, title) => {
       if (!u || !/^https?:/.test(u) || out.some(x => x.url === u)) return;
@@ -183,6 +186,7 @@ const PP_WATCH = (() => {
     };
     if (eng === 'bing') for (const a of document.querySelectorAll('#b_results li.b_algo h2 a, li.b_algo h2 a')) { push(unwrap(a.href), a.textContent); if (out.length >= 20) break; }
     else for (const h of document.querySelectorAll('#search a h3, #rso a h3, a h3')) { const a = h.closest('a'); push(a && unwrap(a.href), h.textContent); if (out.length >= 20) break; }
+    if (!out.length && robotWords) return { robot: true, how: 'words' };
     return { links: out };
   }
   async function engineResting(eng) {
@@ -194,7 +198,10 @@ const PP_WATCH = (() => {
   async function restEngine(eng) {
     const r = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
     r[eng] = Date.now() + 3600000;
-    await api.storage.local.set({ fcRest: r });
+    const w = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
+    const why = w.fcRestWhy || {}, at = w.fcRestAt || {};
+    why[eng] = 'robotCredit'; at[eng] = Date.now();
+    await api.storage.local.set({ fcRest: r, fcRestWhy: why, fcRestAt: at });
     stat('credit.robot'); stat('credit.robot.' + eng);
     if (typeof PP_STATS !== 'undefined') PP_STATS.pause(eng, 'robot', { ms: 3600000, job: 'credit' });
   }

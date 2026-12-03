@@ -31,7 +31,9 @@
   // ---------- spotting "are you a robot" checks ----------
   function robotCheck() {
     const p = location.pathname, t = (document.title + ' ' + (document.body ? document.body.innerText.slice(0, 1500) : '')).toLowerCase();
-    if (engine === 'google') return p.startsWith('/sorry') || !!document.querySelector('#captcha-form, form[action*="sorry"]');
+    // Google's real robot check is its /sorry/ page (with a captcha form or reCAPTCHA box). A normal
+    // results page is never treated as one, whatever its words say (4.125).
+    if (engine === 'google') return p.startsWith('/sorry') || !!document.querySelector('#captcha-form, form[action*="/sorry/"], iframe[src*="recaptcha"]');
     if (engine === 'yandex') return /showcaptcha|checkcaptcha/.test(p) || !!document.querySelector('.CheckboxCaptcha, .AdvancedCaptcha, form[action*="captcha"]');
     return !!document.querySelector('#b_captcha, iframe[src*="challenges.cloudflare"], iframe[src*="captcha"]') || /verify you are a human|one last step|solve the challenge/.test(t);
   }
@@ -419,8 +421,17 @@
     // Never on Bing: the rest of its page is look-alike photos and related pages, not matches.
     if (!links.length && engine === 'google') links = await googleLinks(true);
     else if (!links.length && engine !== 'bing') links = genericLinks(true);
-    const diag = engine === 'google' && !links.length ? googleDiag() : null;
-    if (diag && googleBlank()) return send({ type: 'rsLimited', diag });
+    let diag = engine === 'google' && !links.length ? googleDiag() : null;
+    // 4.125 (Ben, 2026-12-03): a page that looks blank is given one more chance before Google is
+    // rested: Google sometimes fills its list a few seconds late. Wait, look again, and read it if
+    // results came in. Only a page that is still blank counts as Google limiting.
+    if (diag && googleBlank()) {
+      await sleep(5000); eager(); window.scrollTo(0, document.body.scrollHeight); await sleep(1500); window.scrollTo(0, 0);
+      if (robotCheck()) return send({ type: 'rsCaptcha' });
+      links = await googleLinks(false);
+      if (!links.length) { diag = googleDiag(); if (googleBlank()) return send({ type: 'rsLimited', diag: { ...diag, again: true } }); }
+      else diag = null;
+    }
     // Drop duplicates and tiny junk.
     const seen = new Set();
     links = links.filter(l => l.url && !seen.has(l.url) && seen.add(l.url)).slice(0, 150);
