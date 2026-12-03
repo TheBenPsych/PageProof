@@ -1,0 +1,5 @@
+type: new
+title: See every folder's photo count
+news: Clients › Client folders: open a ticked client to see every folder PageProof read, with how many photos it found in each one. Empty folders, folders that were skipped (and why), photos that won't open, a folder Google Drive can't open, and RAW, .psd or video files that aren't searched all show in the list. Count in Google Drive and compare checks it against Drive for that one client, Read this client again reads it again right away, and Copy the list or Download CSV keeps a record. Your clients shows each client's photo count.
+timeline: Folder-by-folder photo counts on Client folders
+feature 4: **Folder-by-folder photo counts.** Open a client on Client folders: every folder with its number of photos, empty and skipped folders, photos that won't open, folders Drive can't open, and files that aren't photos (RAW, .psd, video). Count in Google Drive and compare, Read this client again, Copy the list / Download CSV, and the steps to check it yourself in Windows.
