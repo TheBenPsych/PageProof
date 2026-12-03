@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.127.0** (3 Dec 2026).
+Last updated: version **4.127.1** (3 Dec 2026).
 
 ---
 
@@ -640,3 +640,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.125.1 | 3 Dec | Fix: Client folders lists keep their scroll place |
 | 4.126 | 3 Dec | Catching up after a search site rests |
 | 4.127 | 3 Dec | Big shoots test: Smart vs every frame, printable report |
+| 4.127.1 | 3 Dec | Fix: Big shoots test reads photos faster |
