@@ -240,7 +240,9 @@ V.photos = async () => {
   const cl = clients.find(c => c.name === state.phClient);
   PH_CL = cl || null;
   // Smart big shoots: sort this client's shoots once when the page opens (new looks may have come in).
-  if (cl && !PH_SORTED.has(cl.name)) { PH_SORTED.add(cl.name); FC.sortShoots().then(() => { if (state.shown === 'photos' && state.phClient === cl.name) { PH = null; render(true); } }).catch(e => console.warn('PageProof big shoots:', e)); }
+  // Waits a moment so the page opens first, skips when the background sort ran in the last 15 minutes,
+  // and only redraws when a frame really changed.
+  if (cl && !PH_SORTED.has(cl.name)) { PH_SORTED.add(cl.name); const nm = cl.name; setTimeout(async () => { try { const m = await FC.meta.get('bigShoots'); if (m && Date.now() - (m.at || 0) < 15 * 60000) return; const r = await FC.sortShoots(); if (r && r.changed && state.shown === 'photos' && state.phClient === nm) { PH = null; render(true); } } catch (e) { console.warn('PageProof big shoots:', e); } }, 4000); }
   if (!PH || PH.client !== state.phClient) PH = { client: state.phClient, list: (await FC.DB.by('photos', 'client', state.phClient)).filter(p => !p.gone) };
   const all = PH.list, regs = (await FC.meta.get('regs')) || {}, rg = p => regSync(p, regs);
   if (state.phStop) { state.phFilter = 'stopped'; state.phStop = false; }   // the old "Show them" switch

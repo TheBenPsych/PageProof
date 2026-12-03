@@ -2139,7 +2139,7 @@ const FC = (() => {
     await meta.set('bigShoots', v);
     if (put.length) touch('photos');
     perf('sortShoots', Date.now() - t0, photos.length);
-    return v;
+    return Object.assign({}, v, { changed: put.length });
   }
   // A shoot's name for people: its folder (and day, when the folder has several days).
   function shootName(p) { const f = String(p.folder || folderOf(p.id)).replace(/\/$/, '').split('/'); const d = dayInName(p.name); const last = f[f.length - 1] || ''; return d && !last.includes(d) ? last + ' · ' + d : last; }
