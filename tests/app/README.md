@@ -57,6 +57,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 | `checks-rvkind.js` | One at a time: the All / Websites / Social media switch shows only that kind (also after an answer), is remembered, and the button on the Social media tab starts on Social media |
 | `checks-quickpdf.js` | Quick PDF: the small button inside the pop-up's blue Capture card makes the same full-page capture but only saves a plain PDF in Downloads › PageProof › Quick PDFs (no proof steps, case details, evidence pack, capture log line or Evidence library picture, and the capture is cleared after) |
 | `checks-slider.js` | The picture slider in the copy panel (Slide) and One at a time (Swipe): press anywhere on the picture and drag, it keeps hold of the mouse off the picture, and a background redraw waits until the button comes up |
+| `checks-printreport.js` | The Evidence report prints cleanly: every page is US Letter at 300 dots per inch, and a long report goes onto a follow-on page instead of leaving parts (like the fingerprints) out |
 | `speed.js` | Every main page draws quickly with 50,000 photos and 5,000 copies |
 
 To run them yourself (needs Node.js):
