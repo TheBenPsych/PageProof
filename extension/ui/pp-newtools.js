@@ -256,7 +256,7 @@ const entSoc = c => typeof PP_SOCIAL !== 'undefined' && PP_SOCIAL.isSocial(c.sit
 function ppMaybeWhy(c) {
   if (!c || c.match !== 'maybe' || !['new', 'later'].includes(c.status)) return '';
   const side = Math.min(c.w || 0, c.h || 0);
-  if (c.via === 'library') return 'Matched by its small fingerprint only, while searching another photo. Compare the two pictures.';
+  if (c.via === 'library' && !c.full) return 'Matched by its small fingerprint only, while searching another photo. Compare the two pictures.';
   if (c.via === 'credit' && !c.full) return 'Matched by its small fingerprint only, on a page that prints your client\'s credit.';
   if (c.via === 'watch') return 'Matched by its small fingerprint only, on a site you watch.';
   if (c.cover) return 'The post\'s cover is another picture. Your photo may be inside the post.';
@@ -275,7 +275,7 @@ function ppRowTags(c) {
   let h = '';
   if (c.via === 'credit') h += '<span class="tag blue" title="Found because the page prints your client\'s photo credit (Credit search)">Found by credit search</span>';
   if (c.via === 'watch') h += '<span class="tag blue" title="A new post on a site or account you marked Stolen before (Watching)">Found by the watch list</span>';
-  if (c.via === 'library') h += '<span class="tag blue" title="Spotted while PageProof searched a different photo: its small fingerprint matched this photo (whole library check). Check it like any Maybe.">Found while searching another photo</span>';
+  if (c.via === 'library') h += '<span class="tag blue" title="Spotted while PageProof searched a different photo: its small fingerprint matched this photo and the photo check agreed (whole library check).">Found while searching another photo</span>';
   const e = !entSoc(c) && entOf(c.site);
   if (e && e.status === 'Seemingly viable') h += `<span class="tag ok" title="${esc(e.entity || 'The company')} is actively registered${e.state ? ' in ' + esc(e.state) : ''}">✓ Seemingly viable</span>`;
   if (e && e.status === 'Not a viable entity') h += '<span class="tag bad" title="No actively registered company was found behind this site">Not a viable entity</span>';

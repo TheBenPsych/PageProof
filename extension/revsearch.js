@@ -1106,11 +1106,46 @@ async function libSpot(p, l, seen) {
       const hit = await FC.libMatch(look, p.fcId);
       if (!hit) continue;
       PP_STATS.add('lib.spotted');
+      // 4.121 (Ben, 2026-12-03): a Gorilla Glue can on a white page showed as "Maybe 76%" for a
+      // photo of a man in a suit. The small fingerprint (64 bits) alone is not proof: compared
+      // with thousands of library photos, a few unrelated pictures land close by chance. Now the
+      // real photo check (align.js) must say Same or Maybe before the copy is added.
+      const f = await libCheck(hit.photo, l);
+      if (!f) return;
       let site = l.site || ''; try { site = site || new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) { /* keep */ }
-      if (await FC_RULES.addFound(hit.photo, l.url, l.img || l.thumb || '', site, hit.dist, { by: 'a search of another photo (' + (p.name || 'photo') + ')', tag: { via: 'library' } })) PP_STATS.add('lib.found');
+      if (await FC_RULES.addFound(hit.photo, l.url, l.img || l.thumb || '', site, hit.dist, { by: 'a search of another photo (' + (p.name || 'photo') + ')', tag: { via: 'library', full: 1, match: f.v, pct: f.pct, inl: f.inl, tiles: f.tiles, str: f.str, mid: f.mid, n: f.n, sv: f.sv } })) PP_STATS.add('lib.found');
       return;
     }
   } catch (e) { console.warn('PageProof whole library check:', e); }
+}
+// The real photo check for a whole library hit: the library photo (from Drive, time-limited)
+// against their picture (downloaded again; only for the rare fingerprint hits). Returns the
+// check's numbers with v = 'same' | 'maybe', or null (different photo, or it could not be checked).
+async function libCheck(photoId, l) {
+  let pic = null;
+  try {
+    const ph = await FC.DB.get('photos', photoId);
+    if (!ph) return null;
+    const file = await RS_LATE(FC.fileFor(ph).catch(() => null), 20000, null);
+    if (!file) { PP_STATS.add('lib.noCheck'); return null; }
+    pic = (l.img && await fetchPicture(l.img)) || (l.thumb && await fetchPicture(l.thumb));
+    if (!pic || Math.min(pic.w, pic.h) < 80) { PP_STATS.add('lib.noCheck'); return null; }
+    const lp = { i: 'lib|' + photoId, blob: file, name: ph.name };
+    const f = Math.min(1, 640 / Math.max(pic.bmp.width, pic.bmp.height));
+    const small = await createImageBitmap(pic.bmp, { resizeWidth: Math.max(1, Math.round(pic.bmp.width * f)), resizeHeight: Math.max(1, Math.round(pic.bmp.height * f)), resizeQuality: 'high' });
+    let best;
+    try {
+      const w = await checkInWorker(lp, small, false);
+      if (w && w.stuck) { PP_STATS.add('lib.noCheck'); return null; }
+      best = w ? PP_VERDICT.fromWorker(w) : await PP_ALIGN.align(await origBitmap(lp), small, undefined, { fast: true });
+    } finally { R.origBmp.delete(lp.i); }
+    const out = PP_VERDICT.fields(best, SCORE_VERSION);
+    const v = PP_VERDICT.score(out);
+    if (v !== 'same' && v !== 'maybe') { PP_STATS.add('lib.notSame'); return null; }
+    if (!l.w) { out.w = pic.w; out.h = pic.h; }
+    return { ...out, v };
+  } catch (e) { PP_STATS.add('lib.noCheck'); return null; }
+  finally { freePic(pic); }
 }
 async function scoreLinkInner(p, l, seen, setTb, getTb) {
   let quick = null, tb = null;
