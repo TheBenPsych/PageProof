@@ -1,0 +1,43 @@
+/* Smart big shoots (4.125): the client's Big shoots switch, stacked look-alike sets, resting frames. */
+.bgsw{display:inline-flex;align-items:center;gap:8px;margin-left:8px;font-size:14px;color:var(--muted)}
+.bgseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.bgseg button{border:0;background:none;padding:5px 12px;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;border-right:1px solid var(--line)}
+.bgseg button:last-child{border-right:0}
+.bgseg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.bgseg button:focus-visible,.bgcfg:focus-visible,.bgn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bgcfg{border:0;background:none;color:var(--faint);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:6px;display:inline-flex;align-items:center}
+.bgcfg.on,.bgcfg:hover{background:var(--hover);color:var(--ink)}
+.pcard.bgstack .clpi{box-shadow:6px -6px 0 -1px var(--surface),6px -6px 0 0 var(--line),12px -12px 0 -1px var(--surface),12px -12px 0 0 var(--line);margin:12px 12px 0 0}
+.bgn{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.68);color:#fff;border:0;cursor:pointer;font:600 13px var(--font,inherit);padding:3px 9px;border-radius:12px;z-index:2}
+.bgn:hover{background:rgba(0,0,0,.82)}
+.bglead{position:absolute;left:46px;top:8px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;pointer-events:none;z-index:2}
+.pcard.bgrest .clpi img{filter:grayscale(.85) opacity(.6)}
+.pcard.bgrest > b{color:var(--faint)}
+.clgrp.bgopen{background:var(--sunk);border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+.clgh .sp{flex:1}
+.bgbox{padding:16px 18px;display:flex;flex-direction:column;gap:12px;font-size:14px;max-width:760px}
+.bgbox .kh2{display:flex;align-items:center;gap:8px}
+.bgf{display:flex;flex-direction:column;gap:6px}
+.bgf > b{font-size:13.5px}
+.bgf input[type=text]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13.5px;background:var(--surface);color:var(--ink)}
+.bgck{display:flex;gap:8px;align-items:center}
+.bgbox .row{display:flex;gap:8px;align-items:center}
+.bgbox .row .sp{flex:1}
+.bgdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.bgwhy{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:13.5px}
+.bgwhy ul{margin:0;padding-left:18px}
+.bgwhy p{margin:0}
+.bgwhy .bgwh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bgwhy .row{display:flex;gap:8px;flex-wrap:wrap}
+.bgwhy .row:empty{display:none}
+.bgwhy > .btn{align-self:flex-start}
+.kbig{display:flex;gap:28px;flex-wrap:wrap}
+.kbig div{display:flex;flex-direction:column}
+.kbig b{font-size:24px;color:var(--strong);font-variant-numeric:tabular-nums}
+.kbig span{font-size:13px;color:var(--muted)}
+.kbigbar{height:10px;border-radius:5px;background:var(--hover);overflow:hidden;display:flex}
+.kbigbar i{display:block;height:100%}
+.kbigt{font-size:14px}
+.kbigt .r{display:grid;grid-template-columns:minmax(0,1.4fr) 90px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.kbigt .r.h{font-size:12px;font-weight:600;color:var(--faint)}
+.kbigt .r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
