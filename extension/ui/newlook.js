@@ -304,7 +304,7 @@ async function ppStatusLine() {
       if (!k.on) items.push(['grey', 'Keep searching', 'Off', { href: '#keep', label: 'Turn on' }]);
       else if (st.fcPause) items.push(['warn', 'Keep searching', 'Paused', { href: '#keep', label: 'Open' }]);
       else if (s && s.state === 'closed') items.push(['bad', 'Keep searching', 'Stopped', { act: 'keepshow', label: 'Fix it' }]);
-      else items.push([alive ? 'run' : 'grey', 'Keep searching', (alive ? 'Searching' : 'Starting') + ` · ${today.searched} today${today.found ? ', ' + today.found + ' new' : ''}`, { href: '#keep' }]);
+      else items.push([alive ? 'run' : 'grey', 'Keep searching', (alive && s.state !== 'starting' ? 'Searching' : 'Starting') + ` · ${today.searched} today${today.found ? ', ' + today.found + ' new' : ''}`, { href: '#keep' }]);
       const broken = Object.keys(await FC.brokenEngines());
       if (broken.length) items.push(['bad', 'Search sites', broken.map(e => FC.ENGINE_NAME[e]).join(', ') + ' resting', { href: '#health', label: 'Fix it' }]);
       else items.push(['ok', 'Search sites', 'All working']);
