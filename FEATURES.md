@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.122.0** (3 Dec 2026).
+Last updated: version **4.122.1** (3 Dec 2026).
 
 ---
 
@@ -379,6 +379,9 @@ Last updated: version **4.122.0** (3 Dec 2026).
 - **Internet Archive copy.** Settings › General › Capturing can ask archive.org to save every page you mark Stolen, with your archive.org sign-in when you have one (off unless turned on; the saved page is public). (4.117)
 - **Problem pages saved without code.** Copies of changed search pages kept for checking have their code removed, and the Windows update file no longer skips the script safety setting. (4.117.1)
 - **No false "stopped" warning.** When the search window opens again, every spot (top status, Keep searching, Home, pop-up) says Starting at once instead of Stopped. (4.119.1)
+- **No fingerprint-only library matches.** A picture found while searching another photo is added only when the full photo check says Same or Maybe. (4.122.1)
+- **Signs and posters inside your photo don't count.** A small shared part that had to be stretched or slanted to line up is a flat thing in the photo, not the photo. (4.122.1)
+- **One row per post.** A page matched to several frames of one shoot shows once, with its best match. (4.122.1)
 
 ---
 
@@ -620,3 +623,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.120 | 3 Dec | Countries by web address ending only, plus a "We can pursue" site list |
 | 4.121 | 3 Dec | Folder-by-folder photo counts on Client folders |
 | 4.122 | 3 Dec | Breaking News check-in alert after 7 days with no photo found |
+| 4.122.1 | 3 Dec | Fix: Whole library check matches need the real photo check; Sign artwork no longer matches; one row per post for a shoot's frames |
