@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.114.2** (2 Dec 2026).
+Last updated: version **4.115.0** (2 Dec 2026).
 
 ---
 
@@ -233,6 +233,8 @@ Last updated: version **4.114.2** (2 Dec 2026).
 - **Roomy / Compact rows in All copies.** Compact shows smaller pictures and puts the file name on the link line, about half again as many copies on the screen. Remembered on this computer. (4.105)
 - **More bad-site lists.** Adult (Block List Project, HaGeZi), dangerous sites (HaGeZi Threat Intelligence) and gambling or dating sites (UT1 Toulouse) get red tags and count as Suspicious sites. (4.111)
 - **Quick clicks in All copies.** Opening a copy, stepping, closing and answering in the panel only draw the panel; an answer or a background change swaps just the rows that changed, so pictures stay loaded and nothing jumps. The panel keeps its scroll while details fill in, and their page keeps its space while it loads. (4.114.2)
+- **Stolen without steps.** Stolen moves on to the next copy; a Stolen copy has Portal lines and Mark sent to legal, nothing forced. (4.115)
+- **Calmer copy panel.** 2 tabs, the yellow box only for real problems, one Undo, small links in one line. (4.115)
 
 ## 6. Social media accounts
 
@@ -590,3 +592,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.114 | 2 Dec | Skip photos in a big search |
 | 4.114.1 | 2 Dec | Fix: Registration dates read from more folder names |
 | 4.114.2 | 2 Dec | Fix: Faster, steadier All copies and One at a time (only what changed is redrawn) |
+| 4.115 | 2 Dec | Stolen without steps, calmer copy panel |
