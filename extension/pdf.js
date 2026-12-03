@@ -22,10 +22,12 @@ function makePdf(pages, info) {
 
   pages.forEach((p, i) => {
     const pageNum = 3 + i * 3, contentNum = pageNum + 1, imgNum = pageNum + 2;
-    const pageH = +(p.height * pageW / p.width).toFixed(2);
-    obj(pageNum, () => add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] ' +
+    // A page can ask for its own size in points (the Evidence report is US Letter, 612 x 792);
+    // otherwise it is A4 wide and as tall as its picture.
+    const pw = p.ptW || pageW, pageH = p.ptH || +(p.height * pageW / p.width).toFixed(2);
+    obj(pageNum, () => add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + pageH + '] ' +
       '/Resources << /XObject << /Im0 ' + imgNum + ' 0 R >> >> /Contents ' + contentNum + ' 0 R >>'));
-    const draw = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im0 Do Q';
+    const draw = 'q ' + pw + ' 0 0 ' + pageH + ' 0 0 cm /Im0 Do Q';
     obj(contentNum, () => add('<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream'));
     obj(imgNum, () => {
       add('<< /Type /XObject /Subtype /Image /Width ' + p.width + ' /Height ' + p.height +

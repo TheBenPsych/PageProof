@@ -58,6 +58,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 | `checks-quickpdf.js` | Quick PDF: the small button inside the pop-up's blue Capture card makes the same full-page capture but only saves a plain PDF in Downloads › PageProof › Quick PDFs (no proof steps, case details, evidence pack, capture log line or Evidence library picture, and the capture is cleared after) |
 | `checks-cleanlinks.js` | Tracking tags (utm_, yclid, gclid, fbclid, ved, #:~:text ...) come off found links while content tags (id=, p=) stay; copies saved before are cleaned once and the same page joins into one row keeping its answer (Stolen wins, Stolen + Licensed left apart); the copy panel shows Link as found |
 | `checks-slider.js` | The picture slider in the copy panel (Slide) and One at a time (Swipe): press anywhere on the picture and drag, it keeps hold of the mouse off the picture, and a background redraw waits until the button comes up |
+| `checks-printreport.js` | The Evidence report prints cleanly: every page is US Letter at 300 dots per inch, and a long report goes onto a follow-on page instead of leaving parts (like the fingerprints) out |
 | `speed.js` | Every main page draws quickly with 50,000 photos and 5,000 copies |
 
 To run them yourself (needs Node.js):

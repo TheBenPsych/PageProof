@@ -12,6 +12,9 @@ const PP_EVIDENCE = (() => {
   const dayText = d => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const nowText = d => d.toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const ENG = { google: 'Google Lens', yandex: 'Yandex', bing: 'Bing' };
+  // US Letter, 8.5 x 11 in. The layout is 1240 units across; S = 2 makes 2480 x 3210 pixels,
+  // 300 dots per inch on paper. LETTER_PT is the page size in PDF points.
+  const S = 2, LETTER_H = Math.round(1240 * 11 / 8.5), LETTER_PT = { ptW: 612, ptH: 792 };
   const matchId = async (hash, url) => 'PP-S-' + (await sha256(new TextEncoder().encode(hash + '|' + url))).slice(0, 8).toUpperCase();
 
   async function grab(urls) {
@@ -47,8 +50,11 @@ const PP_EVIDENCE = (() => {
   // copy: { url, site, title, img, thumb, engines, firstSeen, lastSeen, times, by, match, pct, inl, mid, w, h, online }
   // opts: { caseNo, collector, owner: { name, kind, how[], clues[] }, report: true }
   async function page(ours, copy, opts = {}) {
-    const W = 1240, H = 1754, M = 64, G = 32, CW = (W - 2 * M - G) / 2;
-    const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+    // Printed on US Letter (8.5 x 11 in) at 300 dots per inch: the layout is drawn in units
+    // (1240 across) and the canvas is S times bigger, so text and photos print sharp.
+    const W = 1240, H = LETTER_H, M = 64, G = 32, CW = (W - 2 * M - G) / 2, FOOT = H - 124;
+    const pages = [];
+    let c, x;
     const FONT = 'system-ui, "Segoe UI", Arial, sans-serif';
     const font = (px, bold) => { x.font = (bold ? 'bold ' : '') + px + 'px ' + FONT; };
     const wrap = (t, maxW, maxLines = 6) => {
@@ -65,6 +71,18 @@ const PP_EVIDENCE = (() => {
       return out;
     };
     const INK = '#111827', MUTED = '#4B5563', BLUE = '#2A4BE0', ORANGE = '#C2410C', RED = '#B91C1C', GREEN = '#047857', LINE = '#D1D5DB';
+    let title = '', id = '';
+    // A new white page. A follow-on page gets a small heading so a loose sheet still says
+    // which report it belongs to. Returns where its content starts.
+    const newPage = cont => {
+      c = new OffscreenCanvas(W * S, H * S); x = c.getContext('2d'); x.scale(S, S);
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); pages.push(c);
+      if (!cont) return 0;
+      font(15, true); x.fillStyle = MUTED; x.fillText('PAGEPROOF · EVIDENCE OF USE · CONTINUED', M, 70);
+      font(24, true); x.fillStyle = INK; x.fillText(wrap(title, 820, 1)[0], M, 104);
+      font(15); x.fillStyle = MUTED; x.textAlign = 'right'; x.fillText('Match ID ' + id, W - M, 70); x.textAlign = 'left';
+      return 160;
+    };
     function postedRows(copy) {
       const P = typeof PP_POSTDATE !== 'undefined' ? PP_POSTDATE : null;
       const r = P ? P.ofCopy(copy) : null;
@@ -76,27 +94,33 @@ const PP_EVIDENCE = (() => {
         + (others.length ? ' The same date is in ' + others.map(s => s.how).join(' and ') + '.' : '') + (r.picked ? ' Two dates disagreed; this one was picked by hand.' : '');
       return [['Posted on', { t: P.long(r.ms, r.day) + (r.ways > 1 ? '  (checked ' + r.ways + ' ways)' : ''), color: r.ways > 1 ? GREEN : undefined }], ['', { t: how, color: MUTED, max: 4 }]];
     }
-    // A table: label column + one or two value columns. Returns the new y.
+    // A table: label column + one or two value columns. Returns the new y. A row is never cut
+    // in half: when it doesn't fit above the footer it goes onto a new page (the table's name
+    // is repeated with "continued"), so nothing is ever left out of the report.
     const table = (y, title, rows, cols) => {
       rows = rows.filter(r => r && r[1]);
-      if (!rows.length || y > H - 180) return y;      // never runs into the footer
-      font(21, true); x.fillStyle = INK; x.fillText(title, M, y); y += 14;
-      x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, y); x.lineTo(W - M, y); x.stroke(); y += 26;
-      const LW = 230;
-      for (const r of rows) {
-        const [k, ...vals] = r;
-        font(16, true); x.fillStyle = MUTED; x.fillText(k, M, y);
-        let lines = 1;
-        const n = cols || 1, cw = (W - 2 * M - LW) / n;
-        vals.slice(0, n).forEach((v, i) => {
-          const val = v && typeof v === 'object' ? v : { t: v };
-          x.fillStyle = val.color || INK; font(val.mono ? 14 : 16, !!val.bold);
-          if (val.mono) x.font = (val.bold ? 'bold ' : '') + '14px ui-monospace, Consolas, monospace';
-          const ls = wrap(val.t, cw - 12, val.max || 4);
-          ls.forEach((t, j) => x.fillText(t, M + LW + i * cw, y + j * 22));
-          lines = Math.max(lines, ls.length);
-        });
-        y += lines * 22 + 10;
+      if (!rows.length) return y;
+      const LW = 230, LH = 24, n = cols || 1, cw = (W - 2 * M - LW) / n;
+      const setFont = val => { font(val.mono ? 15 : 17, !!val.bold); if (val.mono) x.font = (val.bold ? 'bold ' : '') + '15px ui-monospace, Consolas, monospace'; };
+      const laid = rows.map(([k, ...vals]) => {
+        const cells = vals.slice(0, n).map(v => { const val = v && typeof v === 'object' ? v : { t: v }; setFont(val); return { val, ls: wrap(val.t, cw - 12, val.max || 4) }; });
+        return { k, cells, h: Math.max(1, ...cells.map(o => o.ls.length)) * LH + 10 };
+      });
+      // A table that fits on one page is kept whole: when it doesn't fit in what is left of
+      // this page it starts on the next one, so its rows (and column headings) stay together.
+      const all = 40 + laid.reduce((t, l) => t + l.h, 0);
+      if (y + all > FOOT && 160 + all <= FOOT) y = newPage(true);
+      let drawn = 0, headed = false;
+      for (const { k, cells, h } of laid) {
+        if (y + (headed ? 0 : 40) + h > FOOT) { y = newPage(true); headed = false; }
+        if (!headed) {
+          font(21, true); x.fillStyle = INK; x.fillText(title + (drawn ? ' (continued)' : ''), M, y); y += 14;
+          x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, y); x.lineTo(W - M, y); x.stroke(); y += 26;
+          headed = true;
+        }
+        font(17, true); x.fillStyle = MUTED; x.fillText(k, M, y);
+        cells.forEach(({ val, ls }, i) => { x.fillStyle = val.color || INK; setFont(val); ls.forEach((t, j) => x.fillText(t, M + LW + i * cw, y + j * LH)); });
+        y += h; drawn++;
       }
       return y + 14;
     };
@@ -106,16 +130,16 @@ const PP_EVIDENCE = (() => {
     if (om === undefined) { try { om = (await PP_META.read(new Uint8Array(await ours.blob.arrayBuffer()))).summary; } catch (e) { om = null; } }
     const cm = copyNow && copyNow.meta ? copyNow.meta.summary : null;
     const cr = credit(om, cm);
-    const id = await matchId(ours.hash, copy.url), made = new Date();
+    id = await matchId(ours.hash, copy.url); const made = new Date();
     const same = copy.match === 'same';
-
-    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    title = (same ? 'Same photo found on ' : 'Possible copy found on ') + copy.site;
+    newPage(false);
     // Header: logo, title, case details on the right.
     x.fillStyle = BLUE; x.beginPath(); x.roundRect ? x.roundRect(M, 52, 54, 54, 12) : x.rect(M, 52, 54, 54); x.fill();
     x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(M + 16, M + 15); x.lineTo(M + 24, M + 23); x.lineTo(M + 39, M + 6); x.stroke();
     font(15, true); x.fillStyle = '#6B7280'; x.fillText('PAGEPROOF · EVIDENCE OF USE', M + 74, 70);
     font(30, true); x.fillStyle = INK;
-    x.fillText(wrap((same ? 'Same photo found on ' : 'Possible copy found on ') + copy.site, 640, 1)[0], M + 74, 104);
+    x.fillText(wrap(title, 640, 1)[0], M + 74, 104);
     font(15); x.fillStyle = MUTED; x.textAlign = 'right';
     const metaLines = [opts.caseNo ? 'Case ' + opts.caseNo : 'No case number', 'Match ID ' + id, nowText(made), opts.collector ? 'Collected by ' + opts.collector : ''].filter(Boolean);
     metaLines.forEach((t, i) => { font(15, i < 2); x.fillText(t, W - M, 66 + i * 21); });
@@ -137,21 +161,22 @@ const PP_EVIDENCE = (() => {
     for (const b of bits) { if (vx + x.measureText(b).width > W - M - 20) break; x.fillText(b, vx, y + 45); vx += x.measureText(b).width + 30; }
     y += 108;
 
-    // The two pictures.
-    const BH = 470;
+    // The two pictures. The boxes are only as tall as the pictures need (no empty grey bands
+    // to waste ink), so more of the report fits on the first page.
+    const ourImg = await createImageBitmap(ours.blob);
+    const needH = img => img ? img.height * (CW - 24) / img.width + 24 : 0;
+    const BH = Math.max(260, Math.min(470, Math.max(needH(ourImg), needH(copyNow && copyNow.bmp))));
     const box = async (img, x0, label, col, dashed, cap) => {
-      x.fillStyle = '#F3F4F6'; x.fillRect(x0, y, CW, BH);
       if (img) { const s = Math.min((CW - 24) / img.width, (BH - 24) / img.height); const w = img.width * s, hh = img.height * s; x.drawImage(img, x0 + (CW - w) / 2, y + (BH - hh) / 2, w, hh); }
       else { font(17); x.fillStyle = MUTED; x.textAlign = 'center'; x.fillText('Their copy could not be downloaded now.', x0 + CW / 2, y + BH / 2); x.textAlign = 'left'; }
       x.strokeStyle = col; x.lineWidth = 4; x.setLineDash(dashed ? [14, 8] : []); x.strokeRect(x0 + 2, y + 2, CW - 4, BH - 4); x.setLineDash([]);
       font(16, true); x.fillStyle = col; x.fillText(label, x0, y + BH + 28);
       font(15); x.fillStyle = MUTED; wrap(cap, CW, 2).forEach((t, i) => x.fillText(t, x0, y + BH + 50 + i * 20));
     };
-    const ourImg = await createImageBitmap(ours.blob);
     await box(ourImg, M, 'Your client\'s photo', BLUE, false, [ours.name, ours.client, ours.w + ' × ' + ours.h].filter(Boolean).join(' · '));
     ourImg.close && ourImg.close();
     await box(copyNow && copyNow.bmp, M + CW + G, 'Their copy', ORANGE, true, [copy.url, cw2 ? cw2 + ' × ' + ch2 : ''].filter(Boolean).join(' · '));
-    y += BH + 110;
+    y += BH + 104;
 
     const reg = ours.reg;
     const seen = copy.times > 1 ? 'Seen ' + copy.times + ' times, last on ' + dayText(copy.lastSeen) : 'Not yet. Copies marked stolen are checked again every week.';
@@ -216,34 +241,40 @@ const PP_EVIDENCE = (() => {
       ['Their copy (today)', copyNow ? { t: copyNow.sha + (copyNow.which === 'preview' ? '  (the search site\'s preview: the full picture would not download)' : ''), mono: true } : { t: 'Could not be downloaded when this report was made', color: MUTED }],
       copyNow ? ['Downloaded from', { t: copyNow.src.startsWith('data:') ? '(shown inside the search page)' : copyNow.src, mono: true, max: 2 }] : null,
     ]);
-    // 4.47 (pick): page 2, the match itself.
+    // 4.47 (pick): the last page, the match itself.
     let ov = null;
-    if (copyNow && opts.overlay !== false) { try { ov = await matchPage(ours, copyNow.bmp, copy, id, opts); } catch (e) { console.warn('PageProof: no match picture', e); } }
-    // Footer.
-    x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, H - 70); x.lineTo(W - M, H - 70); x.stroke();
-    font(14); x.fillStyle = '#6B7280';
-    x.fillText('Made by PageProof ' + api.runtime.getManifest().version + ' on this computer. Nothing was uploaded. Each result was downloaded and lined up with the client\'s photo on this computer.', M, H - 44);
-    x.textAlign = 'right'; x.fillText('Match ID ' + id + '  ·  Page 1 of ' + (ov ? 2 : 1), W - M, H - 22); x.textAlign = 'left';
+    if (copyNow && opts.overlay !== false) { try { ov = await matchPage(ours, copyNow.bmp, copy, id, opts, pages.length + 1); } catch (e) { console.warn('PageProof: no match picture', e); } }
+    // Footers, now the number of pages is known. Kept well inside the edge so a printer's
+    // unprintable border never cuts the page number off.
+    const total = pages.length + (ov ? 1 : 0);
+    pages.forEach((pc, i) => {
+      x = pc.getContext('2d');
+      x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, H - 104); x.lineTo(W - M, H - 104); x.stroke();
+      font(15); x.fillStyle = MUTED;
+      if (i === 0) x.fillText(wrap('Made by PageProof ' + api.runtime.getManifest().version + ' on this computer. Nothing was uploaded. Each result was downloaded and lined up with the client\'s photo on this computer.', W - 2 * M, 1)[0], M, H - 78);
+      x.textAlign = 'right'; x.fillText('Match ID ' + id + '  ·  Page ' + (i + 1) + ' of ' + total, W - M, H - 54); x.textAlign = 'left';
+    });
     if (copyNow && copyNow.bmp.close) copyNow.bmp.close();
-    return { canvas: c, id, credit: cr, copySha: copyNow && copyNow.sha, match: ov };
+    return { pages, id, credit: cr, copySha: copyNow && copyNow.sha, match: ov };
   }
 
   // 4.47 (pick): the match picture. Your client's photo with their copy laid over it in the
   // same place (the Compare line-up, worked out again here at full size), the matching details
   // marked and the shared area outlined, and one plain sentence under it. Returns
   // { canvas, details, pct } or null when the two can't be lined up.
-  async function matchPage(ours, theirs, copy, id, opts) {
+  async function matchPage(ours, theirs, copy, id, opts, pageNo) {
     if (typeof PP_ALIGN === 'undefined') return null;
     await PP_ALIGN.ready;
     const big = await createImageBitmap(ours.blob);
     const f = Math.min(1, 1400 / Math.max(big.width, big.height));
     const A = f < 1 ? await createImageBitmap(big, { resizeWidth: Math.round(big.width * f), resizeHeight: Math.round(big.height * f), resizeQuality: 'high' }) : big;
-    if (A !== big) big.close && big.close();
+    // The line-up is worked out on A (at most 1400 pixels, as before, so the numbers don't
+    // change); the full-size photo is what gets printed, in exactly the same place.
     try {
       const best = await PP_ALIGN.align(A, theirs, undefined, { pts: true });
       if (!best || best.sc.lines < 0.3) return null;
-      const W = 1240, H = 1754, M = 64;
-      const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+      const W = 1240, H = LETTER_H, M = 64;
+      const c = new OffscreenCanvas(W * S, H * S), x = c.getContext('2d'); x.scale(S, S);
       const FONT = 'system-ui, "Segoe UI", Arial, sans-serif';
       const font = (px, bold) => { x.font = (bold ? 'bold ' : '') + px + 'px ' + FONT; };
       const INK = '#111827', MUTED = '#4B5563', BLUE = '#2A4BE0', ORANGE = '#C2410C', LINE = '#D1D5DB';
@@ -252,10 +283,10 @@ const PP_EVIDENCE = (() => {
       font(30, true); x.fillStyle = INK; x.fillText('How the two pictures line up', M, 106);
       font(15); x.fillStyle = MUTED; x.textAlign = 'right'; x.fillText('Match ID ' + id, W - M, 70); x.textAlign = 'left';
       // The picture: your photo, their copy over it at half strength, in the place it fits.
-      const BW = W - 2 * M, BH = 1000, top = 140;
-      const k = Math.min(BW / A.width, BH / A.height), ox = M + (BW - A.width * k) / 2, oy = top + (BH - A.height * k) / 2;
-      x.fillStyle = '#F3F4F6'; x.fillRect(M, top, BW, BH);
-      x.drawImage(A, ox, oy, A.width * k, A.height * k);
+      // No grey band around it: the picture sits right under the heading.
+      const BW = W - 2 * M, top = 140;
+      const k = Math.min(BW / A.width, 1000 / A.height), ox = M + (BW - A.width * k) / 2, oy = top, BH = A.height * k;
+      x.drawImage(big, ox, oy, A.width * k, A.height * k);
       x.save();
       x.beginPath(); x.rect(ox, oy, A.width * k, A.height * k); x.clip();
       x.translate(ox, oy);
@@ -271,7 +302,7 @@ const PP_EVIDENCE = (() => {
       let y = top + BH + 56;
       font(24, true); x.fillStyle = INK;
       x.fillText(details ? `${details.toLocaleString('en-US')} details line up across ${pct}% of the shared area.` : `${pct}% of the shared area lines up.`, M, y);
-      y += 40; font(17); x.fillStyle = MUTED;
+      y += 40; font(18); x.fillStyle = MUTED;
       const lines = [
         "Blue edge: your client's photo. Dashed orange: where their copy sits on it once lined up" + (best.flip ? ' (their copy is mirrored)' : '') + '.',
         'Their copy is laid over the photo at half strength, so anything that differs shows as a double image.',
@@ -279,19 +310,23 @@ const PP_EVIDENCE = (() => {
         "Lettering, logos or a headline put over the copy don't count against the match: only the photo itself is compared.",
         'Worked out on this computer when this report was made, with the copy as downloaded today. Anyone can repeat it on the Compare page.',
       ].filter(Boolean);
-      for (const t of lines) { x.fillText(t.length > 120 ? t.slice(0, 118) + '…' : t, M, y); y += 30; }
-      x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, H - 70); x.lineTo(W - M, H - 70); x.stroke();
-      font(14); x.fillStyle = '#6B7280'; x.textAlign = 'right'; x.fillText('Match ID ' + id + '  ·  Page 2 of 2', W - M, H - 22); x.textAlign = 'left';
+      // Every sentence printed in full, wrapped onto a second line when it is long.
+      const wrapLine = t => { const out = []; let line = ''; for (const w of t.split(' ')) { const tr = line ? line + ' ' + w : w; if (line && x.measureText(tr).width > W - 2 * M) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
+      for (const t of lines) { for (const l of wrapLine(t)) { x.fillText(l, M, y); y += 27; } y += 5; }
+      x.strokeStyle = LINE; x.lineWidth = 1.5; x.beginPath(); x.moveTo(M, H - 104); x.lineTo(W - M, H - 104); x.stroke();
+      font(15); x.fillStyle = MUTED; x.textAlign = 'right'; x.fillText('Match ID ' + id + '  ·  Page ' + (pageNo || 2) + ' of ' + (pageNo || 2), W - M, H - 54); x.textAlign = 'left';
       return { canvas: c, details, pct };
-    } finally { A.close && A.close(); }
+    } finally { A.close && A.close(); if (A !== big) big.close && big.close(); }
   }
 
   // Make the PDF. Returns { blob, name, id }.
   async function make(ours, copy, opts = {}) {
     const pg = await page(ours, copy, opts);
-    const jpg = await pg.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
-    const pages = [{ jpeg: new Uint8Array(await jpg.arrayBuffer()), width: pg.canvas.width, height: pg.canvas.height }];
-    if (pg.match) { const j2 = await pg.match.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 }); pages.push({ jpeg: new Uint8Array(await j2.arrayBuffer()), width: pg.match.canvas.width, height: pg.match.canvas.height }); }
+    const pages = [];
+    for (const cv of [...pg.pages, ...(pg.match ? [pg.match.canvas] : [])]) {
+      const j = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+      pages.push({ jpeg: new Uint8Array(await j.arrayBuffer()), width: cv.width, height: cv.height, ...LETTER_PT });
+    }
     const pdf = makePdf(pages,
       { title: 'PageProof evidence report', subject: ours.name + ' found on ' + copy.url });
     const base = ours.name.replace(/\.[a-z0-9]+$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 40);
