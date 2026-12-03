@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.120.0** (3 Dec 2026).
+Last updated: version **4.121.0** (3 Dec 2026).
 
 ---
 
@@ -171,6 +171,7 @@ Last updated: version **4.120.0** (3 Dec 2026).
 - **Breaking News tries again.** A day Google skipped after a robot check stays "to do" and runs again by itself after Google's rest (at most 3 tries). (4.112)
 - **Skip photos in a big search.** Skip on a photo's square (or tick several and press Skip ticked) leaves it out of that search only; the photo being searched has its tabs closed and the search moves on. (4.114)
 - **Close-crop second search.** When Google, Yandex and Bing all find nothing, Keep searching tries once more with the middle of the photo (at most every 6 months per photo). (4.117)
+- **Folder-by-folder photo counts.** Open a client on Client folders: every folder with its number of photos, empty and skipped folders, photos that won't open, folders Drive can't open, and files that aren't photos (RAW, .psd, video). Count in Google Drive and compare, Read this client again, Copy the list / Download CSV, and the steps to check it yourself in Windows. (4.121)
 
 ## 5. Review the copies found
 
@@ -616,3 +617,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.119 | 3 Dec | All copies review: sure copies first, To send to legal, one match chip, Removed by PageProof |
 | 4.119.1 | 3 Dec | Fix: Keep searching says Starting, not Stopped, while it opens |
 | 4.120 | 3 Dec | Countries by web address ending only, plus a "We can pursue" site list |
+| 4.121 | 3 Dec | Folder-by-folder photo counts on Client folders |
