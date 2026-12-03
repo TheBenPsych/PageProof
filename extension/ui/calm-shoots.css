@@ -41,3 +41,49 @@
 .kbigt .r{display:grid;grid-template-columns:minmax(0,1.4fr) 90px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .kbigt .r.h{font-size:12px;font-weight:600;color:var(--faint)}
 .kbigt .r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- Tools › Big shoots test (app.html#bigtest) ---- */
+.btpage { display: flex; flex-direction: column; gap: 14px; }
+.btback { display: flex; align-items: center; gap: 10px; }
+.btback .sp { flex: 1; }
+.btstart { display: flex; gap: 18px; padding: 22px 24px; align-items: flex-start; }
+.btst { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.btst > b { font-size: 17px; }
+.btul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.btlab { display: flex; flex-direction: column; gap: 4px; font-weight: 600; max-width: 360px; }
+.btlab input { font: inherit; font-weight: 400; padding: 7px 10px; border: 1px solid var(--line, #d6dbe3); border-radius: 6px; background: var(--card, #fff); color: inherit; }
+.btlist { padding: 16px 20px; display: flex; flex-direction: column; gap: 6px; }
+.btrow { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 8px; color: inherit; text-decoration: none; }
+.btrow:hover { background: var(--hover, rgba(0,0,0,.04)); }
+.btrow .kn1 { flex: 1; display: flex; flex-direction: column; }
+.btrun { display: flex; gap: 16px; align-items: center; padding: 16px 20px; }
+.btrun > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.btrun .kbarline { height: 6px; border-radius: 3px; background: var(--line, #e3e7ee); overflow: hidden; margin-top: 4px; }
+.btrun .kbarline i { display: block; height: 100%; background: #0067C0; }
+.btrep { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.btrh { display: flex; gap: 16px; align-items: flex-start; }
+.btrh > div:first-child { flex: 1; }
+.btrh h2 { margin: 2px 0; font-size: 22px; }
+.btra { display: flex; gap: 12px; align-items: center; }
+.btverdict { font-size: 17px; font-weight: 600; margin: 0; padding: 12px 14px; border-radius: 8px; background: rgba(0,103,192,.08); }
+.btgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.btcol { display: flex; flex-direction: column; gap: 8px; }
+.btbar { display: grid; grid-template-columns: 100px 1fr 64px; gap: 10px; align-items: center; }
+.btbar i { display: block; height: 14px; border-radius: 3px; width: var(--w); background: var(--c); }
+.btbar b { text-align: right; }
+.bttab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bttab th { text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line, #d6dbe3); }
+.bttab td { padding: 6px 8px; border-bottom: 1px solid var(--line, #eef1f5); vertical-align: middle; }
+.bttab .btsite { display: block; }
+.bttab .btu { display: block; }
+.bttab img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; display: block; }
+.bttab tr.miss { background: rgba(194,124,0,.08); }
+.btu { font-size: 12px; word-break: break-all; }
+@media (max-width: 900px) { .btgrid { grid-template-columns: 1fr; } .btstart { flex-direction: column; } }
+/* Print or save as PDF: only the report, on white paper. */
+@media print {
+  body.btprinting .side, body.btprinting .top, body.btprinting .noprint, body.btprinting #btRun, body.btprinting .head, body.btprinting #ppStatus, body.btprinting .ppstat { display: none !important; }
+  body.btprinting, body.btprinting .app, body.btprinting .main, body.btprinting .content { background: #fff !important; color: #111 !important; display: block !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; }
+  body.btprinting .btrep { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; }
+  body.btprinting .bttab tr { break-inside: avoid; }
+}
