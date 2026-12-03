@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.119.0** (3 Dec 2026).
+Last updated: version **4.119.1** (3 Dec 2026).
 
 ---
 
@@ -374,6 +374,7 @@ Last updated: version **4.119.0** (3 Dec 2026).
 - **Saved searches in Space used.** Settings › Space used shows how much room saved searches take. (4.112)
 - **Internet Archive copy.** Settings › General › Capturing can ask archive.org to save every page you mark Stolen, with your archive.org sign-in when you have one (off unless turned on; the saved page is public). (4.117)
 - **Problem pages saved without code.** Copies of changed search pages kept for checking have their code removed, and the Windows update file no longer skips the script safety setting. (4.117.1)
+- **No false "stopped" warning.** When the search window opens again, every spot (top status, Keep searching, Home, pop-up) says Starting at once instead of Stopped. (4.119.1)
 
 ---
 
@@ -611,3 +612,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.117.1 | 3 Dec | Fix: Problem pages saved without code, update file asks Windows for less |
 | 4.118 | 3 Dec | Set aside tab, Home line, weekly spot check, suggested answers |
 | 4.119 | 3 Dec | All copies review: sure copies first, To send to legal, one match chip, Removed by PageProof |
+| 4.119.1 | 3 Dec | Fix: Keep searching says Starting, not Stopped, while it opens |
