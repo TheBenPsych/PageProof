@@ -47,7 +47,7 @@ const PP_NEWS = (() => {
   //   weekdays, who, known: { linkKey: 1 }, lastEntered 'YYYY-MM-DD', suggest: { text: n }, no: [text] } } }
   async function cfg() {
     const c = (await FC.meta.get('bnCfg')) || {};
-    return { lists: c.lists === true, auto: c.auto !== false, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '07:00', proof: c.proof !== false, soon: c.soon !== false, portalHost: c.portalHost || '', clients: c.clients || {} };
+    return { lists: c.lists === true, auto: c.auto !== false, time: /^\d\d:\d\d$/.test(c.time || '') ? c.time : '07:00', proof: c.proof !== false, soon: c.soon !== false, quietDays: Number.isFinite(+c.quietDays) && c.quietDays !== '' && c.quietDays != null ? Math.max(0, Math.min(90, Math.round(+c.quietDays))) : 7, portalHost: c.portalHost || '', clients: c.clients || {} };
   }
   async function setCfg(c) {
     await FC.meta.set('bnCfg', c); FC.touch('bn');
@@ -79,7 +79,7 @@ const PP_NEWS = (() => {
   const dayKey = s => 'bnDay:' + s;
   async function getDay(s) { return (await FC.meta.get(dayKey(s))) || null; }
   async function putDay(d) {
-    await FC.meta.set(dayKey(d.day), d);
+    await FC.meta.set(dayKey(d.day), d); QMEMO = null;
     const idx = new Set((await FC.meta.get('bnDays')) || []); idx.add(d.day);
     const keep = [...idx].sort().reverse();
     for (const old of keep.slice(KEEP_DAYS)) { try { await FC.DB.del('meta', dayKey(old)); } catch (e) { /* gone */ } }
@@ -545,22 +545,28 @@ const PP_NEWS = (() => {
     const col = re => keys.find(k => re.test(String(k)));
     const cu = col(/url\s*found/i) || col(/^url$/i), cd = col(/search\s*date/i), cs = col(/found\s*from/i);
     const sites = {}, known = {};
-    let last = '';
+    let last = '', found = '';
+    const today = dayStr(new Date());
     for (const r of rows) {
       const u = String(r[cu] || '').trim();
       if (/^https?:/i.test(u)) { const h = hostOf(u); if (h) sites[h] = (sites[h] || 0) + 1; known[linkKey(u)] = 1; }
       const v = r[cd];
       let t = v instanceof Date ? v : null;
       if (!t && v) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(String(v)); if (m) t = new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1] - 1, +m[2]); else if (Date.parse(v)) t = new Date(Date.parse(v)); }
-      if (t && !isNaN(t)) { const s = dayStr(t); if (s > last) last = s; }
+      if (t && !isNaN(t)) {
+        const s = dayStr(t); if (s > last) last = s;
+        // Gone quiet: the newest row that is a find (a link, and not No Image Found / Awaiting).
+        if (/^https?:/i.test(u) && !/no image|awaiting/i.test(String(r[cs] || '')) && s > found && s <= today) found = s;
+      }
     }
-    return { rows: rows.length, cols: { url: cu || '', date: cd || '', status: cs || '' }, sites: Object.entries(sites).sort((a, b) => b[1] - a[1]), known, last };
+    return { rows: rows.length, cols: { url: cu || '', date: cd || '', status: cs || '' }, sites: Object.entries(sites).sort((a, b) => b[1] - a[1]), known, last, found };
   }
   async function applyLearn(name, got) {
     await updClient(name, x => {
       x.sites = [...new Set([...(x.sites || []), ...got.sites.filter(([, n]) => n >= 3 || got.sites.length <= 3).map(([h]) => cleanSite(h))])];
       x.known = { ...(x.known || {}), ...got.known };
       if (got.last && (!x.lastEntered || got.last > x.lastEntered)) x.lastEntered = got.last;
+      if (got.found && (!x.lastFound || got.found > x.lastFound)) x.lastFound = got.found;
     });
   }
 
@@ -574,6 +580,71 @@ const PP_NEWS = (() => {
     for (const n of names) cur[String(n).toLowerCase()] = Date.now();
     await api.storage.local.set({ bnSoon: cur });
   }
+
+  // ---------------------------------------------------------------- gone quiet (Ben, 2026-12-03)
+  // "For any client we have set up in Breaking News, if we do not find a link in over 7 days with
+  // an image of theirs, we need an alert to check in." A client that is on (with news sites) and
+  // has no article with one of their photos for over 7 days shows on Home, in the pop-up and on
+  // the Clients tab. Checked in starts their 7 days again. The newest find comes from the kept
+  // days (an article skipped or every photo marked Not hers does not count) and from a portal
+  // export (Learn from a portal export: rows that are not No Image Found).
+  // bnCfg.quietDays (default 7, 0 = off). Per client: lastFound 'YYYY-MM-DD' (from an export),
+  // checks [{ at, by, note }] (newest last).
+  const QUIET_DAYS = 7;
+  const between = (a, b) => Math.round((dayOf(b) - dayOf(a)) / DAY);
+  let QMEMO = null;
+  // From the kept days: each client's newest day with a find, oldest day searched, days searched.
+  async function foundDays() {
+    const list = await dayList(), key = list.join(',');
+    if (QMEMO && QMEMO.key === key && Date.now() - QMEMO.t < 60000) return QMEMO.v;
+    const found = {}, first = {}, done = {};
+    for (const day of list) {
+      const d = await getDay(day); if (!d) continue;
+      for (const [n, x] of Object.entries(d.clients || {})) {
+        if (!first[n] || day < first[n]) first[n] = day;
+        if (d.done) (done[n] || (done[n] = new Set())).add(day);
+        if ((!found[n] || day > found[n]) && (x.arts || []).some(a => a.status !== 'skip' && (a.pics || []).some(p => p.status !== 'no'))) found[n] = day;
+      }
+    }
+    const v = { found, first, done };
+    QMEMO = { key, t: Date.now(), v };
+    return v;
+  }
+  // Every client that is on with a news site: { name, last, from, days, quiet, never, unsearched, check }.
+  async function quiet(now = new Date()) {
+    const c = await cfg(), today = dayStr(now), lim = c.quietDays;
+    const F = await foundDays(), rows = [];
+    for (const name of Object.keys(c.clients)) {
+      const cl = clientCfg(c, name), x = c.clients[name];
+      if (!cl.on || !cl.sites.length) continue;
+      const last = [F.found[name] || '', /^\d{4}-\d\d-\d\d$/.test(x.lastFound || '') ? x.lastFound : ''].sort().pop();
+      // Never found yet: counted from the day they were added (or first searched).
+      const from = last || (x.added ? dayStr(new Date(x.added)) : F.first[name] || '');
+      if (!from) { rows.push({ name, last: '', from: '', days: 0, quiet: false, never: true, unsearched: 0, check: null }); continue; }
+      const check = (x.checks || []).slice(-1)[0] || null;
+      const chk = check && check.at ? dayStr(new Date(check.at)) : '';
+      const clock = chk > from ? chk : from;
+      const days = Math.max(0, between(from, today)), wait = Math.max(0, between(clock, today));
+      // Days in that time nobody searched for them (the computer was off, Google resting).
+      let unsearched = 0;
+      for (let s = addDays(clock, 1); s < today; s = addDays(s, 1)) if (dueFor(cl, s) && !(F.done[name] && F.done[name].has(s))) unsearched++;
+      rows.push({ name, last, from, days, wait, quiet: lim > 0 && wait > lim, never: !last, unsearched, check, who: cl.who });
+    }
+    rows.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+    const q = rows.filter(r => r.quiet);
+    // The toolbar pop-up reads this small copy.
+    try {
+      const old = (await api.storage.local.get('bnQuietCount').catch(() => ({}))).bnQuietCount || {};
+      if (old.n !== q.length || old.w !== rows.length || Date.now() - (old.at || 0) > 3600000) await api.storage.local.set({ bnQuietCount: { n: q.length, w: rows.length, at: Date.now(), names: q.slice(0, 5).map(r => r.name) } });
+    } catch (e) { /* no storage */ }
+    return { lim, rows, quiet: q };
+  }
+  async function checkIn(name, by, note) {
+    const at = Date.now();
+    await updClient(name, x => { x.checks = [...(x.checks || []), { at, by: String(by || '').slice(0, 60), note: String(note || '').slice(0, 300) }].slice(-20); });
+    return at;
+  }
+  async function undoCheckIn(name, at) { await updClient(name, x => { x.checks = (x.checks || []).filter(k => k.at !== at); }); }
 
   // ---------------------------------------------------------------- stats (pick 24)
   async function stats(month) {
@@ -601,6 +672,6 @@ const PP_NEWS = (() => {
 
   return { DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
     subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
-    missing, autoRun, autoDue, keepReview, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
+    missing, autoRun, autoDue, keepReview, quiet, checkIn, undoCheckIn, QUIET_DAYS, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
 })();
 if (typeof module !== 'undefined') module.exports = PP_NEWS;
