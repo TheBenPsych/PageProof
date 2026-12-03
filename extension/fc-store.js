@@ -647,6 +647,17 @@ const FC = (() => {
   // ---------------------------------------------------------------- folder names
   const IMAGE = /\.(jpe?g|png|webp|gif|bmp|avif|tiff?|heic|heif)$/i;
   const SHEET = /\.(xlsx|xlsm|xls|csv|ods|pdf|docx?)$/i;
+  // 2026-12-03: what kind of file a non-photo is, for the folder counts. Spreadsheets (registration
+  // lists), shortcuts and Windows/Drive housekeeping files are not counted.
+  const RAW = /\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|orf|rw2|raf|pef|srw|3fr|iiq|erf|kdc|mrw|x3f)$/i;
+  const VIDEO = /\.(mp4|mov|m4v|avi|mkv|wmv|mts|m2ts|webm|3gp|mpg|mpeg)$/i;
+  function otherKind(name) {
+    if (/^(desktop\.ini|thumbs\.db|icon\r?)$/i.test(name) || /\.(xlsx|xlsm|xls|csv|ods|ini|lnk|url|tmp|db|gdoc|gsheet|gslides|gform|gdraw|gmap|gsite|txt)$/i.test(name)) return '';
+    if (RAW.test(name)) return 'raw';
+    if (VIDEO.test(name)) return 'video';
+    const m = /\.([a-z0-9]{1,6})$/i.exec(name);
+    return m ? m[1].toLowerCase() : 'no type';
+  }
   const yearOf = s => { const m = /(?:^|[^\d])((?:19|20)\d{2})(?:[^\d]|$)/.exec(s); return m ? +m[1] : 0; };
   const quarterOf = s => { const m = /(?:^|[^a-z0-9])q([1-4])(?:[^a-z0-9]|$)/i.exec(s) || /(?:^|\s)([1-4])(?:st|nd|rd|th)\s+quarter/i.exec(s); return m ? +m[1] : 0; };
   // "6.18.22", "11.18.26_Farrington", "2024-05-03", "May 3": a day, as a sortable number (month*40+day).
@@ -946,7 +957,7 @@ const FC = (() => {
     const regs = {};
     const walk = async (dir, rel, depth, ctx) => {
       if (cf.check) await cf.check();
-      let files = [], dirs = [], txt = [];
+      let files = [], dirs = [], txt = [], other = {};
       // 4.47.1: one folder Google Drive can't list (a hiccup) no longer stops the whole read.
       // It is tried twice, then left out and counted, so the photos already in the list stay.
       for (let tries = 0; ; tries++) {
@@ -955,17 +966,22 @@ const FC = (() => {
           // Listed into its own lists first, then used: a listing Drive gives up on (time limit)
           // can't add half a folder later on.
           const got = await driveLate((async () => {
-            const g = { files: [], dirs: [], txt: [], sheets: [] };
+            const g = { files: [], dirs: [], txt: [], sheets: [], other: {} };
             for await (const [name, h] of dir.entries()) {
               if (/^[.$~]/.test(name)) continue;
               if (h.kind === 'directory') g.dirs.push([name, h]);
               else if (IMAGE.test(name)) g.files.push(name);
               else if (/^client_info(_ignore)?\.txt$/i.test(name)) g.txt.push(name);
-              else if (SHEET.test(name)) g.sheets.push(name);
+              else {
+                if (SHEET.test(name)) g.sheets.push(name);
+                // 2026-12-03 (Ben's folder counts): files that aren't photos PageProof can search
+                // (RAW, .psd, video, PDF) are counted by kind, so the folder list can say so.
+                const k = otherKind(name); if (k) g.other[k] = (g.other[k] || 0) + 1;
+              }
             }
             return g;
           })(), DRIVE_LIST_MS, 'listing a folder');
-          ({ files, dirs, txt } = got);
+          ({ files, dirs, txt } = got); other = got.other;
           for (const name of got.sheets) { const r = regIn(name); if (r) regs[rel] = { ...(regs[rel] || {}), ...r, from: 'File name in this folder: ' + name }; }
           break;
         } catch (e) {
@@ -988,24 +1004,24 @@ const FC = (() => {
       }
       if (txt.length) {
         const info = await readInfo(dir, txt);
-        if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, true); return; }
+        if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, 'ignore'); return; }
         if (info.id) ctx = { ...ctx, client: info.id };
       }
       // 2026-12-01: also the top folder that was read (a ticked folder named with its number).
       const own = regIn(dir.name);
       if (own) regs[rel] = { ...own, ...(regs[rel] || {}), from: regs[rel] ? regs[rel].from : 'Folder name: ' + dir.name };
-      if (onDir) onDir(rel, files.length);
+      if (onDir) onDir(rel, files.length, '', other);
       for (const f of files) {
         onFile({ rel: rel + '/' + f, name: f, folder: rel, year: ctx.year || yearOf(f), quarter: ctx.quarter || 0, day: dayOf(f) || ctx.day || 0, client: ctx.client || '' });
       }
       if (depth >= 8) return;
       for (const [name, h] of dirs) {
         // 4.47.3: a folder you unticked in setup is left out, with everything inside it.
-        if (cf.skip && cf.skip.includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
+        if (cf.skip && cf.skip.includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'left'); continue; }
         // 4.51.1: set-aside folders ("Image not to use", "recycled") are left
         // out unless ticked by hand in setup.
-        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
-        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
+        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'aside'); continue; }
+        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'evidence'); continue; }
         const c2 = { ...ctx };
         const y = yearOf(name), q = quarterOf(name), d = dayOf(name);
         // A folder that is clearly a year ("2024", "2024 Q1", "Year 2024"), at any depth. Right
@@ -1046,13 +1062,48 @@ const FC = (() => {
     const y = d.getFullYear(), q = Math.floor(d.getMonth() / 3) + 1;
     return [{ year: y, quarter: q }, q === 1 ? { year: y - 1, quarter: 4 } : { year: y, quarter: q - 1 }];
   }
+  // 2026-12-03 (Ben's folder counts, "Count in Google Drive and compare"): counts the files in ONE
+  // client's folders straight from Google Drive, every folder (the skipped ones too, so you can see
+  // what is left out), one folder at a time, each with a time limit. Nothing is written or saved
+  // in Drive. onStep({ folder, n }) as it goes; stopIf() true stops it. Returns { dirs: { rel:
+  // { n, o } }, bad: [rel], roots: [rel] }.
+  async function countDrive(name, { onStep, stopIf } = {}) {
+    const cf = (await clientFolders()).find(c => c.name === name && !c.extra);
+    if (!cf) throw new Error('This client folder could not be found in Google Drive');
+    const out = { dirs: {}, bad: [], roots: [] };
+    let n = 0;
+    const walk = async (dir, rel, depth) => {
+      if (stopIf && stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
+      let got;
+      try {
+        got = await driveLate((async () => {
+          const g = { n: 0, o: {}, dirs: [] };
+          for await (const [nm, h] of dir.entries()) {
+            if (/^[.$~]/.test(nm)) continue;
+            if (h.kind === 'directory') g.dirs.push([nm, h]);
+            else if (IMAGE.test(nm)) g.n++;
+            else if (!/^client_info(_ignore)?\.txt$/i.test(nm)) { const k = otherKind(nm); if (k) g.o[k] = (g.o[k] || 0) + 1; }
+          }
+          return g;
+        })(), DRIVE_LIST_MS, 'counting a folder');
+      } catch (e) { if (e && e.name === 'AbortError') throw e; out.bad.push(rel); return; }
+      n += got.n;
+      out.dirs[rel] = Object.keys(got.o).length ? { n: got.n, o: got.o } : { n: got.n };
+      if (onStep) onStep({ folder: rel, n });
+      if (depth >= 8) return;
+      for (const [nm, h] of got.dirs) await walk(h, rel + '/' + nm, depth + 1);
+    };
+    if (cf.roots) for (const r of cf.roots) { out.roots.push(r.rel); await walk(r.base, r.rel, 1); }
+    else { out.roots.push(cf.rel); await walk(cf.base, cf.rel, 0); }
+    return out;
+  }
   // Look through the folders and update the photo list. full = every folder (the weekly check, or
   // "Look for new photos"); otherwise only this and last quarter's folders.
   // Returns { clients, photos, added, removed }. progress(text) is called as it goes.
   // background = the automatic checks of Keep searching. They wait (and stop part-way) while the
   // folder setup page is open, so Google Drive is free to list folders quickly.
   const setupOpen = async () => { try { return Date.now() - ((await api.storage.local.get('fcSetupAt')).fcSetupAt || 0) < 90000; } catch (e) { return false; } };
-  async function scan({ full = true, clients: onlyClients = null, progress, background = false, since = 0 } = {}) {
+  async function scan({ full = true, clients: onlyClients = null, progress, background = false, since = 0, stopIf = null } = {}) {
     // A read that has been "busy" for 3 hours is stuck (every Drive question now has a time
     // limit, so this is only a safety net): a new read may start.
     if (SCAN.busy && Date.now() - SCAN.since < 3 * 3600000) return { busy: true };
@@ -1060,7 +1111,8 @@ const FC = (() => {
     SCAN.busy = true; SCAN.since = Date.now();
     const scanT0 = SCAN.since;
     let lastCheck = Date.now();
-    const check = !background ? null : async () => {
+    const check = !background ? (stopIf ? async () => { if (stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; } } : null) : async () => {
+      if (stopIf && stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
       if (Date.now() - lastCheck < 3000) return;
       lastCheck = Date.now();
       if (await setupOpen()) throw new Error('Paused: folder setup is open');
@@ -1089,7 +1141,7 @@ const FC = (() => {
           photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
           // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
           // couldn't open were dropped by every read of the folders, so an approved account came back.
-          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [] };
+          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], dirs: old ? old.dirs : undefined };
         if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
@@ -1108,7 +1160,18 @@ const FC = (() => {
         const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [];
         let n = 0, skipped = 0, mineNew = 0;
         if (progress) progress('Reading ' + cf.name + '…');
-        const r = await walkClient(cf, f => { found.push(f); }, fullC ? null : only, (rel, k, ignored) => { if (ignored) skipped++; });
+        // 2026-12-03 (Ben's folder counts): every folder read is written down with its number of
+        // photos, its other files and, for folders left out, why. Client folders shows it.
+        const dirs = {};
+        let lastP = 0;
+        const r = await walkClient(cf, f => { found.push(f); }, fullC ? null : only, (rel, k, why, other) => {
+          if (why) skipped++;
+          const d = { n: k };
+          if (why) d.s = why;
+          if (other && Object.keys(other).length) d.o = other;
+          dirs[rel] = d;
+          if (progress && Date.now() - lastP > 400) { lastP = Date.now(); progress('Reading ' + cf.name + '…', { client: cf.name, folder: rel, n: found.length, about: old ? old.photos || 0 : 0 }); }
+        });
         // What's already known about these photos, so flags and search history stay. The weekly
         // check reads all of this client's photos (to spot the ones that are gone); the hourly
         // look only reads the few it found, not the whole library.
@@ -1159,6 +1222,8 @@ const FC = (() => {
         } else client.photos = (old ? old.photos : 0) + mineNew;
         if (fullC) client.scanned = new Date().toISOString();
         client.readErrors = cf.errors || 0;
+        client.dirs = fullC ? dirs : { ...(client.dirs || {}), ...dirs };
+        if (Object.keys(client.dirs).length > 4000) client.dirs = Object.fromEntries(Object.entries(client.dirs).slice(0, 4000));
         // The hourly look only opens the newest folders, so it keeps what the last full read found.
         client.badDirs = (fullC ? cf.badDirs : [...cf.badDirs, ...client.badDirs]).filter((d, i, a) => a.findIndex(x => x.rel === d.rel) === i).slice(0, 20);
         total += client.photos;
@@ -3588,5 +3653,5 @@ const FC = (() => {
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
-    backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
+    countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();
