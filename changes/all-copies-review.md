@@ -1,5 +1,0 @@
-type: new
-title: A clearer All copies page
-news: Two review teams went over All copies. Sure copies now come before the Maybes, starred clients sit at the top, and "Not finished" is called "To send to legal", with one button per row for the thing still missing (Capture, Portal lines or Mark sent to legal). Each row has one match chip (green Same or yellow Maybe), no empty "Weak claim" line and no How it's used column. The pick bar can be read again and each client has Pick all. A line says how many copies other countries hide, quick filters at 0 hide, Roomy / Compact moved into Columns, the answer buttons show their keys, Removed can show only what PageProof removed by itself, and the filters are one row of pill buttons.
-timeline: All copies review: sure copies first, To send to legal, one match chip, Removed by PageProof
-feature 5: **All copies, clearer (two-team review).** Sure copies before Maybes, ★ clients first, To send to legal with the one thing left per row, one Same / Maybe chip, Pick all per client, hidden countries said out loud, Removed by you or by PageProof, filters as pill buttons.

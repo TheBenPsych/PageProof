@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.118.0** (3 Dec 2026).
+Last updated: version **4.119.0** (3 Dec 2026).
 
 ---
 
@@ -245,6 +245,7 @@ Last updated: version **4.118.0** (3 Dec 2026).
 - **Set aside for you.** Home says how many copies PageProof put away by itself and why, and how many need you. The Set aside tab lists each one with its reason and Bring back (that rule then leaves it alone). (4.118)
 - **Weekly spot check.** 10 of the week's set-aside copies, picked across the reasons: Right or Bring back on each. Brought-back ones go into the stats for Claude, so a wrong rule gets fixed. (4.118)
 - **Suggested answer.** New copies show the answer that fits (Stolen for a Same photo with strong signs, Licensed when the credit is kept, Remove for a weak Maybe), outlined, with the reason. Enter takes it. (4.118)
+- **All copies, clearer (two-team review).** Sure copies before Maybes, ★ clients first, To send to legal with the one thing left per row, one Same / Maybe chip, Pick all per client, hidden countries said out loud, Removed by you or by PageProof, filters as pill buttons. (4.119)
 
 ## 6. Social media accounts
 
@@ -609,3 +610,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.117 | 2 Dec | Close-crop search, Edge cut off, camera date check, N more on this site, Uploaded date, photo boxed in red, Internet Archive copy |
 | 4.117.1 | 3 Dec | Fix: Problem pages saved without code, update file asks Windows for less |
 | 4.118 | 3 Dec | Set aside tab, Home line, weekly spot check, suggested answers |
+| 4.119 | 3 Dec | All copies review: sure copies first, To send to legal, one match chip, Removed by PageProof |
