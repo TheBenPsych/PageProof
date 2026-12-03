@@ -22,7 +22,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     for (let i = 0; i < 14; i++) { const c = cs[i]; c.status = 'stolen'; c.answered = new Date(now - (i + 1) * 26 * 3600e3).toISOString(); }
     await FC.DB.putMany('copies', cs);
     for (let i = 0; i < 24; i++) {
-      const c = cs[i % 12], own = i < 12, t = new Date(now - i * 31 * 3600e3 - 3600e3).toISOString();
+      const c = cs[i % 12], own = i < 12, t = new Date(now - i * 31 * 3600e3 - Math.min(3600e3, Math.max(60e3, (now - new Date(now).setHours(0, 0, 0, 0)) / 2))).toISOString();   // the newest is always today, even just after midnight
       const saved = i % 6 !== 4, caseRef = !saved || i % 5 === 3 ? '' : 'CASE-' + (100 + (i % 4));
       log.push({ id: 'cap-' + i, captureId: 'PP-T' + String(1000 + i), time: t, url: own ? c.url : 'https://other-site-' + i + '.example/page/' + i, title: own ? (c.title || 'Story ' + i) : 'A page captured by hand ' + i,
         saves: saved ? [{ at: t, file: (caseRef || 'nocase') + '_site_' + i + '.zip', sha256: 'ab12cd34ef56'.repeat(5) + i, caseRef, collector: 'Sam Tester', timestamps: i % 7 === 2 ? '' : 'FreeTSA (ok); DigiCert (ok)', notes: i === 0 ? 'First look' : '' }] : [] });
