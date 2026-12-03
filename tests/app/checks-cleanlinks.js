@@ -60,6 +60,33 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.evaluate(() => { const row = document.querySelector('.frow[data-act="openrow"]'); if (row) row.click(); }); await page.waitForTimeout(1500);
   const panel = await page.evaluate(() => document.body.innerText);
   ok(/Link as found/.test(panel) && /yasmartcamera/.test(panel), 'The copy panel shows "Link as found" with the original address');
+  // Stolen before links (Ben): an exact page on the list matches a found copy even with Yandex's
+  // tracking tags, http vs https, www and the end slash, and that copy stays out of New and the number.
+  const sb = await page.evaluate(async () => {
+    const p = (await FC.DB.all('photos')).find(x => x.hash);
+    const now = new Date().toISOString();
+    const mk = (u, o) => ({ id: p.id + '|sb|' + u, photo: p.id, client: p.client, url: u, orig: o, key: u, site: RS_SITE.of(u), title: '', engines: ['yandex'], pct: 95, match: 'same', firstSeen: now, lastSeen: now, times: 1, status: 'new', online: 'up', country: FC.countryOf(RS_SITE.of(u)), use: 'copied' });
+    const cl = FC.cleanLink({ url: 'https://pursued-test.example/news/story-1.html?utm_medium=organic&utm_source=yasmartcamera' });
+    await FC.DB.putMany('copies', [mk(cl.url, cl.orig), mk('https://www.pursued-test.example/news/story-2/', ''), mk('https://pursued-test.example/news/story-3.html', '')]);
+    await FC.touch('copies');
+    const before = await FC.countNew();
+    RS_STOLEN.items = ['http://www.pursued-test.example/news/story-1.html/', 'pursued-test.example/news/story-2?utm_source=x'];
+    await RS_STOLEN.save();
+    await new Promise(r => setTimeout(r, 300));
+    return { before, after: await FC.countNew() };
+  });
+  ok(sb.after === sb.before - 2, 'The new-copies number leaves out the 2 pages already pursued (' + sb.before + ' -> ' + sb.after + ')');
+  await page.goto(url('app.html#found?filter=New')); await page.waitForTimeout(1800);
+  await page.evaluate(() => { state.fView = 'site'; state.fFilter = 'New'; });
+  const ids = () => page.evaluate(() => LIST.map(x => (typeof x === 'string' ? x : x.id)).join(' '));
+  await page.fill('#ppSearch', 'pursued-test'); await page.waitForTimeout(1200);
+  let t = await ids();
+  ok(!/story-1/.test(t) && !/story-2/.test(t) && /story-3/.test(t), 'New hides the two pursued pages and shows the third page on that site: ' + t);
+  const known = await page.evaluate(() => FCD.copies.filter(c => /pursued-test/.test(c.url)).map(c => !!c.known).join());
+  ok(known === 'true,true,false' || known.split(',').filter(x => x === 'true').length === 2, 'Both pursued pages count as Stolen before (' + known + ')');
+  await page.click('[data-act="qtoggle"][data-v="known"]'); await page.waitForTimeout(900);
+  t = await ids();
+  ok(/story-1/.test(t) && /story-2/.test(t), 'The Stolen before quick filter shows them again');
   await ctx.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

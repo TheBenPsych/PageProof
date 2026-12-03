@@ -2886,10 +2886,19 @@ const FC = (() => {
     await api.storage.local.set({ ppPopNums: out }).catch(() => {});
     return out;
   }
+  // The page keys of the Stolen before links list (kept until the list changes).
+  let SB = { list: null, keys: new Set() };
+  function stolenPages(list) {
+    if (!Array.isArray(list) || !list.length) return new Set();
+    if (SB.list !== list && (!SB.list || SB.list.length !== list.length || SB.list.some((x, i) => x !== list[i]))) SB = { list, keys: new Set(list.map(u => pageKey(u))) };
+    else SB.list = list;
+    return SB.keys;
+  }
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
-    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
+    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'rsStolen'] : ['rsHidden', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'rsStolen']);
+    const known = stolenPages(st.rsStolen);
     if (!HID) HID = st.rsHidden || [];
     const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursue = Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [];
     const every = await allCopies(), fresh = every.filter(c => c.status === 'new');
@@ -2905,6 +2914,8 @@ const FC = (() => {
     }
     return fresh.filter(c => {
       if (spam.has(c.id) || hiddenCopy(c, hidden)) return false;
+      // 2026-12-03: a page on the Stolen before links list was already pursued (Copies found hides it too).
+      if (known.size && [c.url, c.orig, ...(c.alts || [])].some(u => u && known.has(pageKey(u)))) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
       if (!st.ppShowReposts && c.rp && c.rp.state === 'repost' && !c.backIn) return false;
       if (c.use !== 'social' && countryHides(c.site, shown, pursue)) return false;
@@ -3184,7 +3195,9 @@ const FC = (() => {
   }
   function pageKey1(url) {
     try {
-      const u = new URL(url);
+      let s = String(url == null ? '' : url).trim();
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(s) && /^[^\s/]+\.[a-z]{2,}(\/|$|\?)/i.test(s)) s = 'https://' + s;    // typed without https://
+      const u = new URL(s);
       const host = u.hostname.toLowerCase().replace(/^(www\d?|m|mobile|amp)\./, '').replace(/\.cdn\.ampproject\.org$/, '');
       const path = u.pathname.replace(/\/(index\.html?|amp\.html?)$/i, '/').replace(/\/amp\/?$/i, '/').replace(/^\/amp\//i, '/').replace(/\.amp(\.html?)?$/i, '$1').replace(/\/+$/, '');
       const q = [...u.searchParams.entries()].filter(([k]) => !TRACK.test(k) && !(typeof RS_UTIL !== 'undefined' && RS_UTIL.TRACK_TAG.test(k))).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));

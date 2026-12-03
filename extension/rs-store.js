@@ -348,7 +348,7 @@ const RS_LISTS = {
 // site (or the social account) counts as a repeat offender. Nothing is answered by itself.
 const RS_STOLEN = {
   items: [], FILE: 'stolen-links.txt',
-  HEAD: '# PageProof links stolen before, one per line.\n# Copies found on these exact pages get a "Stolen before" tag, and their sites count as repeat offenders.\n# Lines starting with # are notes.\n',
+  HEAD: '# PageProof links stolen before, one per line.\n# Copies found on these exact pages get a "Stolen before" tag and stay out of New, and their sites count as repeat offenders.\n# Lines starting with # are notes.\n',
   parse(text) {
     const out = new Set();
     for (const line of String(text || '').split(/\r?\n/)) for (const part of line.split(/,\s*(?=[a-z]+:\/\/)/i)) {

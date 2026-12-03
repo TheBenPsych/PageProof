@@ -152,7 +152,7 @@ async function readFC() {
   try { await RS_STOLEN.load(); } catch (e) { /* folder not reachable: the browser's copy */ }
   const K = RS_STOLEN.index();
   for (const c of copies) {
-    c.known = K.pages.size > 0 && [c.url, ...(c.alts || [])].some(u => K.pages.has(FC.pageKey(u)));
+    c.known = K.pages.size > 0 && [c.url, c.orig, ...(c.alts || [])].filter(Boolean).some(u => K.pages.has(FC.pageKey(u)));
     const n = (isSoc(c) ? (c.acct ? K.accts.get(c.acct.key) || 0 : 0) : K.sites.get(c.site) || 0) - (c.known ? 1 : 0);
     c.knownN = Math.max(n, 0);
     if (c.knownN) { if (!c.repeat) c.repeatWho = isSoc(c) && c.acct ? c.acct.handle : c.site; c.repeat = (c.repeat || 0) + c.knownN; }
@@ -332,7 +332,12 @@ const countryOut = c => c.status !== 'stolen' && !!ctryHides(c);
 const ctryTag = c => { const ct = c.status === 'stolen' && ctryHides(c); return ct ? `<span class="tag grey ctrytag" title="This country is not on your Showing list. Stolen copies always show.">${esc(ct)}</span>` : ''; };
 // 4.24: new copies on spam blogs stay out of every list (and One at a time) until you show them.
 const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
-const visible = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
+// 2026-12-03 (Ben): a new copy on a page that is on your Stolen before links list (the exact page,
+// tracking tags, http/https, www and the end slash ignored) was already pursued: it stays out of
+// New, One at a time and the new-copies number. The Stolen before quick filter shows it again.
+const knownOut = c => !!c.known && c.status === 'new' && state.fKnown !== 'any' && state.fKnown !== 'only';
+const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
+const visible = c => visible0(c) && !knownOut(c);
 
 // ---------------------------------------------------------------- the copy details panel
 function regBox(p, reg) {
@@ -853,7 +858,7 @@ async function drawer(list) {
   if (soc && !c.acct) look.push(['warn', 'who', 'Account not found yet', 'The link doesn\'t show who posted it. Set it in the Account tab.', 'dtab', 'Account', 'acct']);
   if (c.spam && c.spam[0] === FC.PAGE_GONE_WHY) look.push(['warn', 'warn', 'Their page is gone', 'When PageProof read it, their page answered "Page not found". It is hidden with the spam blogs. Nothing was answered for you.']);
   else if (c.spam) look.push(['warn', 'warn', 'Looks like a spam blog', c.spam.join(' · ') + '. Nothing was answered for you.', 'spamhide', 'Hide all of ' + esc(FC.baseOf(c.site)), esc(FC.baseOf(c.site))]);
-  if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before.']);
+  if (c.known) look.push(['bad', 'repeat', 'On your stolen-before list', 'This exact page is on your list of links stolen before (tracking tags, http or https, www and the end slash ignored). You already pursued it, so it stays out of New until you press the Stolen before quick filter. Nothing was answered for you.']);
   if (soc && c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Known account: marked stolen ${c.repeat === 1 ? 'once' : c.repeat + ' times'} before`, `You marked ${c.acct.handle}'s posts stolen before${c.repeatAt && c.repeatAt.length ? ' (' + c.repeatAt.slice(-3).map(shortDate).join(', ') + ')' : ''}.`, 'dtab', 'Account', 'acct']);
   else if (c.repeat && c.status === 'new') look.push(['bad', 'repeat', `Repeat offender (${c.repeat} stolen before)`, `${c.knownN ? `${c.repeatWho} has ${c.knownN === 1 ? 'a link' : c.knownN + ' links'} on your stolen-before list.` : `You already marked copies on ${c.repeatWho} as Stolen.`}`]);
   for (const h of hits.filter(h => h.lvl === 'stop' || h.lvl === 'warn')) look.push([h.lvl === 'stop' ? 'bad' : 'warn', 'warn', 'Firm rule: ' + PP_CHECKS.LVL[h.lvl][0], h.text, 'dtab', soc ? 'Account' : 'The site', soc ? 'acct' : 'site']);
@@ -1381,6 +1386,7 @@ V.found = async () => {
   const fresh = c => c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime();
   // Second check-up (pick 2): each quick filter number is how many copies it would show right
   // now, with the search box, the client, the other filters and the tab you are on, not every new copy.
+  const qnK = patch => { const old = {}; for (const k of Object.keys(patch)) { old[k] = state[k]; state[k] = patch[k]; } try { return everything.filter(c => visible0(c) && passMain(c) && passStatus(c)).length; } finally { Object.assign(state, old); } };
   const qn = patch => { const old = {}; for (const k of Object.keys(patch)) { old[k] = state[k]; state[k] = patch[k]; } try { return all.filter(c => passMain(c) && passStatus(c)).length; } finally { Object.assign(state, old); } };
   return `${foundHead(bigTabs, nNew ? `<a class="btn primary" href="#review?kind=${state.fTab}">One at a time (${nNew})</a>` : '')}
   ${await driveBanner()}
@@ -1409,10 +1415,10 @@ V.found = async () => {
       ${!social && newL.some(c => c.bad) ? qf('Known bad sites', qn({ fBad: true }), state.fBad, 'qtoggle', 'badsite', 'bad') : ''}
       ${qf2('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
-      ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qn({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
+      ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qnK({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
 
       ${social ? '' : qf2('Repeat offenders', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad')}
-      ${RS_STOLEN.items.length ? qf2('On my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
+      ${RS_STOLEN.items.length ? qf2('On my stolen before list', qnK({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
       ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
       ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
       ${''/* pick 8: "Copied onto their site" left: it matched nearly every copy */}
@@ -1442,7 +1448,7 @@ V.found = async () => {
         <div class="kitem"><span class="tag bad">${ic('warn', 13)}</span><div><span><b>Worth a look</b> (yellow): one sign, such as a site under a year old, an odd ending like .xyz, a name copycat sites use, or an odd name. <b>Suspicious site</b> (red): two or more signs, or on a known bad site list. A hidden owner only counts next to another sign, and popular sites (top 100,000) are never yellow.</span></div></div>
         <div class="kitem"><span class="tag copy">${ic('nocredit', 13)}</span><div><span><b>Credit removed</b>: your client's photo has a copyright line in its hidden data. Their copy doesn't.</span></div></div>
         <div class="kitem"><span class="tag bad">${ic('repeat', 13)}</span><div><span><b>Repeat offender</b>: you already marked copies on this site, or another site of the same owner, as Stolen, or the site is on your stolen before list.</span></div></div>
-        <div class="kitem"><span class="tag bad">Stolen before</span><div><span><b>Stolen before</b>: this exact page is on your list of links stolen before (Settings › Site lists).</span></div></div>
+        <div class="kitem"><span class="tag bad">Stolen before</span><div><span><b>Stolen before</b>: this exact page is on your list of links stolen before (Settings › Site lists). New ones stay out of New; the Stolen before quick filter shows them.</span></div></div>
         <div class="kitem"><span class="tag ok">${ic('shop', 13)}</span><div><span><b>Selling something</b>: a shop page, product listing or ad.</span></div></div>
         <div class="kitem"><span class="tag warn">${ic('maybe', 13)}</span><div><span><b>Maybe</b>: the checker is not sure it is the same photo.</span></div></div>
         <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered within 3 months, or before their copy went up), Not registered yet, still time (no number found yet, and the 3 months since publishing aren't over), Actual only (the dates prove it), Unknown (no registration number or date found: hover to see what is missing). Empty when the file name has no date.</span></div></div>
