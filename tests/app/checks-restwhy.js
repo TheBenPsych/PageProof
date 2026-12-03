@@ -12,14 +12,14 @@ const X = f => fs.readFileSync(path.join(__dirname, '../../extension', f), 'utf8
 const STORE = X('fc-store.js'), RV = X('revsearch.js'), RS = X('rsearch.js'), W = X('fc-watch.js'), NEWS = X('pp-news.js');
 
 // FC.restWords, run on its own.
-const a = STORE.indexOf('  function restWords('), b = STORE.indexOf('  // Sites resting because they look broken');
+const a = STORE.indexOf('  function restWords('), b = STORE.indexOf('\n  }\n', a) + 4;
 const box = {}; vm.runInNewContext(STORE.slice(a, b) + '\nthis.restWords = restWords;', box);
 const until = Date.now() + 3600000;
 ok(/^Asked "are you a robot\?" at /.test(box.restWords('google', until, {})), 'an old rest with no reason still reads as a robot check');
 ok(/^Sent blank pages at .*not a robot check/.test(box.restWords('google', until, { fcRestWhy: { google: 'blank' }, fcRestAt: { google: Date.now() } })), 'a blank-page rest says so, not "robot"');
 ok(/Breaking News/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotNews' } })), 'a Breaking News robot check says where it happened');
 ok(/Credit search/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotCredit' } })), 'a Credit search robot check says where it happened');
-ok(/restWords, ENGINE_NAME/.test(STORE), 'FC.restWords is shared');
+ok(/retryEngine, restWords,/.test(STORE), 'FC.restWords is shared');
 for (const f of ['ui/fc-keep.js', 'ui/pp-home.js', 'ui/fc-health.js', 'ui/pp-credit.js']) {
   const s = X(f);
   ok(/FC\.restWords\(/.test(s) && /fcRestAt/.test(s) && !/- 3600000\)/.test(s), f + ' words the rest from its real reason and start time');

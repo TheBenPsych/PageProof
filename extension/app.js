@@ -203,9 +203,14 @@ async function render1(keep, me, auto) {
     view.classList.toggle('still', !!keep);
     // Keep every scroll position (the page and boxes that scroll inside it, like the folder list)
     // when a page is drawn again after a click.
-    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid';
+    // 2026-12-03: also Client folders' folder list, Your clients and the folder-by-folder table
+    // (Ben: opening a folder on the left jumped the list back to the top). Matched by name, not
+    // place, so a box that appears or goes away doesn't hand its scroll to another one.
+    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid, .fdtree, .fdbasket, .fdctbl';
+    const skey = list => { const n = {}; return list.map(e => { const k = e.id || String(e.className).split(' ')[0]; n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }); };
     const sy = window.scrollY, main = document.querySelector('.main'), my = main ? main.scrollTop : 0;
-    const inner = keep ? [...view.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]) : [];
+    const inner = {};
+    if (keep) { const l = [...view.querySelectorAll(SCROLLERS)]; skey(l).forEach((k, i) => { inner[k] = [l[i].scrollTop, l[i].scrollLeft]; }); }
     const anc = keep ? ppAnchor(view) : null;
     // The copy panel: what you are reading stays put when details above it fill in.
     const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
@@ -218,7 +223,7 @@ async function render1(keep, me, auto) {
     if (keep) {
       window.scrollTo(0, sy);
       if (main) main.scrollTop = my;
-      view.querySelectorAll(SCROLLERS).forEach((e, i) => { if (inner[i]) { e.scrollTop = inner[i][0]; e.scrollLeft = inner[i][1]; } });
+      { const l = [...view.querySelectorAll(SCROLLERS)]; skey(l).forEach((k, i) => { if (inner[k]) { l[i].scrollTop = inner[k][0]; l[i].scrollLeft = inner[k][1]; } }); }
       if (anc) ppReanchor(view, anc);
       if (dAnc && dAnc[0].isConnected && dsc.isConnected && dAnc[0].parentNode === dsc) { const d = dAnc[0].getBoundingClientRect().top - dAnc[1]; if (Math.abs(d) > 1) dsc.scrollTop += d; }
     }
@@ -718,6 +723,9 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Catching up after a search site rests', 'When Google (or Yandex or Bing) rests after a robot check or blank pages, the photos searched without it are remembered. Once the rest is over, Keep searching searches them on that site, every other turn so new photos keep moving. A big search such as the daily batch goes back in the line by itself and finishes that site\'s skipped photos (at most 3 times, never after you press Stop). The Search sites card and Health show how many photos are left to catch up. "Search the rest" now also adds the new finds of photos that were already added.'],
+  ['The folder list keeps its place', 'Clients › Client folders: opening a folder in the list on the left no longer jumps the list back to the top. Your clients and the folder-by-folder list keep their place too.'],
+  ['Smart big shoots', 'Shoots with over 100 photos now go Smart by themselves: frames that look almost the same are grouped into look-alike sets, one lead frame searches for each set, and likely frames (edited, captioned, rated, cropped, renamed, or in a Selects/Final folder) are always searched. The other frames rest, with one quick Yandex and Bing look a year. A copy found for a lead frame wakes its whole set. Change it per client on Clients and photos (Smart, Search every frame, Only likely frames).'],
   ['Search sites say why they are resting', 'The Search sites card no longer says "Asked are you a robot?" for every Google rest. It now says what really happened and where: a robot check in Google Lens, in a Credit search or in the Breaking News search, or Google sending blank pages (busy, not a robot check). A blank page gets a second look before Google is rested, and the first blank rest is 20 minutes instead of an hour. Robot words inside a search result no longer count as a robot check. Copy details for support and the stats file now list why each site rested and what the page said, so a wrong robot check can be spotted. PageProof still never tries to get past a real one.'],
   ['PageProof on a Mac', 'PageProof now works on a Mac too (Chrome, Edge or Brave). On a Mac its pages say Finder instead of File Explorer, show ⌘ keys, draw the Mac folder window for picking Google Drive (Locations › Google Drive, then Select) and write photo paths with /. New Update-PageProof.command on the downloads page installs and updates PageProof on a Mac with one double-click, like Update-PageProof.cmd on Windows.'],
   ['Breaking News: search a date range', 'Back after days off or a holiday? Breaking News now has Search a date range: pick From and To (or Last 3 / 7 / 14 days, or Since the last day searched) and each day is searched one after another, saved as its own day with its own portal rows and Search Date. Days already searched are left alone unless you tick to search them again. Home offers it when 2 or more days were not searched. Days nobody searched no longer make a client look "time to check in": you are asked to search those days first.'],
