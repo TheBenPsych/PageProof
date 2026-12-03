@@ -3034,7 +3034,8 @@ const FC = (() => {
     const out = [];
     let fresh = 0;
     const oldList = [...old.values()];
-    for (const l of links) {
+    for (let l of links) {
+      l = cleanLink(l);
       // A link from a forum (Reddit...) is dropped: the team never pursues forums.
       if (typeof RS_FORUM !== 'undefined' && RS_FORUM.is(l.site, l.url)) continue;
       const id = p.id + '|' + l.key;
@@ -3049,6 +3050,7 @@ const FC = (() => {
       const th = String(l.thumb || '');
       const base = { url: other ? c.url : l.url, key: other ? c.key : l.key, pk: pageKey(other ? c.url : l.url), site: other ? c.site : l.site, title: l.title || '', thumb: th.length <= 60000 ? th : '', img: l.img || '', engines: l.engines || [], exact: !!l.exact,
         pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict, w: l.w, h: l.h, from: l.from || '', onPage: l.onPage || '', cover: l.cover ? 1 : 0, coverImg: l.cover ? l.coverImg || '' : '', cut: l.cut || undefined };
+      if (l.orig && !other) base.orig = l.orig;                 // the address the search site gave (tracking tags and all)
       if (c) {
         if (!base.thumb && c.thumb) base.thumb = c.thumb;
         if (!base.thumb && !c.thumb && c.th) delete base.thumb;      // its preview is already kept
@@ -3143,13 +3145,14 @@ const FC = (() => {
   // Add ONE link to the copies of a photo by hand (a link the checker threw out that you say is
   // a copy). Unlike ingest(), it doesn't count as a search.
   async function rescue(pic, l, by) {
+    l = cleanLink(l);
     if (typeof PP_STATS !== 'undefined') PP_STATS.add('ans.rescued');
     const p = await photoForPic(pic);
     const id = p.id + '|' + l.key, now = new Date().toISOString();
     if (await DB.get('copies', id)) return;
     const same = samePage(await copiesOf(p.id), l.url);
     if (same) { addAlt(same, l.url); await DB.put('copies', same); touch('copies'); return; }
-    const n = { id, photo: p.id, client: p.client || '', url: l.url, key: l.key, pk: pageKey(l.url), site: l.site, title: l.title || '', thumb: String(l.thumb || '').slice(0, 60000), img: l.img || '',
+    const n = { id, photo: p.id, client: p.client || '', url: l.url, ...(l.orig ? { orig: l.orig } : {}), key: l.key, pk: pageKey(l.url), site: l.site, title: l.title || '', thumb: String(l.thumb || '').slice(0, 60000), img: l.img || '',
       engines: l.engines || [], exact: !!l.exact, pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict || 'maybe', w: l.w, h: l.h,
       firstSeen: now, lastSeen: now, times: 1, by: (by || 'a search') + ' (added by hand)', status: 'new', online: 'up' };
     n.country = countryOf(l.site); n.use = useOf(n);
@@ -3184,7 +3187,7 @@ const FC = (() => {
       const u = new URL(url);
       const host = u.hostname.toLowerCase().replace(/^(www\d?|m|mobile|amp)\./, '').replace(/\.cdn\.ampproject\.org$/, '');
       const path = u.pathname.replace(/\/(index\.html?|amp\.html?)$/i, '/').replace(/\/amp\/?$/i, '/').replace(/^\/amp\//i, '/').replace(/\.amp(\.html?)?$/i, '$1').replace(/\/+$/, '');
-      const q = [...u.searchParams.entries()].filter(([k]) => !TRACK.test(k)).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+      const q = [...u.searchParams.entries()].filter(([k]) => !TRACK.test(k) && !(typeof RS_UTIL !== 'undefined' && RS_UTIL.TRACK_TAG.test(k))).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
       return (host + path + (q.length ? '?' + q.map(([k, v]) => k + '=' + v).join('&') : '')).toLowerCase();
     } catch (e) { return String(url || '').toLowerCase(); }
   }
@@ -3201,37 +3204,85 @@ const FC = (() => {
   // One time (4.14): fold copies already saved that are the same page. The answered one is kept
   // (or the oldest one if none is answered); a group with two different answers is left alone.
   const RANK = { stolen: 4, licensed: 3, removed: 2, later: 1, new: 1 };
+  // Fold the copies in `all` that are the same page of the same photo into one row. strict: a
+  // group with two different answers is left alone (4.14). Not strict (2026-12-03 clean-up): the
+  // strongest answer wins (Stolen, then Licensed, then Removed), only a group with both Stolen
+  // and Licensed is left alone. The other rows' addresses go into the kept row's alts.
+  async function foldSamePages(all, strict) {
+    const groups = new Map();
+    for (const c of all) {
+      const g = c.photo + '|' + pageKey(c.url);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(c);
+    }
+    const keep = [], drop = [], photos = new Set();
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const answered = new Set(list.filter(c => c.status !== 'new').map(c => c.status));
+      if (strict ? answered.size > 1 : (answered.has('stolen') && answered.has('licensed'))) continue;
+      list.sort((a, b) => (RANK[b.status] || 0) - (RANK[a.status] || 0) || String(a.firstSeen).localeCompare(String(b.firstSeen)));
+      const k = list[0];
+      k.pk = pageKey(k.url);
+      for (const o of list.slice(1)) {
+        addAlt(k, o.url); for (const u of o.alts || []) addAlt(k, u);
+        if (!k.orig && o.orig) k.orig = o.orig;
+        k.times = (k.times || 1) + (o.times || 1);
+        if (String(o.lastSeen) > String(k.lastSeen)) k.lastSeen = o.lastSeen;
+        if (String(o.firstSeen || '~') < String(k.firstSeen || '~')) k.firstSeen = o.firstSeen;
+        if (!k.thumb && !k.th && o.thumb) k.thumb = o.thumb;
+        drop.push(o.id);
+      }
+      keep.push(k); photos.add(k.photo);
+    }
+    return { keep, drop, photos };
+  }
   async function mergeSamePages() {
     if (await meta.get('pageMerge')) return 0;
     return navigator.locks.request('pp-page-merge', async () => {
       if (await meta.get('pageMerge')) return 0;
-      const groups = new Map();
-      for (const c of await allCopies()) {
-        const g = c.photo + '|' + pageKey(c.url);
-        if (!groups.has(g)) groups.set(g, []);
-        groups.get(g).push(c);
-      }
-      const keep = [], drop = [], photos = new Set();
-      for (const list of groups.values()) {
-        if (list.length < 2) continue;
-        const answered = new Set(list.filter(c => c.status !== 'new').map(c => c.status));
-        if (answered.size > 1) continue;
-        list.sort((a, b) => (RANK[b.status] || 0) - (RANK[a.status] || 0) || String(a.firstSeen).localeCompare(String(b.firstSeen)));
-        const k = list[0];
-        k.pk = pageKey(k.url);
-        for (const o of list.slice(1)) {
-          addAlt(k, o.url); for (const u of o.alts || []) addAlt(k, u);
-          k.times = (k.times || 1) + (o.times || 1);
-          if (String(o.lastSeen) > String(k.lastSeen)) k.lastSeen = o.lastSeen;
-          if (!k.thumb && !k.th && o.thumb) k.thumb = o.thumb;
-          drop.push(o.id);
-        }
-        keep.push(k); photos.add(k.photo);
-      }
+      const { keep, drop, photos } = await foldSamePages(await allCopies(), true);
       if (keep.length) await DB.putMany('copies', keep);
       if (drop.length) { await DB.delMany('copies', drop); await recount(photos); backupCopiesSoon(); touch('copies'); }
       await meta.set('pageMerge', new Date().toISOString());
       return drop.length;
+    });
+  }
+  // The tracking tags a search site adds (?utm_source=yasmartcamera, yclid, gclid ...) come off a
+  // link before it is saved (RS_UTIL.clean). The address the search site gave is kept as orig.
+  function cleanLink(l) {
+    if (!l || typeof RS_UTIL === 'undefined' || !RS_UTIL.clean) return l;
+    const u = RS_UTIL.clean(l.url);
+    return u === l.url ? l : { ...l, url: u, orig: l.orig || l.url };
+  }
+  // One time (2026-12-03, Ben: "Retroactively do it too"): every copy already saved gets its
+  // tracking tags taken off (the old address is kept as orig, shown as Link as found), then copies
+  // that are now the same page of the same photo become one row. Any answer is kept: Stolen wins,
+  // then Licensed, then Removed. A page answered both Stolen and Licensed is left as two rows.
+  // Returns { cleaned, merged }.
+  async function cleanAddresses() {
+    if (await meta.get('urlClean')) return { cleaned: 0, merged: 0 };
+    return navigator.locks.request('pp-page-merge', async () => {
+      if (await meta.get('urlClean')) return { cleaned: 0, merged: 0 };
+      const all = await allCopies(), changed = new Map();
+      let cleaned = 0;
+      for (const c of all) {
+        const u = typeof RS_UTIL !== 'undefined' ? RS_UTIL.clean(c.url) : c.url;
+        if (u && u !== c.url) { if (!c.orig) c.orig = c.url; c.url = u; changed.set(c.id, c); cleaned++; }
+        if (c.alts && c.alts.length) {
+          const a = [...new Set(c.alts.map(x => RS_UTIL.clean(x)))].filter(x => x && x !== c.url);
+          if (a.length !== c.alts.length || a.some((x, i) => x !== c.alts[i])) { if (a.length) c.alts = a; else delete c.alts; changed.set(c.id, c); }
+        }
+        const pk = pageKey(c.url);
+        if (c.pk !== pk) { c.pk = pk; changed.set(c.id, c); }
+      }
+      const { keep, drop, photos } = await foldSamePages(all, false);
+      for (const k of keep) changed.set(k.id, k);
+      for (const id of drop) changed.delete(id);
+      if (changed.size) await DB.putMany('copies', [...changed.values()]);
+      if (drop.length) { await DB.delMany('copies', drop); await recount(photos); }
+      if (changed.size || drop.length) { backupCopiesSoon(); touch('copies'); }
+      await meta.set('urlClean', new Date().toISOString());
+      return { cleaned, merged: drop.length };
     });
   }
   // One time (4.2.2): the photo check could shrink their picture to a dot and compare it over a
@@ -4052,7 +4103,7 @@ const FC = (() => {
     }
   }
 
-  return { sortShoot, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { sortShoot, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

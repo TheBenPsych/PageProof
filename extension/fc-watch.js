@@ -230,7 +230,8 @@ const PP_WATCH = (() => {
       if (res.robot) { robots++; if (typeof PP_STATS !== 'undefined' && PP_STATS.restLog) PP_STATS.restLog({ src: eng, why: 'robot', where: 'credit', how: res.how, path: res.path, top: res.top }); await restEngine(eng); continue; }
       per[eng] = (res.links || []).length;
       stat('credit.search.' + eng); stat('credit.links.' + eng, per[eng]);
-      for (const l of res.links || []) {
+      for (let l of res.links || []) {
+        if (typeof FC !== 'undefined' && FC.cleanLink) l = FC.cleanLink(l);      // tracking tags off (2026-12-03)
         const k = linkKey(l.url);
         const had = by.get(k);
         if (had) { if (!had.engines.includes(eng)) had.engines.push(eng); } else by.set(k, { ...l, engines: [eng] });

@@ -584,6 +584,43 @@ const RS_UTIL = {
       return (u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/$/, '') + (u.search || '')).toLowerCase();
     } catch (e) { return url; }
   },
+  // 2026-12-03 (Ben): the tracking tags a search site or a share button adds to the end of a link
+  // (?utm_source=yasmartcamera, yclid, gclid, fbclid, ved ...) are taken off, so a copy is saved
+  // under the page's own address and the same page never shows twice. Tags that pick the content
+  // (id=, p=, story= ...) stay. A Google "jump to this text" ending (#:~:text=...) goes too.
+  // clean() gives back the same text when there is nothing to take off.
+  TRACK_TAG: /^(utm_.*|yclid|ysclid|_openstat|from_block|gclid|gclsrc|gbraid|wbraid|dclid|srsltid|ved|ei|fbclid|igsh|igshid|msclkid|cvid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|mkt_tok|_ga|_gl|_hsenc|_hsmi|hsa_.*|pk_campaign|pk_kwd|pk_source|pk_medium|mtm_.*|oly_anon_id|oly_enc_id|vero_id|vero_conv|ocid|ncid|cmpid|rdt_cid|epik|sc_cid|s_cid|wt_mc|wt\.mc_id|at_medium|at_campaign|at_source|xtor|ref_src|ref_url|__twitter_impression|soc_src|soc_trk|spm|guccounter|guce_referrer|guce_referrer_sig)$/i,
+  clean(url) {
+    const s = String(url == null ? '' : url);
+    if (!/^https?:/i.test(s) || (s.indexOf('?') < 0 && s.indexOf('#') < 0)) return s;
+    const hit = RS_UTIL._cleanMemo.get(s);
+    if (hit !== undefined) return hit;
+    let out = s;
+    try {
+      const u = new URL(s);
+      let changed = false;
+      if (u.search) {
+        const keep = u.search.slice(1).split('&').filter(part => {
+          if (!part) { changed = true; return false; }
+          let k = part.split('=')[0];
+          try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch (e) { /* keep as written */ }
+          if (RS_UTIL.TRACK_TAG.test(k)) { changed = true; return false; }
+          return true;
+        });
+        if (changed) u.search = keep.length ? '?' + keep.join('&') : '';
+      }
+      if (u.hash) {
+        const i = u.hash.indexOf(':~:');
+        if (i >= 0) { u.hash = u.hash.slice(0, i).replace(/^#$/, ''); changed = true; }
+        else if (/^#(utm_|yclid|gclid|fbclid)/i.test(u.hash)) { u.hash = ''; changed = true; }
+      }
+      if (changed) out = u.href.replace(/#$/, '');
+    } catch (e) { out = s; }
+    if (RS_UTIL._cleanMemo.size > 20000) RS_UTIL._cleanMemo.clear();
+    RS_UTIL._cleanMemo.set(s, out);
+    return out;
+  },
+  _cleanMemo: new Map(),
   today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
   niceDate(iso) {
     if (!iso) return '';

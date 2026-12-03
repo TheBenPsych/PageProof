@@ -911,6 +911,7 @@ async function drawer(list) {
       ${doubles.length > 1 ? `<dt>Double</dt><dd><div style="border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:13.5px"><b>You have ${doubles.length} versions of this photo</b>${doubles.map(d => `<br>${esc(d.name)}${d.w ? ' (' + d.w + ' × ' + d.h + ')' : ''}${d.id === p.id ? ' · <b>this one</b>' : ''}`).join('')}<br><b style="color:var(--copy)">Note them all in the claim.</b></div></dd>` : ''}
       ${soc ? '' : `      ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
       ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
+      ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
       ${c.credit ? `<dt>Hidden data</dt><dd>${CREDIT[c.credit]}</dd>` : ''}`}
     </dl>
     ${typeof NX !== 'undefined' ? NX.iaLine(c) : ''}
@@ -923,6 +924,7 @@ async function drawer(list) {
       ${c.title ? `<dt>Title</dt><dd>${esc(c.title)}</dd>` : ''}
       <dt>Page</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.url)}" target="_blank" rel="noreferrer">${esc(c.url)}</a></dd>
       ${c.alts && c.alts.length ? `<dt>Same page at</dt><dd class="mono altlist" style="font-size:12px;overflow-wrap:anywhere">${c.alts.map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noreferrer">${esc(u)}</a>`).join('<br>')}<div class="faint" style="font-family:inherit;font-size:12px">Other addresses for this one page (phone version, share links). One answer covers them all.</div></dd>` : ''}
+      ${c.orig && c.orig !== c.url ? `<dt>Link as found</dt><dd class="mono" style="font-size:12px;overflow-wrap:anywhere"><a href="${safeUrl(c.orig)}" target="_blank" rel="noreferrer">${esc(c.orig)}</a><div class="faint" style="font-family:inherit;font-size:12px">The address exactly as the search site gave it. PageProof took the tracking tags off the end (like ?utm_source=…); it is the same page.</div></dd>` : ''}
       <dt>Hidden data</dt><dd>${c.credit ? CREDIT[c.credit] : `<button class="btn ghost sm" data-act="checkcredit">Check the hidden data</button>`}</dd>
     </dl>
     ${ck.page}
