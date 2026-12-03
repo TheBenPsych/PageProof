@@ -203,9 +203,14 @@ async function render1(keep, me, auto) {
     view.classList.toggle('still', !!keep);
     // Keep every scroll position (the page and boxes that scroll inside it, like the folder list)
     // when a page is drawn again after a click.
-    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid';
+    // 2026-12-03: also Client folders' folder list, Your clients and the folder-by-folder table
+    // (Ben: opening a folder on the left jumped the list back to the top). Matched by name, not
+    // place, so a box that appears or goes away doesn't hand its scroll to another one.
+    const SCROLLERS = '.cpick, .scroll, .drawer, .pgrid, .fdtree, .fdbasket, .fdctbl';
+    const skey = list => { const n = {}; return list.map(e => { const k = e.id || String(e.className).split(' ')[0]; n[k] = (n[k] || 0) + 1; return k + '#' + n[k]; }); };
     const sy = window.scrollY, main = document.querySelector('.main'), my = main ? main.scrollTop : 0;
-    const inner = keep ? [...view.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]) : [];
+    const inner = {};
+    if (keep) { const l = [...view.querySelectorAll(SCROLLERS)]; skey(l).forEach((k, i) => { inner[k] = [l[i].scrollTop, l[i].scrollLeft]; }); }
     const anc = keep ? ppAnchor(view) : null;
     // The copy panel: what you are reading stays put when details above it fill in.
     const dsc = keep && V[r].morph ? view.querySelector('#dscroll') : null, dAnc = dsc && dsc.scrollTop > 0 ? ppAnchorIn(dsc) : null;
@@ -218,7 +223,7 @@ async function render1(keep, me, auto) {
     if (keep) {
       window.scrollTo(0, sy);
       if (main) main.scrollTop = my;
-      view.querySelectorAll(SCROLLERS).forEach((e, i) => { if (inner[i]) { e.scrollTop = inner[i][0]; e.scrollLeft = inner[i][1]; } });
+      { const l = [...view.querySelectorAll(SCROLLERS)]; skey(l).forEach((k, i) => { if (inner[k]) { l[i].scrollTop = inner[k][0]; l[i].scrollLeft = inner[k][1]; } }); }
       if (anc) ppReanchor(view, anc);
       if (dAnc && dAnc[0].isConnected && dsc.isConnected && dAnc[0].parentNode === dsc) { const d = dAnc[0].getBoundingClientRect().top - dAnc[1]; if (Math.abs(d) > 1) dsc.scrollTop += d; }
     }
