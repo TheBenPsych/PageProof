@@ -665,6 +665,10 @@ function giveUp(engine) {
 
 function addLink(p, l, engine) {
   if (!l || !/^https?:/i.test(l.url || '')) return;
+  // 2026-12-03: tracking tags off (?utm_source=yasmartcamera ...). The address the search site gave
+  // is kept as orig, for the evidence trail.
+  const raw = l.url, clean = RS_UTIL.clean(raw);
+  if (clean !== raw) l = { ...l, url: clean };
   const key = RS_UTIL.key(l.url);
   let cur = p.links.find(x => x.key === key);
   if (!cur) {
@@ -673,6 +677,7 @@ function addLink(p, l, engine) {
     p.links.push(cur);
   }
   if (l.url.length < cur.url.length && RS_UTIL.key(l.url) === key) cur.url = l.url;   // keep the tidier address
+  if (clean !== raw && !cur.orig) cur.orig = String(raw).slice(0, 2000);
   if (!cur.engines.includes(engine)) cur.engines.push(engine);
   cur.exact = cur.exact || !!l.exact;
   if (engine === 'google' && l.exact) cur.gx = true;      // on Google's own "Exact matches" list

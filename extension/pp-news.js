@@ -215,7 +215,7 @@ const PP_NEWS = (() => {
         if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: until - Date.now(), job: 'news-text' }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top, text: true }); }
         return { robot: true, links };
       }
-      const got = (res.links || []).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
+      const got = (res.links || []).map(l => (typeof FC !== 'undefined' && FC.cleanLink ? FC.cleanLink(l) : l)).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
       links.push(...got);
       if ((res.links || []).length < 10) break;
     }
