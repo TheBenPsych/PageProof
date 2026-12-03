@@ -2071,6 +2071,55 @@ const FC = (() => {
   // Only photo fields that changed are written. Returns the summary kept for the Progress page.
   let SORT_P = null;
   function sortShoots(force) { if (!SORT_P) SORT_P = sortShootsNow(force).finally(() => { SORT_P = null; }); return SORT_P; }
+  // One shoot: likely frames, soft frames and look-alike sets with their lead frames. Changes the
+  // frames given. Also used by the Big shoots test on photos that are not client photos.
+  function sortShoot(ps, bigFrom, wl, wr) {
+    const big = ps.length >= bigFrom;
+    // Signs that only mean something when few frames of the shoot have them.
+    const few = f => { const c = ps.filter(f).length; return c > 0 && c < ps.length / 2; };
+    const camNames = ps.filter(p => CAMERA_NAME.test(p.name || '')).length >= ps.length / 2;
+    const fEdit = few(p => (p.info && p.info.app && EDIT_APPS.test(p.info.app)) || EDIT_NAME.test(p.name || ''));
+    const fCap = few(p => p.info && p.info.cap), fRate = few(p => p.info && p.info.rate);
+    // The camera's full size: the most common size in the shoot.
+    const sizes = new Map(); for (const p of ps) if (p.info && p.info.w && p.info.h) { const s = Math.max(p.info.w, p.info.h); sizes.set(s, (sizes.get(s) || 0) + 1); }
+    const full = [...sizes].sort((a, b) => b[1] - a[1])[0];
+    const sharps = ps.map(p => p.sharp).filter(x => x > 0).sort((a, b) => a - b), midSharp = sharps.length >= 10 ? sharps[sharps.length >> 1] : 0;
+    for (const p of ps) {
+      const why = [];
+      const lw = folderWord(p, wl); if (lw) why.push('Folder: ' + lw.replace(/^./, c => c.toUpperCase()));
+      if (big) {
+        const app = p.info && p.info.app && EDIT_APPS.test(p.info.app) ? p.info.app.replace(/\s*\(.*$/, '').slice(0, 40) : '';
+        if (fEdit && (app || EDIT_NAME.test(p.name || ''))) why.push(app ? 'Edited in ' + app : 'Edited');
+        if (fCap && p.info && p.info.cap) why.push('Caption written');
+        if (fRate && p.info && p.info.rate) why.push('Rated ' + p.info.rate + ' ★');
+        if (full && full[1] >= 5 && p.info && p.info.w && Math.max(p.info.w, p.info.h) < full[0] * 0.95) why.push('Cropped');
+        if (camNames && !CAMERA_NAME.test(p.name || '')) why.push('Renamed');
+      }
+      if (why.length) p.likelyWhy = why; else delete p.likelyWhy;
+      const rw = !lw && folderWord(p, wr); if (rw) p.restWord = rw; else delete p.restWord;
+      if (big && (p.lum != null) && (p.lum < 28 || p.lum > 236 || (midSharp && p.sharp > 0 && p.sharp < midSharp * 0.4))) p.soft = 1; else delete p.soft;
+    }
+    const sets = [];
+    if (big) {
+      // Look-alike sets: in name (shooting) order, a frame joins the set when it looks almost
+      // the same as the frame before AND not too far from the set's first frame.
+      const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+      let cur = null;
+      for (const p of order) {
+        const ok = cur && p.look && cur.last.look && hamming(p.look, cur.last.look) <= ALIKE && hamming(p.look, cur.first.look) <= ALIKE + 6;
+        if (ok) { cur.ps.push(p); cur.last = p; } else { cur = p.look ? { ps: [p], first: p, last: p } : null; sets.push(cur ? cur : { ps: [p] }); }
+      }
+      for (const s of sets) {
+        // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest
+        // frame that isn't blurry, then the middle frame.
+        const mid = s.ps[s.ps.length >> 1];
+        const lead = s.ps.find(p => p.leadHand) || s.ps.find(p => p.copies > 0) || s.ps.find(p => likelyOf(p).length) ||
+          s.ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
+        for (const p of s.ps) { p.bigSet = lead.id; if (p === lead) p.setN = s.ps.length; else delete p.setN; }
+      }
+    } else for (const p of ps) { delete p.bigSet; delete p.setN; }
+    return { big, sets: big ? sets : [] };
+  }
   async function sortShootsNow(force) {
     const t0 = Date.now();
     const k = await keep();
@@ -2084,53 +2133,13 @@ const FC = (() => {
     const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '']);
     for (const [key, ps] of shoots) {
       const before = new Map(ps.map(p => [p.id, sig(p)]));
-      const big = ps.length >= bigFrom;
-      // Signs that only mean something when few frames of the shoot have them.
-      const few = f => { const c = ps.filter(f).length; return c > 0 && c < ps.length / 2; };
-      const camNames = ps.filter(p => CAMERA_NAME.test(p.name || '')).length >= ps.length / 2;
-      const fEdit = few(p => (p.info && p.info.app && EDIT_APPS.test(p.info.app)) || EDIT_NAME.test(p.name || ''));
-      const fCap = few(p => p.info && p.info.cap), fRate = few(p => p.info && p.info.rate);
-      // The camera's full size: the most common size in the shoot.
-      const sizes = new Map(); for (const p of ps) if (p.info && p.info.w && p.info.h) { const s = Math.max(p.info.w, p.info.h); sizes.set(s, (sizes.get(s) || 0) + 1); }
-      const full = [...sizes].sort((a, b) => b[1] - a[1])[0];
-      const sharps = ps.map(p => p.sharp).filter(x => x > 0).sort((a, b) => a - b), midSharp = sharps.length >= 10 ? sharps[sharps.length >> 1] : 0;
-      for (const p of ps) {
-        const why = [];
-        const lw = folderWord(p, wl); if (lw) why.push('Folder: ' + lw.replace(/^./, c => c.toUpperCase()));
-        if (big) {
-          const app = p.info && p.info.app && EDIT_APPS.test(p.info.app) ? p.info.app.replace(/\s*\(.*$/, '').slice(0, 40) : '';
-          if (fEdit && (app || EDIT_NAME.test(p.name || ''))) why.push(app ? 'Edited in ' + app : 'Edited');
-          if (fCap && p.info && p.info.cap) why.push('Caption written');
-          if (fRate && p.info && p.info.rate) why.push('Rated ' + p.info.rate + ' ★');
-          if (full && full[1] >= 5 && p.info && p.info.w && Math.max(p.info.w, p.info.h) < full[0] * 0.95) why.push('Cropped');
-          if (camNames && !CAMERA_NAME.test(p.name || '')) why.push('Renamed');
-        }
-        if (why.length) p.likelyWhy = why; else delete p.likelyWhy;
-        const rw = !lw && folderWord(p, wr); if (rw) p.restWord = rw; else delete p.restWord;
-        if (big && (p.lum != null) && (p.lum < 28 || p.lum > 236 || (midSharp && p.sharp > 0 && p.sharp < midSharp * 0.4))) p.soft = 1; else delete p.soft;
-      }
+      const { big, sets } = sortShoot(ps, bigFrom, wl, wr);
       if (big) {
-        // Look-alike sets: in name (shooting) order, a frame joins the set when it looks almost
-        // the same as the frame before AND not too far from the set's first frame.
-        const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
-        const sets = []; let cur = null;
-        for (const p of order) {
-          const ok = cur && p.look && cur.last.look && hamming(p.look, cur.last.look) <= ALIKE && hamming(p.look, cur.first.look) <= ALIKE + 6;
-          if (ok) { cur.ps.push(p); cur.last = p; } else { cur = p.look ? { ps: [p], first: p, last: p } : null; sets.push(cur ? cur : { ps: [p] }); }
-        }
         let leads = 0, likely = 0, rest = 0;
-        for (const s of sets) {
-          // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest
-          // frame that isn't blurry, then the middle frame.
-          const mid = s.ps[s.ps.length >> 1];
-          const lead = s.ps.find(p => p.leadHand) || s.ps.find(p => p.copies > 0) || s.ps.find(p => likelyOf(p).length) ||
-            s.ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
-          for (const p of s.ps) { p.bigSet = lead.id; if (p === lead) p.setN = s.ps.length; else delete p.setN; }
-        }
         const cl = clients.get(ps[0].client);
         for (const p of ps) { if (resting(p, cl, k)) rest++; else if (likelyOf(p).length) likely++; else if (p.bigSet === p.id) leads++; }
         summary.push({ key, client: ps[0].client || '', folder: shootName(ps[0]), n: ps.length, sets: sets.length, leads, likely, rest, mode: (cl && cl.bigShoots) || 'smart' });
-      } else for (const p of ps) { delete p.bigSet; delete p.setN; }
+      }
       for (const p of ps) if (before.get(p.id) !== sig(p)) put.push(p);
     }
     if (put.length) { await DB.putMany('photos', put); queueDirty(); }
@@ -4043,7 +4052,7 @@ const FC = (() => {
     }
   }
 
-  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { sortShoot, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

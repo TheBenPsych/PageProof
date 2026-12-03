@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.125.1** (3 Dec 2026).
+Last updated: version **4.127.1** (3 Dec 2026).
 
 ---
 
@@ -177,6 +177,8 @@ Last updated: version **4.125.1** (3 Dec 2026).
 - **Smart big shoots.** Shoots over 100 photos are grouped into look-alike sets; one lead frame searches per set, likely frames always search, the rest rest (one Yandex + Bing look a year). Per-client switch, Mark likely / Rest these / Make lead frame, Wake this shoot. (4.125)
 - **Big shoots card.** Keep searching › Progress counts resting frames apart and shows the days of searching Smart saved. (4.125)
 - **Published frames.** A frame found on the client's own paper is tagged Published and searched every 7 days. (4.125)
+- **Catching up after rests.** Photos searched while a site rested get that site's search once the rest is over: every other Keep searching turn, and big searches finish the skipped photos by themselves. (4.126)
+- **Big shoots test.** Tools › Big shoots test: pick a folder, PageProof searches the Smart frames and then every frame, and reports copies caught or missed, searches and time saved. Print or save as PDF, hide the name. Test photos never join a client. (4.127)
 
 ## 5. Review the copies found
 
@@ -388,6 +390,7 @@ Last updated: version **4.125.1** (3 Dec 2026).
 - **One row per post.** A page matched to several frames of one shoot shows once, with its best match. (4.122.1)
 - **Works on a Mac.** Same PageProof on Windows and Mac: Mac pages say Finder, show ⌘ keys, draw the Mac folder window for Google Drive and write photo paths with /; Update-PageProof.command installs and updates it with one double-click. (4.124)
 - **Real reason for every rest.** Search sites show whether a site asked "are you a robot?" (and in which search) or only sent blank pages; blank pages get a second look and a 20-minute first rest. (4.124.1)
+- **Nothing missed after a rest.** The Search sites card and Health say how many photos each site still has to catch up on. (4.126)
 
 ---
 
@@ -635,3 +638,6 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.124.1 | 3 Dec | Fix: Search sites say why they are resting |
 | 4.125 | 3 Dec | Smart big shoots: look-alike sets, lead frames, likely frames, resting frames |
 | 4.125.1 | 3 Dec | Fix: Client folders lists keep their scroll place |
+| 4.126 | 3 Dec | Catching up after a search site rests |
+| 4.127 | 3 Dec | Big shoots test: Smart vs every frame, printable report |
+| 4.127.1 | 3 Dec | Fix: Big shoots test reads photos faster |
