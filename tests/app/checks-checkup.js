@@ -57,7 +57,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(!/RAW/.test(odd) && /ZIP, RAR,? (and )?7Z/.test(odd), 'Open odd files says what it really opens');
 
   // ---- 9, 10: short How it's used words; Damages column hides when empty
+  // All copies review pick 9 (2026-12-03): the column is off by default; turn it on to check its words.
+  await page.evaluate(() => chrome.storage.local.get('fcCols').then(r => chrome.storage.local.set({ fcNoUseCol: 1, fcCols: Object.assign({}, r.fcCols || {}, { use: true }) })));
   await go('found');
+  await page.evaluate(async () => { state.fCols.use = true; await render(true); }); await page.waitForTimeout(800);
   const cols = await page.evaluate(() => ({ use: [...document.querySelectorAll('.frow .cc-use')].map(e => e.textContent.trim()), dmgHead: !![...document.querySelectorAll('#colHead .cc-dmg')].filter(e => e.offsetParent).length, dmgRow: [...document.querySelectorAll('.frow .cc-dmg')].filter(e => e.offsetParent).length, anyDmg: [...document.querySelectorAll('.frow')].length }));
   ok(cols.use.length && cols.use.map(u => u.replace(/^Use/, '')).every(u => /^(On their site|Embed|Social post|Shop or ad|Not known)$/.test(u)), 'How it\'s used shows short words: ' + [...new Set(cols.use)].join(', '));
   ok(!cols.dmgHead && !cols.dmgRow, 'The Damages column is hidden when no copy in the list has a value');
