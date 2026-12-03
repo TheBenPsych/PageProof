@@ -1,5 +1,0 @@
-type: new
-title: Breaking News: search a date range
-news: Back after days off or a holiday? Breaking News now has Search a date range: pick From and To (or Last 3 / 7 / 14 days, or Since the last day searched) and each day is searched one after another, saved as its own day with its own portal rows and Search Date. Days already searched are left alone unless you tick to search them again. Home offers it when 2 or more days were not searched. Days nobody searched no longer make a client look "time to check in": you are asked to search those days first.
-timeline: Breaking News date range search (several days at once)
-feature 4: **Breaking News date range.** Search a date range (Breaking News day tab, Last 7 days card, Past days, Home) searches up to 31 days, oldest first, each saved as its own day with its own portal rows; done days are left alone unless ticked; Stop or a Google robot check leaves the rest to do. Days nobody searched don't count toward the check-in alert (the client shows "search those days" instead).
