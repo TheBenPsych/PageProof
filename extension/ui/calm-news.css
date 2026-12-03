@@ -143,3 +143,15 @@ button.bntag{cursor:pointer}
 body.cpopen .bnp.withbn{margin-right:0}
 @media (max-width:1200px){.bngrid,.bnp[data-tab="stats"] .bngrid{grid-template-columns:1fr}}
 @media (max-width:760px){.bnphoto{grid-template-columns:1fr}.bnphoto>img{width:100%;height:auto}.bnfield{flex-wrap:wrap}.bnfield>span:first-child{width:auto}.bnlearn{grid-template-columns:1fr}.bnbar{grid-template-columns:120px 1fr 40px}}
+/* Gone quiet (2026-12-03): clients with no photo found for over 7 days */
+.bnquiet{margin:0 0 16px;padding:16px 18px;border-left:4px solid var(--warn,#C27C00)}
+.bnquiet>.kh2{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.bnquiet>.kh2>div{display:flex;flex-direction:column;gap:2px}
+.bnquiet>.kh2 b{font-size:15px}
+.bnq{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.bnq .bnqt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.bnq .bnqt b{font-size:14px}
+.bnqtag{white-space:nowrap}
+.bncard.bnqwarn{border-color:var(--warn,#C27C00);background:var(--warn-soft)}
+.bnqdays{width:56px;margin:0 4px}
+@media (max-width:760px){.bnq{flex-wrap:wrap}.bnq .bnqt{flex-basis:calc(100% - 60px)}}
