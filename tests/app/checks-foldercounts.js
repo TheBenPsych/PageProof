@@ -19,7 +19,7 @@ const C = 'Client Photos/15. Group R-S/Rita Stone - Ben';
     const pics = (n, p) => Object.fromEntries(Array.from({ length: n }, (_, i) => [p + i + '.jpg', 'x']));
     await mk(top, { 'Client Photos': { '15. Group R-S': { 'Rita Stone - Ben': { 'client_info.txt': 'client_id: RSTONE\n', 'Registered images': {
       '2026': { 'VA 2-222-222 Q1': { ...pics(5, 'a'), 'b.CR2': 'x', 'c.CR2': 'x', 'd.psd': 'x', 'list.xlsx': 'x', 'desktop.ini': 'x' }, 'Q2': {} },
-      '2025': { 'VA 2-111-111 Q4': { ...pics(3, 'e'), 'Need original': pics(2, 'f'), 'Image not to use': pics(4, 'g') } } }, 'Case Evidence': pics(1, 'h') } } } });
+      '2025': { 'VA 2-111-111 Q4': { ...pics(3, 'e'), 'Need original': pics(2, 'f'), 'Image not to use': pics(4, 'g') } } }, 'Case Evidence': pics(1, 'h') } }, ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => ['0' + (i + 1).toString(16) + '. Group ' + i, { ['Client ' + i]: {} }])) } });
     await FC.meta.set('picked', [C]);
     await chrome.storage.local.set({ ppSetupDone: true, ppTourDone: true, ppSeenVersion: chrome.runtime.getManifest().version, ppReconnectVer: chrome.runtime.getManifest().version, fcDrive: { label: 'H:\\Shared drives', done: true } });
     await RS_DB.put('handles', 'fcRoot', top);
@@ -62,6 +62,13 @@ const C = 'Client Photos/15. Group R-S/Rita Stone - Ben';
   ok(/6 · \+1 not read yet/.test(await row('2026/VA 2-222-222 Q1$')) && /4 · skipped on purpose/.test(await row('Image not to use$')), 'Count in Google Drive shows +1 not read yet, and what skipped folders hold');
   await page.evaluate(C => ACTS.fdcread(C), C); await page.waitForTimeout(3500);
   ok(/^VA 2-222-222 Q1 6\b/.test(await row('2026/VA 2-222-222 Q1$')), 'Read this client again picks up the new photo');
+  // Ben (2026-12-03): opening a folder on the left kept jumping the folder list back to the top.
+  await page.setViewportSize({ width: 2533, height: 700 }); await page.evaluate(() => ACTS.fdgo('')); await page.waitForTimeout(1500);
+  const tall = await page.evaluate(() => { const t = document.querySelector('.fdtree'); t.scrollTop = 9999; return t.scrollTop; });
+  const last = await page.evaluate(() => { const b = [...document.querySelectorAll('.fdtree .chev')].filter(x => !x.classList.contains('none') && x.getAttribute('aria-expanded') === 'false').pop(); return b && b.dataset.v; });
+  await page.evaluate(v => ACTS.fdtree(v), last); await page.waitForTimeout(1500);
+  const after = await page.evaluate(() => document.querySelector('.fdtree').scrollTop);
+  ok(tall > 50 && after >= tall - 5, 'Opening a folder on the left keeps the folder list where it was (' + tall + ' -> ' + after + ')');
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   await ctx.close(); process.exit(fails ? 1 : 0);
 })();
