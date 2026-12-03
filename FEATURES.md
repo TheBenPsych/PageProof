@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.117.1** (3 Dec 2026).
+Last updated: version **4.118.0** (3 Dec 2026).
 
 ---
 
@@ -242,6 +242,9 @@ Last updated: version **4.117.1** (3 Dec 2026).
 - **Posted before your client took it.** Their post or upload date before the photo's camera date shows a red warning, and Stolen asks "Are you sure?" first. (4.117)
 - **N more on this site.** After you answer a copy, a bar offers the same answer for the other new copies on that site (or from that account) for the same client. (4.117)
 - **Uploaded date.** The month in their picture's address (like /uploads/2025/03/) and their server's file date show as an Uploaded row and in the Evidence report. (4.117)
+- **Set aside for you.** Home says how many copies PageProof put away by itself and why, and how many need you. The Set aside tab lists each one with its reason and Bring back (that rule then leaves it alone). (4.118)
+- **Weekly spot check.** 10 of the week's set-aside copies, picked across the reasons: Right or Bring back on each. Brought-back ones go into the stats for Claude, so a wrong rule gets fixed. (4.118)
+- **Suggested answer.** New copies show the answer that fits (Stolen for a Same photo with strong signs, Licensed when the credit is kept, Remove for a weak Maybe), outlined, with the reason. Enter takes it. (4.118)
 
 ## 6. Social media accounts
 
@@ -605,3 +608,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.116 | 2 Dec | Fewer buttons and doubled ways |
 | 4.117 | 2 Dec | Close-crop search, Edge cut off, camera date check, N more on this site, Uploaded date, photo boxed in red, Internet Archive copy |
 | 4.117.1 | 3 Dec | Fix: Problem pages saved without code, update file asks Windows for less |
+| 4.118 | 3 Dec | Set aside tab, Home line, weekly spot check, suggested answers |
