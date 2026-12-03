@@ -32,7 +32,7 @@ const CLI = (() => {
     hint: s('<path d="M5.6 11.2a4.2 4.2 0 1 1 4.8 0v1.3H5.6z"/><path d="M6.3 14.3h3.4"/>'),
   };
 })();
-Object.assign(state, { cSel: '', cMenu: false, cShow: 60, phFilter: 'all', phSort: 'new', phSize: 'l', phSel: '', phHelp: false, phBarX: {}, regQ: '', regClient: '', regMore: 60 });
+Object.assign(state, { cSel: '', cMenu: false, cShow: 60, phFilter: 'all', phSort: 'new', phSize: 'l', phSel: '', phHelp: false, phBarX: {}, phSet: '', bigCfg: false, regQ: '', regClient: '', regMore: 60 });
 const clBtn = (i, t, act, v, cls = '', extra = '') => `<button class="clcb ${cls}" data-act="${act}"${v != null ? ` data-v="${esc(v)}"` : ''}${extra}>${i || ''}${t ? `<span>${t}</span>` : ''}</button>`;
 const clAv = (n, z) => kAv(n).replace('class="kav"', `class="kav cav"${z ? ` data-z="${z}"` : ''}`).replace('style="', `style="${z ? `width:${z}px;height:${z}px;font-size:${Math.round(z * 0.38)}px;` : ''}`);
 const clTile = (c, i, b, l, s, attrs = '') => `<div class="card kt2"${attrs}>${kSq(c, i, 40)}<span><b class="num">${b}</b><span class="l">${l}</span><span class="s">${s}</span></span></div>`;
@@ -179,15 +179,23 @@ Object.assign(ACTS, {
 });
 
 // ---------------------------------------------------------------- one client's photos
-const PH_FILTERS = [['all', 'All', () => true], ['hi', 'High priority', p => p.flag === 'hi', 'flagf'], ['pop', 'Popular', p => p.flag === 'pop', 'starf'], ['copies', 'Has copies', p => p.copies > 0], ['never', 'Not searched yet', p => !p.searches && !p.stopped], ['stopped', 'Not searched any more', p => !!p.stopped], ['doubles', 'Doubles', p => !!p.doubleOf]];
+const PH_FILTERS = [['all', 'All', () => true], ['hi', 'High priority', p => p.flag === 'hi', 'flagf'], ['pop', 'Popular', p => p.flag === 'pop', 'starf'], ['copies', 'Has copies', p => p.copies > 0], ['never', 'Not searched yet', p => !p.searches && !p.stopped], ['stopped', 'Not searched any more', p => !!p.stopped], ['doubles', 'Doubles', p => !!p.doubleOf],
+  // Smart big shoots (2026-12-03)
+  ['likely', 'Likely', p => FC.likelyOf(p).length > 0], ['lead', 'Lead frames', p => p.bigSet === p.id && (p.setN || 0) > 1], ['resting', 'Resting', p => FC.resting(p, PH_CL)]];
+let PH_CL = null; const PH_SORTED = new Set();
 const PH_SORTS = [['new', 'Newest first', (a, b) => (b.order || 0) - (a.order || 0) || a.name.localeCompare(b.name)], ['copies', 'Most copies', (a, b) => (b.copies || 0) - (a.copies || 0) || (b.order || 0) - (a.order || 0)], ['searched', 'Searched longest ago', (a, b) => String(a.lastSearched || '').localeCompare(String(b.lastSearched || ''))], ['name', 'Name A to Z', (a, b) => a.name.localeCompare(b.name)]];
 async function photoPanel(p, cl, r) {
   const cs = (await FC.copiesOf(p.id)).filter(c => c.status !== 'removed').sort((a, b) => String(b.firstSeen || '').localeCompare(String(a.firstSeen || '')));
   const pl = FC.plan(p, cl), ST = { new: 'New', stolen: 'Stolen', licensed: 'Licensed', later: 'Check later' };
-  const next = p.stopped ? 'Never: you stopped searching it' : pl.pool ? 'Never: POOL photos are shared with other papers' : !cl || cl.searching !== true ? 'Not while this client is switched off' : pl.due ? (pl.tier === 0 ? 'Next in line' : 'Due now') : 'Not due yet';
+  const why = FC.likelyOf(p), rest = pl.resting;
+  const next = p.stopped ? 'Never: you stopped searching it' : rest ? 'Resting: one quick look a year' : pl.pool ? 'Never: POOL photos are shared with other papers' : !cl || cl.searching !== true ? 'Not while this client is switched off' : pl.due ? (pl.tier === 0 ? 'Next in line' : 'Due now') : 'Not due yet';
   return `<aside class="cpanel clpanel" id="photoPanel" aria-label="${esc(p.name)}"><div class="cph"><span class="kn1"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${esc([p.year, p.quarter ? 'Q' + p.quarter : '', p.client].filter(Boolean).join(' · '))}</span></span><span class="sp"></span><button class="kx" data-act="phsel" data-v="" aria-label="Close" title="Close">✕</button></div>
     <img class="clbig" src="${p.thumb ? safeImg(p.thumb) : p.th ? (FC.pics.seen(p.id) || lazyPic(p)) : 'icons/icon48.png'}" alt="">
     <div class="clfl2">${clBtn(p.flag === 'hi' ? CLI.flagf : CLI.flag, 'High priority', 'phflag', p.id + '|hi', p.flag === 'hi' ? 'on hi' : '', ` aria-pressed="${p.flag === 'hi'}" title="Searched next, then every 3 days"`)}${clBtn(p.flag === 'pop' ? CLI.starf : CLI.star, 'Popular', 'phflag', p.id + '|pop', p.flag === 'pop' ? 'on star' : '', ` aria-pressed="${p.flag === 'pop'}" title="Searched every 7 days"`)}<span class="sp"></span>${p.stopped || FC.isPool(p.name) ? '' : clBtn(KI.play, 'Search now', 'phsearch1', p.id, 'accb')}</div>
+    ${why.length || rest || p.bigSet ? `<div class="bgwhy" id="photoBigWhy">${why.length ? `<div class="bgwh"><span class="ktag ok">● ${p.published ? 'Published' : 'Likely to be used'}</span><span class="kfaint">searched first, on the normal schedule</span></div><ul>${why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}${rest ? `<div class="bgwh"><span class="ktag">Resting</span></div><p>${esc(restWhy(p, cl))}</p>` : ''}
+      ${p.bigSet ? (p.bigSet === p.id ? `<p>Lead frame of a look-alike set of ${plural(p.setN || 1, 'frame')}. Its searches stand in for all of them.</p>` : '<p>Part of a look-alike set. Its lead frame is searched for it.</p>') + `<button class="btn kbtn sm" data-act="phset" data-v="${esc(p.bigSet)}">Open the set</button>` : ''}
+      <div class="row">${rest ? `<button class="btn kbtn sm" data-act="phbig1" data-v="${esc(p.id)}|likely">Mark likely</button>` : why.length && !p.published ? `<button class="btn kbtn sm" data-act="phbig1" data-v="${esc(p.id)}|rest">Rest it instead</button>` : ''}${p.likelyHand || p.restHand ? `<button class="btn kbtn sm" data-act="phbig1" data-v="${esc(p.id)}|clear">Let PageProof decide</button>` : ''}</div>
+      <span class="kfaint">Read from the photo's own file info. Nothing in Google Drive is changed.</span></div>` : ''}
     <div class="cldl" id="photoFacts"><span>Registration</span><b>${r && r.va ? esc(r.va) : r && r.app ? 'Applied ' + esc(r.app) : 'No number'}</b>
       <span>Folder</span><b title="${esc(p.folder || '')}">${esc(regShort(p.folder))}</b>
       ${p.w && p.h ? `<span>Size</span><b class="num">${p.w.toLocaleString()} × ${p.h.toLocaleString()}</b>` : ''}
@@ -198,12 +206,41 @@ async function photoPanel(p, cl, r) {
     <div class="clcps" id="photoCopies">${cs.slice(0, 4).map(c => `<a class="clcpr" href="#found?open=${encodeURIComponent(c.id)}"><img src="${safeImg(c.thumb || c.img)}" alt="" loading="lazy"><span class="kn1"><b>${esc(c.site)}</b><span>${ST[c.status] || esc(c.status)}${c.firstSeen ? ' · found ' + clDays(c.firstSeen) : ''}</span></span>${KI.chev}</a>`).join('') || '<p class="kmuted" style="margin:0">No copies found so far.</p>'}</div>
     <div class="cpfoot"><button class="btn kbtn" data-act="phpath" data-v="${esc(p.id)}">${CLI.copy}Copy where the file is</button><button class="btn kbtn" data-act="phstop" data-v="${esc(p.id)}|${p.stopped ? 0 : 1}">${p.stopped ? KI.play + 'Search this photo again' : KI.pause + 'Stop searching this photo'}</button></div></aside>`;
 }
+// Smart big shoots: the client's switch (Smart / Search every frame / Only likely frames) and ⚙.
+const BIG_MODES = [['smart', 'Smart', 'Big shoots: one lead frame per set of look-alike frames, plus every likely frame. The rest rest.'], ['all', 'Search every frame', 'Every frame gets its own searches (the way it was before 4.125)'], ['likely', 'Only likely frames', 'In big shoots, only edited, captioned, rated, picked or published frames are searched']];
+function bigSwitch(cl) {
+  if (!cl) return '';
+  const m = cl.bigShoots || 'smart';
+  return `<span class="bgsw" id="photoBigSw"><span class="bgswl">Big shoots</span><span class="bgseg" role="group" aria-label="Big shoots">${BIG_MODES.map(([k, l, t]) => `<button class="${m === k ? 'on' : ''}" data-act="bigmode" data-v="${k}" aria-pressed="${m === k}" title="${esc(t)}">${l}</button>`).join('')}</span><button class="bgcfg${state.bigCfg ? ' on' : ''}" data-act="bigcfg" aria-expanded="${!!state.bigCfg}" aria-label="Big shoot settings" title="Big shoot settings">${CLI.cog || '⚙'}</button></span>`;
+}
+// The Big shoot settings box (⚙): size, folder words, blurry frames. Same for every client.
+function bigCfgBox(k) {
+  const wl = (k.likelyWords && k.likelyWords.length ? k.likelyWords : FC.BIG_WORDS_LIKELY).join(', '), wr = (k.restWords && k.restWords.length ? k.restWords : FC.BIG_WORDS_REST).join(', ');
+  const from = [50, 100, 200].includes(+k.bigFrom) ? +k.bigFrom : 100;
+  return `<section class="card bgbox" id="photoBigCfg"><div class="kh2">Big shoot settings <span class="kfaint">for every client</span><span class="sp"></span><button class="kx" data-act="bigcfg" aria-label="Close">✕</button></div>
+    <div class="bgf"><b>A shoot counts as big from</b><span class="bgseg">${[50, 100, 200].map(n => `<button class="${from === n ? 'on' : ''}" data-act="bigfrom" data-v="${n}" aria-pressed="${from === n}">${n} photos</button>`).join('')}</span><span class="kfaint">A shoot is one folder (and one day, when a folder holds several days).</span></div>
+    <label class="bgf" for="bigLikely"><b>Folder names that mean likely</b><input id="bigLikely" type="text" value="${esc(wl)}"><span class="kfaint">Separate them with commas. Photos in these folders are always searched.</span></label>
+    <label class="bgf" for="bigRest"><b>Folder names that mean rest</b><input id="bigRest" type="text" value="${esc(wr)}"></label>
+    <label class="bgck"><input type="checkbox" id="bigSoft" ${k.softRest !== false ? 'checked' : ''}> Blurry, very dark or washed-out frames rest first</label>
+    <div class="row"><span class="sp"></span><button class="btn kbtn" data-act="bigcfg">Cancel</button><button class="btn kbtn accb" data-act="bigsave">Save</button></div></section>`;
+}
+// Why a frame rests (Smart big shoots), for its tag and the photo panel.
+function restWhy(p, cl) {
+  if (p.restHand) return 'You chose Rest these. It gets one quick look a year.';
+  if (p.restWord) return 'Its folder name (' + p.restWord + ') says rest. It gets one quick look a year.';
+  if (cl && cl.bigShoots === 'likely') return 'This client is set to Only likely frames. It gets one quick look a year.';
+  if (p.soft) return 'Blurry, very dark or washed out, so it rests first. It gets one quick look a year.';
+  return 'Looks almost the same as its lead frame, which is searched for it. A copy found for the set wakes it. It gets one quick look a year.';
+}
 V.photos = async () => {
   const clients = (await FC.DB.all('clients')).sort((a, b) => a.name.localeCompare(b.name));
   const want = routeArg('client');
   if (want && clients.some(c => c.name === want)) state.phClient = want;
   if (!state.phClient || !clients.some(c => c.name === state.phClient)) state.phClient = (clients.find(c => c.searching === true) || clients[0] || {}).name || '';
   const cl = clients.find(c => c.name === state.phClient);
+  PH_CL = cl || null;
+  // Smart big shoots: sort this client's shoots once when the page opens (new looks may have come in).
+  if (cl && !PH_SORTED.has(cl.name)) { PH_SORTED.add(cl.name); FC.sortShoots().then(() => { if (state.shown === 'photos' && state.phClient === cl.name) { PH = null; render(true); } }).catch(e => console.warn('PageProof big shoots:', e)); }
   if (!PH || PH.client !== state.phClient) PH = { client: state.phClient, list: (await FC.DB.by('photos', 'client', state.phClient)).filter(p => !p.gone) };
   const all = PH.list, regs = (await FC.meta.get('regs')) || {}, rg = p => regSync(p, regs);
   if (state.phStop) { state.phFilter = 'stopped'; state.phStop = false; }   // the old "Show them" switch
@@ -213,7 +250,16 @@ V.photos = async () => {
   if ((state.phFilter === 'stopped' && !all.some(p => p.stopped)) || (state.phFilter === 'doubles' && !all.some(p => p.doubleOf))) state.phFilter = 'all';
   const flt = PH_FILTERS.find(f => f[0] === state.phFilter) || PH_FILTERS[0], srt = PH_SORTS.find(s => s[0] === state.phSort) || PH_SORTS[0];
   const list = all.filter(p => inFolder(p) && flt[2](p) && (!q || p.name.toLowerCase().includes(q) || (p.rel || '').toLowerCase().includes(q))).sort((a, b) => (b.flag === 'hi') - (a.flag === 'hi') || srt[2](a, b));
-  const show = list.slice(0, state.phMore);
+  // Smart big shoots: one stacked card per look-alike set (its lead frame); the other frames of
+  // the set show when the set is opened. Likely frames and frames with copies always show.
+  const leadIds = new Set(all.filter(p => p.bigSet === p.id).map(p => p.id));
+  const hidden = p => p.bigSet && p.bigSet !== p.id && leadIds.has(p.bigSet) && !p.copies && !FC.likelyOf(p).length;
+  const collapse = !q && ['all', 'never'].includes(flt[0]);
+  const shown = collapse ? list.filter(p => !hidden(p)) : list;
+  const show = shown.slice(0, state.phMore);
+  const restN = all.filter(p => FC.resting(p, cl)).length;
+  const bigInfo = ((await FC.meta.get('bigShoots').catch(() => null)) || {}).shoots || [];
+  const myBig = bigInfo.filter(b => b.client === state.phClient);
   const doubles = all.filter(p => p.doubleOf).length, stopped = all.filter(p => p.stopped).length, withCopies = all.filter(p => p.copies > 0), noNum = withCopies.filter(p => !(rg(p) || {}).va).length;
   const copies = cl ? (await FC.DB.by('copies', 'client', cl.name).catch(() => [])).filter(c => c.status !== 'removed') : [];
   const nNew = copies.filter(c => c.status === 'new').length;
@@ -226,16 +272,18 @@ V.photos = async () => {
   const hd = `<div class="head clhead rvhead"><div class="l"><div class="clph"><a class="clback" href="#clients" aria-label="Back to all clients" title="All clients">${CLI.back}</a><a class="bc" href="#clients">Clients and photos ›</a>${clAv(state.phClient || '?', 40)}
     <h1 class="clsel"><select data-act="phclient" aria-label="Client">${clients.map(c => `<option ${c.name === state.phClient ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></h1></div></div><div class="row headact"></div></div>`;
   const ctl = cl ? `<div class="clctl" id="photoCtl"><span class="konoff"><label class="switch"><input type="checkbox" data-act="csearch" data-v="${esc(cl.name)}" aria-label="Search for ${esc(cl.name)}" ${on ? 'checked' : ''}><span></span></label><span class="wswl">${on ? 'Searching' : 'Not searching'}</span></span>
-    ${clBtn(cl.priority ? CLI.starf : CLI.star, 'Priority client', 'cstar', cl.name, cl.priority ? 'on star' : '', ` aria-pressed="${!!cl.priority}" title="${cl.priority ? 'Searched right after High priority photos. Click to make it a normal client.' : 'Make this a priority client'}"`)}<span class="sp"></span>
+    ${clBtn(cl.priority ? CLI.starf : CLI.star, 'Priority client', 'cstar', cl.name, cl.priority ? 'on star' : '', ` aria-pressed="${!!cl.priority}" title="${cl.priority ? 'Searched right after High priority photos. Click to make it a normal client.' : 'Make this a priority client'}"`)}${bigSwitch(cl)}<span class="sp"></span>
     <button class="clcb" data-act="cscan"${FC.SCAN.busy ? ' disabled data-why="PageProof is already looking for new photos. Wait for it to finish."' : ''}>${CLI.refresh}<span>${FC.SCAN.busy ? 'Looking…' : 'Look for new photos'}</span></button>
     ${clBtn(CLI.help, 'What ⚑ and ★ mean', 'phhelp', '', state.phHelp ? 'on' : '', ` aria-expanded="${!!state.phHelp}"`)}</div>
+    ${state.bigCfg ? bigCfgBox(await FC.keep()) : ''}
     ${state.phHelp ? `<div class="kbar info slim" id="photoHelp">${kSq(KC.blue, CLI.help, 28)}<div><b>⚑ High priority: searched next, then every 3 days. ★ Popular: searched every 7 days.</b><span>Every other photo is searched in turn. A ★ priority client's photos go right after High priority photos.</span></div><button class="kx" data-act="phhelp" aria-label="Close">✕</button></div>` : ''}` : '';
   const tiles = `<div class="ktiles2 cltiles4" id="photoTiles">
     ${clTile(KC.blue, KI.photo, all.length.toLocaleString(), 'Photos', thisYear.toLocaleString() + ' this year · ' + (on ? 'Searching' : 'Not searching'))}
-    ${clTile(KC.green, KI.ring, t1 ? Math.floor(d1 / t1 * 100) + '%' : '…', 'Searched once', t1 ? esc(by) : 'Not counted yet')}
+    ${clTile(KC.green, KI.ring, t1 ? Math.floor(d1 / t1 * 100) + '%' : '…', 'Searched once', t1 ? (restN ? `${d1.toLocaleString()} of ${t1.toLocaleString()} to search · ${restN.toLocaleString()} resting` : esc(by)) : 'Not counted yet')}
     ${clTile(KC.teal, KI.copies, copies.length.toLocaleString(), 'Copies found', nNew ? `<a href="#found?client=${encodeURIComponent(state.phClient)}">${nNew.toLocaleString()} new to answer ›</a>` : copies.length ? `<a href="#found?client=${encodeURIComponent(state.phClient)}">None to answer · See them ›</a>` : 'None to answer')}
     ${clTile(KC.purple, CLI.doc, noNum.toLocaleString(), 'Need a registration', plural(withCopies.length, 'photo has', 'photos have') + ' copies')}</div>`;
   const bars = `${doubles && !state.phBarX.d ? `<div class="kbar info slim" id="photoDoubles">${kSq(KC.blue, CLI.twin, 28)}<div><b>${plural(doubles, 'photo looks', 'photos look')} the same as another of this client's photos</b><span>Searched once, every copy is checked against both.</span></div><button class="btn kbtn" data-act="phfilter" data-v="doubles">Show ${doubles === 1 ? 'it' : 'them'}</button><button class="kx" data-act="phbarx" data-v="d" aria-label="Hide this note">✕</button></div>` : ''}
+    ${myBig.length && cl && (cl.bigShoots || 'smart') !== 'all' && !state.phBarX.b ? (b => `<div class="kbar info slim" id="photoBig">${kSq(KC.blue, KI.photo, 28)}<div><b>${myBig.length === 1 ? 'Big shoot: ' + esc(b.folder) + ' has ' + b.n.toLocaleString() + ' frames in ' + plural(b.sets, 'look-alike set') : plural(myBig.length, 'big shoot') + ' with ' + myBig.reduce((a, x) => a + x.n, 0).toLocaleString() + ' frames'}</b><span>PageProof searches ${plural(myBig.reduce((a, x) => a + x.leads, 0), 'lead frame')}${(n => n ? ' and ' + plural(n, 'likely frame') : '')(myBig.reduce((a, x) => a + x.likely, 0))}. The other ${myBig.reduce((a, x) => a + x.rest, 0).toLocaleString()} rest: a copy found for a lead frame wakes its set, and each resting frame gets one quick look a year.</span></div><button class="btn kbtn" data-act="phfilter" data-v="resting">Show resting</button><button class="btn kbtn" data-act="bigmode" data-v="all">Search every frame</button><button class="kx" data-act="phbarx" data-v="b" aria-label="Hide this note">✕</button></div>`)(myBig[0]) : ''}
     ${stopped && !state.phBarX.s ? `<div class="kbar info slim" id="photoStopped">${kSq(KC.grey, KI.pause, 28)}<div><b>${plural(stopped, 'photo is', 'photos are')} not searched any more</b><span>Someone chose Stop searching this photo.</span></div><button class="btn kbtn" data-act="phstopshow">Show ${stopped === 1 ? 'it' : 'them'}</button><button class="kx" data-act="phbarx" data-v="s" aria-label="Hide this note">✕</button></div>` : ''}`;
   // folders: year › quarter, each quarter with its number light
   const tree = {};
@@ -271,31 +319,40 @@ V.photos = async () => {
   const due = p => { const pl = FC.plan(p, cl); return pl.due ? (pl.tier === 0 ? 'Next' : 'Due') : ''; };
   let gSame = { reg: false, ns: false, due: '' }; // tags every card in the folder shares: said once on the folder line
   const card = p => { const r = rg(p), pk = state.phPicked.includes(p.id);
-    return `<div class="pcard clp${pk ? ' on pk' : ''}${state.phSel === p.id ? ' sel' : ''}" data-id="${esc(p.id)}">
+    const why = FC.likelyOf(p), rest = FC.resting(p, cl), lead = p.bigSet === p.id && (p.setN || 0) > 1, stack = lead && collapse && state.phSet !== p.id;
+    return `<div class="pcard clp${pk ? ' on pk' : ''}${state.phSel === p.id ? ' sel' : ''}${stack ? ' bgstack' : ''}${rest ? ' bgrest' : ''}" data-id="${esc(p.id)}">
       <div class="clpi ptile${p.thumb || p.th ? '' : ' noimg'}"><button class="clopen" data-act="phsel" data-v="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><img data-lazy="${esc(p.id)}" src="${p.thumb ? safeImg(p.thumb) : p.th ? (FC.pics.seen(p.id) || lazyPic(p)) : 'icons/icon48.png'}" alt="" loading="lazy" style="object-fit:${p.thumb || p.th ? 'cover' : 'scale-down'}"></button><span class="nolab">Picture not loaded yet</span>
         <label class="tick"><input type="checkbox" data-act="phpick" data-v="${esc(p.id)}" ${pk ? 'checked' : ''} aria-label="Pick ${esc(p.name)}"></label>
         <span class="clfl cflags"><button class="flagbtn clf${p.flag === 'hi' ? ' on hi' : ''}" data-act="phflag" data-v="${esc(p.id)}|hi" aria-pressed="${p.flag === 'hi'}" aria-label="High priority" title="High priority: searched next, then every 3 days">${p.flag === 'hi' ? CLI.flagf : CLI.flag}</button><button class="flagbtn clf${p.flag === 'pop' ? ' on pop' : ''}" data-act="phflag" data-v="${esc(p.id)}|pop" aria-pressed="${p.flag === 'pop'}" aria-label="Popular" title="Popular: searched every 7 days">${p.flag === 'pop' ? CLI.starf : CLI.star}</button></span>
-        ${p.copies ? `<a class="clcp" href="#found?photo=${encodeURIComponent(p.id)}" title="${plural(p.copies, 'copy', 'copies')} found">${KI.copies}${p.copies}</a>` : ''}</div>
+        ${p.copies ? `<a class="clcp" href="#found?photo=${encodeURIComponent(p.id)}" title="${plural(p.copies, 'copy', 'copies')} found">${KI.copies}${p.copies}</a>` : ''}
+        ${lead ? `<span class="bglead" title="Searched for the ${p.setN} frames that look almost the same">Lead frame</span>` : ''}${stack ? `<button class="bgn" data-act="phset" data-v="${esc(p.id)}" title="Open this look-alike set">+${(p.setN - 1).toLocaleString()} look-alike${p.setN === 2 ? '' : 's'}</button>` : ''}</div>
       <b title="${esc(p.name)}">${esc(p.name.replace(/\.(jpe?g|png)$/i, ''))}</b>
-      <span class="clpm tdots">${gSame.reg ? '' : regChip(r)}${!p.searches && gSame.ns ? '' : `<span class="kfaint">${p.searches ? plural(p.searches, 'search', 'searches') : 'Not searched yet'}</span>`}${p.doubleOf ? '<span class="ktag" title="Looks the same as another photo of this client">Double</span>' : ''}${FC.isPool(p.name) ? '<span class="ktag warn" title="POOL: shared with other papers, so it is never searched. Rename it without POOL to search it.">POOL</span>' : ''}${p.empty >= 5 ? `<span class="ktag" title="${p.empty} searches found nothing: searched ${p.empty >= 10 ? 'every 3 months' : 'monthly'}">Quiet</span>` : ''}${due(p) && due(p) !== gSame.due ? `<span class="ktag acc" title="Due for a search">${due(p)}</span>` : ''}${p.stopped ? `<span class="ktag" title="You stopped searching this photo on ${esc(new Date(p.stopped).toLocaleDateString())}. Keep searching and the daily batch skip it. Its copies found so far stay.">Not searched</span><button class="lk" data-act="phstop" data-v="${esc(p.id)}|0" title="Keep searching and the daily batch will search it again">Search again</button>` : ''}</span></div>`; };
-  const groups = new Map(); for (const p of show) { const k = phFolder(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+      <span class="clpm tdots">${p.published ? '<span class="ktag ok" title="Found on a site where this client sells: searched every 7 days">● Published</span>' : why.length ? `<span class="ktag ok" title="${esc(why.join(' · '))}">● Likely</span>` : ''}${rest ? `<span class="ktag" title="${esc(restWhy(p, cl))}">Resting</span>` : ''}${gSame.reg ? '' : regChip(r)}${!p.searches && gSame.ns ? '' : `<span class="kfaint">${p.searches ? plural(p.searches, 'search', 'searches') : 'Not searched yet'}</span>`}${p.doubleOf ? '<span class="ktag" title="Looks the same as another photo of this client">Double</span>' : ''}${FC.isPool(p.name) ? '<span class="ktag warn" title="POOL: shared with other papers, so it is never searched. Rename it without POOL to search it.">POOL</span>' : ''}${p.empty >= 5 ? `<span class="ktag" title="${p.empty} searches found nothing: searched ${p.empty >= 10 ? 'every 3 months' : 'monthly'}">Quiet</span>` : ''}${due(p) && due(p) !== gSame.due ? `<span class="ktag acc" title="Due for a search">${due(p)}</span>` : ''}${p.stopped ? `<span class="ktag" title="You stopped searching this photo on ${esc(new Date(p.stopped).toLocaleDateString())}. Keep searching and the daily batch skip it. Its copies found so far stay.">Not searched</span><button class="lk" data-act="phstop" data-v="${esc(p.id)}|0" title="Keep searching and the daily batch will search it again">Search again</button>` : ''}</span></div>`; };
+  const groups = new Map(); for (const p of show) { const k = phFolder(p) + (p.bigSet ? ' › ' + FC.shootName(p) : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
   const grid = show.length ? [...groups].map(([k, ps]) => { const p0 = ps[0], r = rg(p0), tn = ((tree[String(p0.year || 'No year')] || {})[p0.quarter ? 'Q' + p0.quarter : 'Other'] || {}).n || ps.length;
     const k0 = x => { const q = rg(x); return q ? (q.va || '') + '|' + (q.app || '') : ''; };
     const d0 = due(p0);
     gSame = { reg: ps.every(x => k0(x) === k0(p0)), ns: ps.length > 1 && ps.every(x => !x.searches), due: ps.length > 1 && d0 && ps.every(x => due(x) === d0) ? d0 : '' };
     const cards = ps.map(card).join('');
-    return `<div class="clgrp"><div class="clgh"><b>${esc(String(p0.year || 'No year'))}${p0.quarter ? ' · Q' + p0.quarter : ''}</b>${r && r.va ? `<span class="rgc ok">${esc(r.va)}</span>` : r && r.app ? `<span class="rgc warn">Applied ${esc(r.app)}</span>` : '<span class="rgc bad">No number</span>'}<span class="kfaint">${plural(tn, 'photo')}</span>${gSame.ns ? '<span class="ktag clsame" title="Every photo in this folder">All not searched yet</span>' : ''}${gSame.due ? `<span class="ktag acc clsame" title="Every photo in this folder is due for a search">All ${esc(gSame.due.toLowerCase())}</span>` : ''}</div><div class="pgrid clgrid sz-${esc(state.phSize)}">${cards}</div></div>`; }).join('')
+    const bs = p0.bigSet ? myBig.find(b => b.key === p0.client + '|' + FC.shootKey(p0)) : null;
+    return `<div class="clgrp"><div class="clgh"><b>${esc(String(p0.year || 'No year'))}${p0.quarter ? ' · Q' + p0.quarter : ''}${p0.bigSet ? ' › ' + esc(FC.shootName(p0)) : ''}</b>${r && r.va ? `<span class="rgc ok">${esc(r.va)}</span>` : r && r.app ? `<span class="rgc warn">Applied ${esc(r.app)}</span>` : '<span class="rgc bad">No number</span>'}<span class="kfaint">${bs ? plural(bs.n, 'photo') + ' · ' + plural(bs.sets, 'look-alike set') : plural(tn, 'photo')}</span>${bs ? `<span class="ktag acc" title="One lead frame is searched for each set of frames that look almost the same">${plural(bs.leads, 'lead frame')}</span>${bs.likely ? `<span class="ktag ok">● ${bs.likely.toLocaleString()} likely</span>` : ''}${bs.rest ? `<span class="ktag" title="No search of their own: every copy a lead frame finds wakes its set, and each gets one quick look a year">${bs.rest.toLocaleString()} resting</span>` : ''}<span class="sp"></span><button class="btn kbtn sm" data-act="phwake" data-v="${esc(p0.id)}" title="Search every frame of this shoot once">Wake this shoot</button>` : ''}${gSame.ns ? '<span class="ktag clsame" title="Every photo in this folder">All not searched yet</span>' : ''}${gSame.due ? `<span class="ktag acc clsame" title="Every photo in this folder is due for a search">All ${esc(gSame.due.toLowerCase())}</span>` : ''}</div><div class="pgrid clgrid sz-${esc(state.phSize)}">${cards}</div></div>`; }).join('')
     : `<p class="kmuted" id="photoNone">${fy || q || flt[0] !== 'all' ? 'No photos match.' : 'No photos found. Try "Look for new photos".'}</p>`;
+  // An opened look-alike set: every frame of it, under its lead.
+  const setPs = state.phSet ? all.filter(p => p.bigSet === state.phSet).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })) : [];
+  if (state.phSet && !setPs.length) state.phSet = '';
+  const setLead = setPs.find(p => p.id === state.phSet);
+  const setBox = setPs.length ? `<div class="clgrp bgopen" id="photoSet"><div class="clgh"><b>Look-alike set · ${esc(setLead ? setLead.name.replace(/\.(jpe?g|png)$/i, '') : '')}</b><span class="kfaint">${plural(setPs.length, 'frame')} that look almost the same</span><span class="ktag acc">1 lead frame searched</span>${(n => n ? `<span class="ktag">${n.toLocaleString()} resting</span>` : '')(setPs.filter(p => FC.resting(p, cl)).length)}<span class="sp"></span><button class="btn kbtn sm" data-act="phwakeset" data-v="${esc(state.phSet)}" title="Search every frame of this set once">Search every frame once</button><button class="btn kbtn sm" data-act="phset" data-v="">Fold ▴</button></div>
+    <div class="pgrid clgrid sz-${esc(state.phSize)}">${setPs.slice(0, state.phSetMore || 60).map(card).join('')}</div>${setPs.length > (state.phSetMore || 60) ? `<button class="btn kbtn" style="align-self:center" data-act="phsetmore">Show all ${setPs.length.toLocaleString()} frames</button>` : ''}</div>` : '';
   const sel = state.phSel && all.find(p => p.id === state.phSel);
   if (state.phSel && !sel) state.phSel = '';
   const panel = sel ? await photoPanel(sel, cl, rg(sel)) : '';
   document.body.classList.toggle('cpopen', !!panel);
   const n = state.phPicked.length;
-  const bulk = n ? `<div class="clfloat" id="photoBulk"><b>${n} picked</b><span class="clsep"></span>${clBtn(KI.play, 'Search now', 'phsearch', '', 'accb')}${clBtn(CLI.flag, 'High priority', 'phbulkflag', 'hi')}${clBtn(CLI.star, 'Popular', 'phbulkflag', 'pop')}${clBtn(CLI.x, 'No flag', 'phbulkflag', '')}${clBtn(KI.pause, 'Stop searching', 'phstop', '|1')}${clBtn(KI.play, 'Search again', 'phstop', '|0')}<span class="clsep"></span>${clBtn(CLI.x, 'Clear', 'phclear', '')}</div>` : '';
+  const bulk = n ? `<div class="clfloat" id="photoBulk"><b>${n} picked</b><span class="clsep"></span>${clBtn(KI.play, 'Search now', 'phsearch', '', 'accb')}${clBtn(CLI.flag, 'High priority', 'phbulkflag', 'hi')}${clBtn(CLI.star, 'Popular', 'phbulkflag', 'pop')}${clBtn(CLI.x, 'No flag', 'phbulkflag', '')}${clBtn(KI.pause, 'Stop searching', 'phstop', '|1')}${clBtn(KI.play, 'Search again', 'phstop', '|0')}<span class="clsep"></span><button class="clcb" data-act="phbig" data-v="likely" title="Always searched, first in line"><span class="bgdot"></span><span>Mark likely</span></button><button class="clcb" data-act="phbig" data-v="rest" title="No search of their own (one quick look a year)"><span>Rest these</span></button>${n === 1 && (all.find(p => p.id === state.phPicked[0]) || {}).bigSet ? '<button class="clcb" data-act="phbig" data-v="lead" title="Search this frame for its look-alike set"><span>Make lead frame</span></button>' : ''}${state.phPicked.some(id => (x => x && (x.likelyHand || x.restHand || x.leadHand))(all.find(p => p.id === id))) ? '<button class="clcb" data-act="phbig" data-v="clear" title="Let PageProof decide again"><span>Undo my marks</span></button>' : ''}<span class="clsep"></span>${clBtn(CLI.x, 'Clear', 'phclear', '')}</div>` : '';
   return hd + (await driveBanner()) + `<div class="rvn kpn crn cln clpg${panel ? ' withpanel' : ''}">${ctl}${tiles}${bars.trim() ? `<div class="clbars">${bars}</div>` : ''}
     <div class="clsplit"><div class="clleft">${side}${regCard}${sellCard}</div><div class="clmain">${cmd}
       ${fy || q || flt[0] !== 'all' ? `<div class="clshowing"><span class="kmuted">Showing ${list.length.toLocaleString()} of ${all.length.toLocaleString()} photos</span>${fy ? `<button class="kchip" data-act="phyear" data-v="">${esc(fy)} ✕</button>` : ''}${flt[0] !== 'all' ? `<button class="kchip" data-act="phfilter" data-v="all">${flt[1]} ✕</button>` : ''}</div>` : ''}
-      ${grid}${list.length > show.length ? `<button class="btn kbtn" style="align-self:center" data-act="phmore">Show 50 more (${(list.length - show.length).toLocaleString()} not shown)</button>` : ''}</div></div></div>${bulk}${panel}`;
+      ${setBox}${grid}${shown.length > show.length ? `<button class="btn kbtn" style="align-self:center" data-act="phmore">Show 50 more (${(shown.length - show.length).toLocaleString()} not shown)</button>` : ''}</div></div></div>${bulk}${panel}`;
 };
 V.photos.guard = V.found.guard;
 V.photos.after = () => {
@@ -334,4 +391,19 @@ Object.assign(ACTS, {
   },
   sellrm: async v => { await FC.sellsRemove(state.phClient, v); PH = null; await render(true); toast(v + ' taken off. New copies there will need an answer again.', async () => { await FC.sellsAdd(state.phClient, v); render(true); }); },
   regopenall: v => { state.regClient = v || ''; state.regQ = ''; state.regMore = 60; },
+  // Smart big shoots
+  phset: v => { state.phSet = state.phSet === v ? '' : v; state.phSetMore = 60; render(true); if (state.phSet) setTimeout(() => { const e = document.getElementById('photoSet'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },
+  phsetmore: () => { state.phSetMore = 100000; render(true); },
+  bigmode: async v => { const was = (PH_CL && PH_CL.bigShoots) || 'smart'; await FC.setBigMode(state.phClient, v); PH = null; await render(true); toast('Big shoots: ' + (BIG_MODES.find(m => m[0] === v) || [, v])[1], async () => { await FC.setBigMode(state.phClient, was); PH = null; render(true); }); },
+  bigcfg: () => { state.bigCfg = !state.bigCfg; render(true); },
+  bigfrom: async v => { await FC.setKeep({ bigFrom: +v }); await FC.sortShoots(true); PH = null; render(true); },
+  bigsave: async () => {
+    const words = id => String((document.getElementById(id) || {}).value || '').split(',').map(w => w.trim()).filter(Boolean);
+    await FC.setKeep({ likelyWords: words('bigLikely'), restWords: words('bigRest'), softRest: !!(document.getElementById('bigSoft') || {}).checked });
+    state.bigCfg = false; await FC.sortShoots(true); PH = null; await render(true); toast('Big shoot settings saved');
+  },
+  phbig: async v => { const ids = state.phPicked.slice(); if (!ids.length) return; const undo = await FC.setBig(ids, v); state.phPicked = []; PH = null; await render(true); toast({ likely: plural(ids.length, 'photo') + ' marked likely', rest: plural(ids.length, 'photo') + ' resting', lead: 'Lead frame changed', clear: 'PageProof decides again' }[v] || 'Done', async () => { await undo(); PH = null; render(true); }); },
+  phbig1: async v => { const [id, what] = v.split('|'); const undo = await FC.setBig([id], what); PH = null; await render(true); toast(what === 'likely' ? 'Marked likely' : what === 'rest' ? 'Resting' : 'PageProof decides again', async () => { await undo(); PH = null; render(true); }); },
+  phwake: async v => { const n = await FC.wakeShoot(v); PH = null; await render(true); toast(plural(n, 'frame') + ' of this shoot will each be searched once'); },
+  phwakeset: async v => { const n = await FC.wakeShoot(v, v); PH = null; await render(true); toast(plural(n, 'frame') + ' of this set will each be searched once'); },
 });
