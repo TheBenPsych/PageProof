@@ -258,7 +258,7 @@ V.bigtest = async () => {
       body = `${fin ? '' : `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done</b><span>The Smart frames go first, then every other frame. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.</span><div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
         ${await btReportHtml(t)}`;
     } else if (BT.busy) {
-      body = `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.folder, 36)}<div><b>${esc(BT.busy)}: ${BT.n.toLocaleString()} of ${BT.of.toLocaleString()}${(r => r ? ' · about ' + btMin((BT.of - BT.n) / r) + ' left' : '')(BT.t0 && BT.n - (BT.n0 || 0) >= 10 ? (BT.n - (BT.n0 || 0)) / (Date.now() - BT.t0) : 0)}</b><span>Keep this page open while PageProof reads the photos from Drive. After that it searches in the background.</span><div class="kbarline"><i style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
+      body = `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.folder, 36)}<div><b>${esc(BT.busy)}: ${BT.n.toLocaleString()} of ${BT.of.toLocaleString()}${(r => r ? ' · about ' + btMin((BT.of - BT.n) / r) + ' left' : '')(BT.t0 && BT.n - (BT.n0 || 0) >= 10 ? (BT.n - (BT.n0 || 0)) / (Date.now() - BT.t0) : 0)}</b><span>${esc(BT.why || '')} Keep this page open until step 2 is done; after that the searches run in the background.</span><div class="kbarline"><i style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
     } else {
       body = `<section class="card btrun" id="btRun">${kSq(KC.amber, BTI.folder, 36)}<div><b>This test stopped before all its searches were started</b><span>Pick the same folder again to carry on where it stopped, or delete the test.</span></div><button class="btn kbtn primary" data-act="btresume">${BTI.folder}Pick the folder again</button></section>
         ${t.jobs ? await btReportHtml(t) : ''}`;
@@ -282,7 +282,7 @@ async function btRun(t, handles) {
   BT.stopAsk = false; BT.err = '';
   try {
     if (!t.sorted) {
-      BT.busy = 'Reading the photos'; BT.n = 0; BT.of = t.frames.length; render(true);
+      BT.busy = 'Step 1 of 2: reading each photo\'s small preview'; BT.why = 'Quick: about 64 KB per photo. This sorts the folder into look-alike sets, lead frames and likely frames.'; BT.n = 0; BT.of = t.frames.length; render(true);
       let last = 0;
       BT.t0 = Date.now(); BT.n0 = 0;
       await btPool(t.frames, BT_READ, async f => {
@@ -294,7 +294,7 @@ async function btRun(t, handles) {
       t.sort = await PP_BIGTEST.sortFrames(t.frames); t.sorted = 1;
       await PP_BIGTEST.put(t);
     }
-    BT.busy = 'Getting photos ready to search'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad).length; BT.of = t.frames.length; BT.t0 = Date.now(); render(true);
+    BT.busy = 'Step 2 of 2: getting each photo ready to search'; BT.why = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad).length; BT.of = t.frames.length; BT.t0 = Date.now(); render(true);
     let last = 0;
     const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); render(true); } });
     if (ok) t.state = 'running';
