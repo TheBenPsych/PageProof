@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.125.0** (3 Dec 2026).
+Last updated: version **4.125.1** (3 Dec 2026).
 
 ---
 
@@ -634,3 +634,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.124 | 3 Dec | Works on a Mac: Mac words and keys, Mac Google Drive steps, Mac update file |
 | 4.124.1 | 3 Dec | Fix: Search sites say why they are resting |
 | 4.125 | 3 Dec | Smart big shoots: look-alike sets, lead frames, likely frames, resting frames |
+| 4.125.1 | 3 Dec | Fix: Client folders lists keep their scroll place |
