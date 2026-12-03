@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.119.1** (3 Dec 2026).
+Last updated: version **4.120.0** (3 Dec 2026).
 
 ---
 
@@ -246,6 +246,8 @@ Last updated: version **4.119.1** (3 Dec 2026).
 - **Weekly spot check.** 10 of the week's set-aside copies, picked across the reasons: Right or Bring back on each. Brought-back ones go into the stats for Claude, so a wrong rule gets fixed. (4.118)
 - **Suggested answer.** New copies show the answer that fits (Stolen for a Same photo with strong signs, Licensed when the credit is kept, Remove for a weak Maybe), outlined, with the reason. Enter takes it. (4.118)
 - **All copies, clearer (two-team review).** Sure copies before Maybes, ★ clients first, To send to legal with the one thing left per row, one Same / Maybe chip, Pick all per client, hidden countries said out loud, Removed by you or by PageProof, filters as pill buttons. (4.119)
+- **Countries by web address ending only.** Only a country ending (.co.uk, .com.au, .de ...) hides a website copy; a country read from the page is shown but never hides. (4.120)
+- **We can pursue this site.** Foreign sites with a US company (like dailymail.co.uk) always show; add one from a copy's details, the Hidden by country list or by typing it under Filters. Kept in your settings backup. (4.120)
 
 ## 6. Social media accounts
 
@@ -613,3 +615,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.118 | 3 Dec | Set aside tab, Home line, weekly spot check, suggested answers |
 | 4.119 | 3 Dec | All copies review: sure copies first, To send to legal, one match chip, Removed by PageProof |
 | 4.119.1 | 3 Dec | Fix: Keep searching says Starting, not Stopped, while it opens |
+| 4.120 | 3 Dec | Countries by web address ending only, plus a "We can pursue" site list |
