@@ -346,7 +346,7 @@ function homeTiles(s) {
   return `<section class="htiles" id="homeTiles" aria-label="Today in numbers">
     ${''/* 2026-12-02 (Ben): New copies and Stolen counts live in the list below, not in tiles too. */}
     ${t('#keep', 'Photos searched today', s.searched.toLocaleString(), s.found ? `${s.found} new ${s.found === 1 ? 'copy' : 'copies'} found` : 'no new copies yet')}
-    <a class="card htile hring" href="#keep?clients=1" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
+    <a class="card htile hring" href="#clients" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
   </section>`;
 }
 const homeFirstLine = (F, by) => F && F.total ? F.done.toLocaleString() + ' of ' + F.total.toLocaleString() + (F.never ? (by && by !== 'Done' ? ' · done ' + esc(String(by).replace(/^~ /, 'about ')) : '') : ' · all done') : 'Counting your photos';

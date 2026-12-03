@@ -1,0 +1,5 @@
+type: new
+title: Fewer buttons, less text, no doubled ways in
+news: A big trim of buttons that didn't make sense, extra text and doubled ways to the same place. Home has 2 tiles. The top bar's Capture button names the site it will capture, and Keys has a keyboard picture. "How to capture", the extra "How it works" buttons, the Registrations button, "See them" buttons and the One at a time Undo button are gone (U still undoes). Open files and Convert files are one tool. Keep searching has 3 tabs (Clients lives only in Clients and photos). Settings: "How hard this computer works", "While I use my PC: Ease off", one Files menu on Site lists, one Pick My Drive on Backups, shorter Health lines. Copies found has one Quick filters row, the copy panel's ••• menu only lists what's not already on screen, and empty filters, empty tabs and "Not named" words are hidden.
+timeline: Fewer buttons and doubled ways
+feature 5: **Fewer buttons.** Doubled ways in, empty filters and explaining buttons removed across every page.

@@ -189,8 +189,8 @@ V.credit = async () => {
     const row = cl => { const on = isOn(cl), own = ownOf(cl), la = lastAt(cl), sel = openCl && openCl.name === cl.name, v = esc(cl.name);
       return `<div class="ccr${on ? '' : ' off'}${sel ? ' sel' : ''}" data-name="${esc(cl.name.toLowerCase())}">
         <button class="cname cbt" data-act="creditopen" data-v="${v}" title="Open ${v}'s wordings">${kAv(cl.name)}<b>${v}</b>${cl.priority ? `<span class="cpri" title="Priority client">${KI.star}</span>` : ''}</button>
-        <button class="cwords cbt" data-act="creditopen" data-v="${v}" tabindex="-1" aria-hidden="true">${own ? words(cl).map(w => crChip(w, 1)).join('') : `<span class="cusualtag">Usual ${usual.length} wordings</span>`}</button>
-        <span class="kfaint num">${on ? (la ? esc(crAgo(la)) : 'Not searched yet') : 'Off'}</span>
+        <button class="cwords cbt" data-act="creditopen" data-v="${v}" tabindex="-1" aria-hidden="true">${own ? words(cl).map(w => crChip(w, 1)).join('') : ''}</button>
+        <span class="kfaint num">${on ? (la ? esc(crAgo(la)) : '<span title="Not searched yet">—</span>') : 'Off'}</span>
         <span><label class="switch"><input type="checkbox" data-act="creditcl" data-v="${v}" aria-label="Search credits for ${v}" ${on ? 'checked' : ''}><span></span></label></span>
         <span><button class="btn kbtn" data-act="creditnow" data-v="${v}"${on ? '' : ' disabled data-why="Turn this client on first."'}>${CRI.play}Search now</button></span>
         <button class="cchev cbt" data-act="creditopen" data-v="${v}" aria-label="Open ${v}">${KI.chev}</button></div>`; };

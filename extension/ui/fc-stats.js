@@ -297,7 +297,7 @@ V.stats = async () => {
     ${tile('clock', 'teal', 'Time to search one photo', stMs(one(D)), ssTrend(one(D), one(P), true), per(d => one(d)))}
     ${tile('bolt', 'purple', 'One photo check', stMs(u(D, 'chk.all')), ssTrend(u(D, 'chk.all'), u(P, 'chk.all'), true), per(d => u(d, 'chk.all')))}
   </div>`;
-  const groups = [['found', 'What it found', stFound(m) + stCover(m) + stDrops(m) + await stPop()], ['sites', 'Search sites', stEngines(m) + stPauses(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
+  const groups = [['found', 'What it found', stFound(m) + stDrops(m) + await stPop()], ['sites', 'Search sites', stEngines(m) + stPauses(m) + stSpeed(m) + stSites(m)], ['checker', 'The checker', stTestCard(m) + stChecker(m) + stByKind((m.copies || {}).byKind)],
     ['pc', 'This computer', stKeep(m) + stDrive(m) + stStrain(m)], ['extra', 'Extra searches and helpers', stExtra(m) + stHelpers(m)]];
   const jump = `<nav class="ss-jump" id="ssJump" aria-label="Jump to a part of the stats"><span>Jump to</span>${groups.map(([k, l]) => `<button data-act="ssjump" data-v="${k}">${l}</button>`).join('')}</nav>`;
   return sxHealthFrame('stats', `${range}<button class="btn kbtn" data-act="stsave">${ic('down', 16)} Save stats for Claude</button>`, `<div class="ss">
