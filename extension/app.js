@@ -1434,6 +1434,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { RS_DB.del('handles', 'ppInstall').catch(() => {}); api.storage.local.remove('ppUpdated'); } catch (e) { /* none */ }
   FC.movePics().catch(e => console.warn('PageProof: moving preview pictures', e));
   FC.mergeSamePages().then(n => { if (n) { toast(plural(n, 'copy was', 'copies were') + ' the same page as another copy (phone version or tracking bits on the address), so they are now one row each.'); render(true); } }).catch(e => console.warn('PageProof: same pages', e));
+  // Once (2026-12-03): tracking tags off every saved copy's address, then the same page joins into one row.
+  FC.cleanAddresses().then(r => { if (r && (r.cleaned || r.merged)) { toast([r.cleaned ? plural(r.cleaned, 'link', 'links') + ' had tracking tags taken off the end (like ?utm_source=…)' : '', r.merged ? plural(r.merged, 'copy was a repeat', 'copies were repeats') + ' of the same page, so they are now one row each (answers kept)' : ''].filter(Boolean).join(', and ') + '.'); render(true); } }).catch(e => console.warn('PageProof: clean addresses', e));
   // Once: TIFF and HEIC photos skipped before PageProof could read them go back to the line.
   FC.rawOnce().then(n => { if (n) { toast(plural(n, 'TIFF or HEIC photo goes', 'TIFF and HEIC photos go') + ' to the line. PageProof now reads these itself (read only, nothing in Drive changes).'); render(true); } }).catch(e => console.warn('PageProof: TIFF and HEIC photos', e));
   FC.rumbleToSocial().then(n => { if (n) { toast(plural(n, 'Rumble copy moved', 'Rumble copies moved') + ' to the Social media tab.'); render(true); } }).catch(e => console.warn('PageProof: Rumble to social', e));
