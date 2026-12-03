@@ -95,7 +95,7 @@ V.owners = async () => {
   const readBtn = (label, cls = '') => `<button class="btn kbtn ${cls}" data-act="oreadall"${reading ? ' disabled data-why="PageProof is already reading a site. Wait a moment."' : ''}>${OWI.read}${reading ? 'Reading…' : label}</button>`;
 
   const ctl = `<div class="rvn-ctl kctl">${owTabs('owners', groups.length)}<span class="sp"></span>
-    <button class="btn kbtn" data-act="ohow">${KI.info}How owners are found</button>${unread.length ? readBtn('Read ' + Math.min(20, unread.length) + ' more sites') : ''}</div>`;
+    ${unread.length ? readBtn('Read ' + Math.min(20, unread.length) + ' more sites') : ''}</div>`;
   const bar = unread.length && !state.ownerBarOff ? `<div class="kbar info" id="ownerBar" role="status">${kSq(KC.blue, OWI.read, 28)}<div><b>${plural(unread.length, 'site with copies has', 'sites with copies have')} not been read yet</b><span>Keep searching reads one new site every couple of minutes. Owners show up here once their sites are read.</span></div><span class="sp"></span>${readBtn('Read ' + Math.min(20, unread.length) + ' now')}<button class="kx" data-act="obarx" title="Close" aria-label="Close">${OWI.x}</button></div>` : '';
   const segs = [['all', `All <span>${groups.length}</span>`], ...['Media group', 'Same company', 'Linked by an ID', 'Sub-sites'].filter(k => kinds[k]).map(k => [k, `${k === 'Media group' ? 'Media groups' : k} <span>${kinds[k]}</span>`]), ...(withStolen ? [['stolen', `Has Stolen <span>${withStolen}</span>`]] : [])];
   const cmd = `<div class="ccmd ocmd"><label class="ksearch">${KI.search}<input type="search" id="ownerQ" placeholder="Find a company or site" aria-label="Find a company or site" value="${esc(state.ownerQ)}"></label>

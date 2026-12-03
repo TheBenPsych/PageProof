@@ -109,7 +109,7 @@ V.credit = async () => {
   const tabs = [['overview', 'Overview'], ['clients', 'Clients', clients.length], ['nophoto', 'Credit but no photo', nm.length]];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Credit search">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="credittab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
     <div class="konoff">${kSwitch('data-act="crediton"', cfg.on, 'Credit search on')}</div>
-    <button class="btn kbtn" data-act="credithow" aria-expanded="${CR.how}">${KI.info}How it works</button><a class="btn kbtn" href="#found?via=credit">${KI.copies}See what it found</a></div>`;
+    </div>`;   // 2026-12-02 (Ben): How it works and See what it found are on the page itself
 
   // ---- info bar: why the weekly searches are waiting
   let bar = '';

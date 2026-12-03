@@ -1037,7 +1037,7 @@ button.olr{padding-left:10px!important;padding-right:6px!important;border-radius
 
 /* ================= Home (design batch 3: greeting, tiles, level columns, clients board, photo panel) ================= */
 .hnew{display:flex;flex-direction:column;gap:28px}
-.hnew .htiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hnew .htiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .hnew .htile{padding:20px 22px;gap:6px;border-radius:8px}
 .hnew .htile:hover{transform:none;background:var(--hover)}
 .hnew .htile .hn{font-size:34px;line-height:1.1;font-weight:600;font-family:inherit}
@@ -1190,9 +1190,9 @@ button.kt2:hover,a.kt2:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(-
 .cln a.ktag{text-decoration:none}
 .rgcol{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
 .rgchip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:12px;border:0;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
-.rgchip.none{background:color-mix(in srgb,#C42B1C 12%,transparent);color:#B42318}
+.rgchip.none{background:var(--sunk);color:var(--muted)}   /* grey, not red: red is for Stolen (2026-12-02) */
 .rgchip.app{background:var(--warn-soft);color:var(--warn)}
-:root[data-theme="dark"] .rgchip.none{color:#FF99A4;background:color-mix(in srgb,#FF99A4 16%,transparent)}
+:root[data-theme="dark"] .rgchip.none{color:var(--muted);background:var(--sunk)}
 .clshow{display:flex;justify-content:center;padding:14px 0 8px}
 .clfoot{display:flex;align-items:center;gap:10px;margin:0;padding:0 4px}
 .clfoot svg{color:var(--faint);flex:none}
@@ -2435,3 +2435,4 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 
 /* 2026-12-02: "Maybe the same" in the line under the pictures */
 .factline .fchip.fmaybe{color:var(--warn);font-weight:600}
+#keysBtn{display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:13px}

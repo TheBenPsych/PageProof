@@ -143,7 +143,7 @@ V.keep = async () => {
   // ---- control line: the tabs, then on/off, Pause and Show search window
   const tabs = [['now', 'Now'], ['progress', 'Progress'], ['clients', 'Clients', rows.length], ['settings', 'Settings']];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Keep searching">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="keeptab" data-v="${v}">${l}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
-    <div class="konoff"><label class="switch"><input type="checkbox" data-act="keepon" aria-label="Keep searching" ${k.on ? 'checked' : ''}><span></span></label><span class="wswl" id="keepState">${k.on ? 'On' : 'Off'}</span></div>
+    ${k.on ? `<div class="konoff"><label class="switch"><input type="checkbox" data-act="keepon" aria-label="Keep searching" checked><span></span></label><span class="wswl" id="keepState">On</span></div>` : ''}
     ${k.on ? `${store.fcPause ? `<button class="btn kbtn" data-act="keeppause">${KI.play}Resume</button>` : kPauseMenu()}<button class="btn kbtn" data-act="keepshow">${KI.win}Show search window</button>` : ''}</div>`;
 
   // ---- info bars (the old banners)
@@ -167,7 +167,7 @@ V.keep = async () => {
     const hero = `<section class="card khero" id="keepNow">
       ${cur ? `<img class="kbig" src="${safeImg(cur.thumb)}" alt="">` : `<span class="kbig none">${KI.photo}</span>`}
       <div class="khm">
-        <span class="klive${s === 'running' ? '' : ' idle ' + s}">${s === 'running' ? '<span class="kpulse2"></span>Searching now' : esc(tl)}</span>
+        ${s === 'off' ? '' : `<span class="klive${s === 'running' ? '' : ' idle ' + s}">${s === 'running' ? '<span class="kpulse2"></span>Searching now' : esc(tl)}</span>`}
         <h2>${cur ? esc(cur.name) : s === 'off' ? 'Keep searching is off' : esc(offText ? tl : alive ? st.text || tl : 'Starting the search window…')}</h2>
         ${chips}
         ${!cur && offText ? `<p class="kmuted">${esc(offText)}</p>` : ''}

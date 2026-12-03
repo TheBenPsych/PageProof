@@ -337,16 +337,14 @@ V.home = async () => {
   <div class="hlevel${most ? '' : ' one'}">${jobs}${most}</div>
   ${fc.board || ''}</div>${await homePhotoPanel()}`;
 };
-// 4.40: four number tiles at the top of Home. Each one is a click to the matching list.
+// 4.40: number tiles at the top of Home (2 since 2026-12-02: photos searched today, every photo searched once). Each one is a click to the matching list.
 function homeTiles(s) {
   if (!s) return '';
   const F = s.first || {}, pct = F.total ? Math.floor(F.done / F.total * 100) : null;
   const ring = `<svg class="ring" width="52" height="52" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="var(--sunk)" stroke-width="7"/><circle cx="27" cy="27" r="22" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(138.2 * (pct || 0) / 100).toFixed(1)} 138.2" transform="rotate(-90 27 27)"/></svg>`;
   const t = (href, label, n, sub) => `<a class="card htile" href="${href}"><span class="hn num">${n}</span><span class="hl">${label}</span><span class="hs">${sub}</span></a>`;
-  const ans = s.answered ? ` · ${s.answered.toLocaleString()} answered today` : '';
   return `<section class="htiles" id="homeTiles" aria-label="Today in numbers">
-    ${t('#found', 'New copies to answer', s.nNew.toLocaleString(), (s.newToday ? `<b class="up">+${s.newToday.toLocaleString()}</b> in the last day` : 'none in the last day') + ans)}
-    ${t('#found?filter=Not%20finished', 'Stolen, need a capture', s.caps.toLocaleString(), s.caps ? (s.oldest ? `<b class="${s.oldest >= 3 ? 'late' : ''}">Oldest has waited ${s.oldest} ${s.oldest === 1 ? 'day' : 'days'}</b>` : 'Marked today') : 'All captured')}
+    ${''/* 2026-12-02 (Ben): New copies and Stolen counts live in the list below, not in tiles too. */}
     ${t('#keep', 'Photos searched today', s.searched.toLocaleString(), s.found ? `${s.found} new ${s.found === 1 ? 'copy' : 'copies'} found` : 'no new copies yet')}
     <a class="card htile hring" href="#keep?clients=1" id="homeFirstTile"><span><span class="hn num">${pct == null ? '…' : pct + '%'}</span><span class="hl">Every photo searched once</span><span class="hs">${homeFirstLine(F, s.doneBy)}</span></span>${ring}</a>
   </section>`;
@@ -497,7 +495,7 @@ async function homeFinds() {
     sub: esc(fin.map(n => n.name + ' (' + n.n.toLocaleString() + ' photos)').slice(0, 4).join(', ')) + (fin.length > 4 ? ' and more' : '') + '. New photos still get their first search when they arrive.', btn: { href: '#keep', label: 'See progress' }, btn2: { act: 'firstseen', label: 'OK' } });
   // 4. all is well: one quiet line saying searching is running
   // (calm look: "Keep searching is running" left the list, the status tile at the top says it)
-  if (!k.on) jobs.push({ lvl: 'warn', title: 'Keep searching is off', sub: 'Turn it on to search your clients\' photos all day.', btn: { href: '#keep', label: 'Turn it on' } });
+  // (2026-12-02: "Keep searching is off" left the list too; the status tile at the top says it.)
   // The small cards under the jobs.
   const most = S.most;
   let mostHtml = '';

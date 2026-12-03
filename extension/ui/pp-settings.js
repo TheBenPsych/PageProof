@@ -100,7 +100,7 @@ const SX = (() => {
     ['Capture shortcut', 'keyboard keys alt shift p', 'settings', 'sxShort'], ['Right-click menu', 'context', 'settings', 'sxRc'], ['PageProof version and what\'s new', 'about update', 'settings', 'sxAbout'],
     ['Where searches run', 'window pinned tabs minimized', 'ssearch', 'sxPlace'], ['While I\'m using my PC', 'gentle full speed pause lag stutter slow smooth graphics card', 'ssearch', 'sxUse'], ['Lighter search pages', 'videos fonts ads lighter', 'ssearch', 'sxLight'], ['Read account details by itself', 'followers verified social', 'ssearch', 'sxAcct'],
     ['Show their pages by themselves', 'page picture', 'ssearch', 'sxPages'], ['Keep searching', 'pace hours goal today 50', 'ssearch', 'sxKeep'],
-    ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['Speed level', 'light normal strong', 'ssearch', 'sxSpeed'],
+    ['This computer and its limits', 'cores memory tabs checks', 'ssearch', 'sxPc'], ['How hard this computer works', 'speed level light medium normal strong', 'ssearch', 'sxSpeed'],
     ['Hidden sites', 'hide block list', 'hidden', ''], ['Approved sites', 'licensed allowed', 'hidden', ''], ['Site popularity list', 'tranco top', 'hidden', 'sxLists'], ['Known bad site lists', 'piracy scam phishing malware', 'hidden', 'sxLists'],
     ['Back up now', 'backup google drive', 'backups', 'sxHero'], ['Restore a backup', 'bring it back', 'backups', 'sxRestore'], ['Team lists', 'share people', 'backups', 'sxTeam'], ['Training round', 'practice new team member trainer quiz', 'backups', 'sxTrain'],
     ['Your photos folder', 'google drive reconnect pick again', 'backups', 'sxPhotos'], ['PageProof folder', 'documents', 'backups', 'sxDocs'], ['Backup folder', 'my drive', 'backups', 'sxBkFolder'],
@@ -276,14 +276,14 @@ V.ssearch = async () => {
       ${group('This computer',
         row('pc', `${esc(hw.system)} · ${hw.cores} cores · ${hw.memGB} GB memory`, `${hw.freeGB !== null ? hw.freeGB + ' GB free now · ' : ''}${L.trim ? 'fewer tabs and checks at once while so little memory is free · ' : ''}checked at every search`, tag(hw.level + ' computer', hw.level === 'Light' ? 'warn' : 'ok'), { id: 'sxPc' }) +
         `<div class="sx-row sx-tilesrow"><div class="sx-tiles" id="sxLimits">${tiles.map(([n, l]) => `<div><b>${esc(n)}</b><span>${l}</span></div>`).join('')}</div></div>` +
-        row('speed', 'Speed level', `Daily batch takes ${L.fifty} at this level`, `<select id="hwsel" aria-label="Speed level">${[['auto', `Let PageProof decide (${hw.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Normal'], ['Strong', 'Strong: fast computer']].map(([v, l]) => `<option value="${v}" ${hw.choice === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxSpeed' }) +
+        row('speed', 'How hard this computer works', `Daily batch takes ${L.fifty} at this level`, `<select id="hwsel" aria-label="How hard this computer works">${[['auto', `Let PageProof decide (${hw.auto === 'Normal' ? 'Medium' : hw.auto})`], ['Light', 'Light: older or busy computer'], ['Normal', 'Medium'], ['Strong', 'Strong: fast computer']].map(([v, l]) => `<option value="${v}" ${hw.choice === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`, { id: 'sxSpeed' }) +
         fold('sxBack', 'pause', 'It also backs off by itself', 'When memory is nearly full or a laptop battery is low',
           '<ul><li>Keep searching pauses while almost all of the memory is in use (under 5% free; with a little more free it carries on one photo at a time), or on a laptop running on battery below 30%, and picks up again when that passes.</li><li>Big searches (the daily batch, a search you start) slow down to one photo check and one search tab at those times instead, so they still finish, and go back to full speed a minute later.</li><li>A busy processor doesn\'t slow searching down: it counts PageProof\'s own photo checks too.</li><li>Never goes over the limits above, even if you pick a faster pace or search speed.</li><li>This only sets how much work your computer does. How often Google, Yandex and Bing are asked stays at the safe search speed, so a stronger computer never causes more robot checks.</li></ul>', true))}
     </div></div></div>`;
 };
 V.ssearch.after = () => {
   SX.after();
-  document.getElementById('hwsel').onchange = async e => { await api.storage.local.set({ ppHw: { choice: e.target.value } }); toast('Speed level saved'); render(true); };
+  document.getElementById('hwsel').onchange = async e => { await api.storage.local.set({ ppHw: { choice: e.target.value } }); toast('Saved'); render(true); };
   document.getElementById('usesel').onchange = async e => { await api.storage.local.set({ ppWhileUsing: e.target.value }); toast({ gentle: 'Searches work gently while you use your PC.', full: 'Searches run at full speed all the time.', pause: 'Keep searching waits while you use your PC.' }[e.target.value] || 'Saved'); render(true); };
 };
 // "Your computer" is part of Searching now. Its old address still works.
@@ -535,7 +535,9 @@ V.health = async () => {
   const bad = lights.filter(l => l[0] === 'bad'), warn = lights.filter(l => l[0] === 'warn');
   SX.DOT.health = bad.length + warn.length; SX.DOT.at = Math.max(SX.DOT.at, Date.now() - 50000);
   const isSign = t => /^Signed in: /.test(t), isSite = t => /^(Google Lens|Yandex|Bing)/.test(t), isSearch = t => /^(Keep searching|Last photo searched|Skipped photos|Stats)$/.test(t);
-  const L = ([c, title, text, btn]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^Signed in: /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
+  // 2026-12-02 (Ben): a problem is explained once, in the box on top; the lists below say it in a few words.
+  const short = (c, text) => (c === 'bad' || c === 'warn') && bad.length + warn.length ? String(text).split(/\. /)[0].replace(/\.$/, '') + ' · see the box above' : text;
+  const L = ([c, title, text0, btn, text = short(c, text0)]) => `<div class="sx-row sx-light ${c}"><span class="sx-ic">${ic((SX_LIGHT_ICON.find(x => x[0].test(title)) || [0, 'info'])[1])}</span><span class="sx-tt"><b>${esc(title.replace(/^Signed in: /, ''))}</b><span>${esc(text)}</span></span><span class="sx-ctl">${btn || ''}<span class="sx-dot ${c}" role="img" aria-label="${SX_SAY[c]}"></span></span></div>`;
   const rows = test => lights.filter(l => test(l[1])).map(L).join('');
   // The bar on top: what needs you first, with its button.
   const need = [...bad, ...warn], first = need.find(l => l[3]) || need[0];

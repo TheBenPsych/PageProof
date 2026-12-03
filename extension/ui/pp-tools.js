@@ -7,8 +7,8 @@ const PP_TOOL_LIST = [
   ['inspect', 'Inspect a photo', 'Read the hidden data inside a photo: camera, date, creator, copyright.', 'A photo', '#8250DF', 'inspect'],
   ['compare', 'Compare two photos', 'Lay a copy over the original and line them up.', 'Two photos', '#00818A', 'compare'],
   ['markup', 'Mark up a copy', 'Highlight, box and arrow on a capture. The pack is never changed.', 'A capture or picture', '#CA5010', 'markup'],
-  ['files', 'Convert files', 'Turn photos and documents into JPG, PNG or one PDF.', 'Any photos or PDFs', '#0067C0', 'convert'],
-  ['openfiles', 'Open odd files', 'See HEIC and TIFF photos, ZIP, RAR and 7Z archives, and Mac Pages and Numbers files.', 'Any file', '#5B6A7A', 'open'],
+  // 2026-12-02 (Ben): Convert files and Open odd files are one tool (both open convert.html).
+  ['files', 'Open or convert files', 'See or turn HEIC, TIFF, ZIP, RAR, 7Z, Pages and Numbers files into JPG, PNG or one PDF.', 'Any file', '#0067C0', 'convert'],
   ['verify', 'Verify a pack', 'Show that an evidence pack has not changed since it was made.', 'An evidence pack (.zip)', '#0F7B0F', 'verify'],
 ];
 const TLI = (() => {

@@ -36,7 +36,10 @@ async function undoAt(i) {
 }
 document.addEventListener('DOMContentLoaded', () => {
   $id('topSearchIc').innerHTML = ic('find', 16);
-  $id('capBtn').innerHTML = `${ic('cam', 16)}<span>Capture a page</span>`;
+  $id('capBtn').innerHTML = `${ic('cam', 16)}<span>Capture <b id="capSite" style="font-weight:400;opacity:.85"></b></span>`;
+  // 2026-12-02 (Ben): the top Capture button captures the last website tab, and says which site.
+  const capName = async () => { try { const t = await lastWebTab(); const el = $id('capSite'); if (el) el.textContent = t ? site(t.url) : 'a page'; } catch (e) { /* no tabs */ } };
+  capName(); window.addEventListener('focus', capName); document.addEventListener('visibilitychange', () => { if (!document.hidden) capName(); });
   const sb = $id('topSearch'); if (sb && !sb.querySelector('.kbd')) sb.insertAdjacentHTML('beforeend', '<span class="kbd" title="Press / to search">/</span>');
   $id('undoBtn').addEventListener('click', e => {
     if (e.target.closest('[data-undolist]')) { undoMenu($id('undoMenu').hidden); return; }
