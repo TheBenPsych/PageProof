@@ -52,6 +52,8 @@ async function healthLights() {
     else if (h.ok) L.push(['ok', name, 'Last gave results ' + agoText(h.ok) + '.' + (h.zeros >= 3 ? ' Nothing for the last ' + h.zeros + ' photos.' : '')]);
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried).' : 'Not used yet.']);
   }
+  // 4.127: Google and Bing text searches (Breaking News, Credit search) rest on their own.
+  for (const e of ['google', 'bing']) { const w = await FC.textRestWords(e).catch(() => ''); if (w) L.push(['warn', (e === 'google' ? 'Google' : 'Bing') + ' text searches', w + '. Keep searching (Google Lens, Yandex, Bing) is not affected.']); }
   // 4.126 (Ben's pick 4): photos searched while a site rested, still owed a search on that site.
   {
     const ow = await FC.owedCounts().catch(() => ({}));

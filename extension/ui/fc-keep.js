@@ -205,7 +205,7 @@ V.keep = async () => {
       }).join('');
     }
     const sites = `<section class="card ksites" id="keepSites"><div class="kscol"><div class="kh2">Search sites <a href="#health">Why a site may stop</a></div>${engRows}
-      <p class="kfoot">PageProof never tries to get past a robot check. That site rests for an hour and the others carry on.</p></div>
+      <p class="kfoot">PageProof never tries to get past a robot check. That site rests (30 minutes the first time, longer if it asks again the same day) and the others carry on. A robot check in Breaking News or Credit search only rests those text searches, not Google Lens.</p></div>
       <div class="kscol"><div class="kh2">Social media${socMore > 0 ? ` <span class="kfaint">+ ${socMore} more working</span>` : ''}</div>${socRows}
       <p class="kfoot">After "too many requests" a site rests 1 hour, then 2, 4, 8, up to 12. It clears by itself.</p></div></section>`;
     const tiles = `<div class="ktiles2" id="keepTiles">

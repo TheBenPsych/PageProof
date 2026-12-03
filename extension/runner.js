@@ -280,7 +280,7 @@ async function step() {
     const engines = on.filter(e => !rest[e]);
     if (engines.length && await selfTestStart(engines, tally)) return;
   }
-  if (on.length && restingNow.length === on.length && !S.jobs.length) return status('resting', restText + '. A search site rests for an hour after an "are you a robot" check (PageProof never tries to get past it), and for 6 hours if it stops giving results.');
+  if (on.length && restingNow.length === on.length && !S.jobs.length) return status('resting', restText + '. A search site rests after an "are you a robot" check (30 minutes, longer if it asks again) (PageProof never tries to get past it), and for 6 hours if it stops giving results.');
   // The pace: minutes between photos (never faster than this computer allows), or the pace the
   // goal needs (4.42). Half speed while a big search runs.
   const order = ['Gentle', 'Steady', 'Faster'];

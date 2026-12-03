@@ -82,7 +82,7 @@ function bnDoneCard(d, cls) {
   const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.'
     : !d.done && d.retryAt > 0 ? 'Google was resting after a robot check, so this day is not finished. It searches it again by itself after ' + kClock(d.retryAt) + ' and keeps everything found so far. PageProof never tries to get past a robot check.'
     : d.gGaveUp ? 'Google asked for a robot check 3 times for this day, so PageProof stopped trying. Search again later to finish it.'
-    : d.robot ? 'Google asked for a robot check, so it rests for an hour. PageProof never tries to get past a robot check.' : '';
+    : d.robot ? 'Google asked for a robot check, so Google text searches rest (an hour, longer if it happens again today). Google Lens keeps searching. PageProof never tries to get past a robot check.' : '';
   return `<section class="card bnrun done" aria-label="Search finished">${kSq(part ? KC.amber : KC.green, part ? BNI.stop : BNI.check, 48)}
     <div class="bnrm"><h2>${esc(bnLong(d.day))} ${part ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
       <div class="bnsteps"><span>${d.by === 'auto' ? 'Ran by itself' : 'Searched'}${when ? ' at <b>' + esc(kClock(when)) + '</b>' + (when.toDateString() !== new Date().toDateString() ? ' on ' + esc(when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') : ''}, took <b>${plural(mins, 'min')}</b></span>
@@ -116,8 +116,7 @@ function bnDayTable(d, cls, openKey) {
     ${(d.left || []).length ? `<details class="bnleft"><summary>${plural(d.left.length, 'article')} left out: published on another day</summary>${d.left.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a> <span class="kfaint">published ${esc(bnShort(l.pub))} · ${esc(l.clients.join(', '))}</span></div>`).join('')}</details>` : ''}</section>`;
 }
 async function bnSide(day, cls, d) {
-  const R = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
-  const gRest = (R.google || 0) > Date.now();
+  const gUntil = await FC.textResting('google'), gRest = !!gUntil;
   const sites = [...new Set(cls.filter(c => c.on).flatMap(c => c.sites))];
   const c = await PP_NEWS.cfg();
   const miss = await PP_NEWS.missing();
@@ -127,7 +126,7 @@ async function bnSide(day, cls, d) {
   const ent = rows.filter(r => r.entered).length, none = rows.filter(r => r.statuses[0] === 'none').length;
   return `<div class="kstack">
     <section class="card bnside" aria-label="Where it looks"><div class="kh2">Where it looks</div><p class="kmuted">Google's results for the day, read once each.</p>
-      <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" site:${esc(sites[0] || 'their news site')}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(R.google)) : 'Working'}</span></div>
+      <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" site:${esc(sites[0] || 'their news site')}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(gUntil)) : 'Working'}</span></div>
       <div class="ksr">${kSq(KC.grey, BNI.cal, 36)}<span class="kn1"><b>${c.auto ? 'Every morning at ' + esc(bnTime(c.time)) : 'Every morning is off'}</b><span>${c.auto ? 'Searches yesterday for every client that is on, while a PageProof page is open or the browser is running' : 'Turn it on in Past days'}</span></span></div></section>
     <section class="card bnside" aria-label="Last 7 days"><div class="kh2">Last 7 days</div><p class="kmuted">A day nobody searched stays yellow until it is done.</p>
       <div class="bndays">${days.map(([dd, k]) => `<button class="bnday ${k}${dd === day ? ' now' : ''}" data-act="bnday" data-v="${dd}">${esc(PP_NEWS.dayOf(dd).toLocaleDateString(undefined, { weekday: 'short' }))}<b>${PP_NEWS.dayOf(dd).getDate()}</b><i>${k === 'ok' ? '✓ done' : k === 'miss' ? 'to do' : 'not due'}</i></button>`).join('')}</div>

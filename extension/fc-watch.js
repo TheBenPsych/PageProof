@@ -189,21 +189,19 @@ const PP_WATCH = (() => {
     if (!out.length && robotWords) return { robot: true, how: 'words', path: location.pathname, top: body.slice(0, 140) };
     return { links: out };
   }
+  // 4.127: text searches rest on their own (FC.textResting): a Lens rest counts too, but a text
+  // search's robot check no longer rests Google Lens.
   async function engineResting(eng) {
+    if (typeof FC !== 'undefined' && FC.textResting) return !!(await FC.textResting(eng));
     const r = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
     return (r[eng] || 0) > Date.now();
   }
   // Every engine resting after a robot check: nothing to search with.
   async function allResting() { for (const e of ENGINES) if (!(await engineResting(e))) return false; return true; }
   async function restEngine(eng) {
-    const r = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
-    r[eng] = Date.now() + 3600000;
-    const w = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
-    const why = w.fcRestWhy || {}, at = w.fcRestAt || {};
-    why[eng] = 'robotCredit'; at[eng] = Date.now();
-    await api.storage.local.set({ fcRest: r, fcRestWhy: why, fcRestAt: at });
+    const until = await FC.restText(eng, 'credit');
     stat('credit.robot'); stat('credit.robot.' + eng);
-    if (typeof PP_STATS !== 'undefined') PP_STATS.pause(eng, 'robot', { ms: 3600000, job: 'credit' });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.pause(eng, 'robot', { ms: until - Date.now(), job: 'credit-text' });
   }
   // A link the same page under two spellings: compare without #, tracking bits and the end slash.
   const linkKey = u => { try { const x = new URL(u); x.hash = ''; for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ocid|msclkid)/i.test(k)) x.searchParams.delete(k); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + (x.search || '')).toLowerCase(); } catch (e) { return u; } };
@@ -660,10 +658,10 @@ const PP_WATCH = (() => {
   async function slotInfo() {
     let level = 'Normal';
     try { if (typeof ppHardware === 'function') level = (await ppHardware()).level || 'Normal'; } catch (e) { /* Normal */ }
-    const st = await api.storage.local.get(['ppWatchCap', 'fcRest']).catch(() => ({}));
+    const st = await api.storage.local.get(['ppWatchCap', 'fcRest', 'fcTextRest']).catch(() => ({}));
     const max = SLOT_MAX[level] || 12, auto = WATCH_MAX[level] || 6;
     const own = [3, 6, 12].includes(st.ppWatchCap) ? st.ppWatchCap : 0;
-    const resting = Object.values(st.fcRest || {}).some(t => t > Date.now());
+    const resting = Object.values(st.fcRest || {}).some(t => t > Date.now()) || Object.values(st.fcTextRest || {}).some(v => (v && v.until) > Date.now());
     return { level, max, auto, own, watchMax: Math.min(own || auto, max), resting, used: await slot(), acctsHour: ACCTS_HOUR };
   }
   async function setWatchCap(n) { if ([3, 6, 12].includes(n)) await api.storage.local.set({ ppWatchCap: n }); else await api.storage.local.remove('ppWatchCap'); }

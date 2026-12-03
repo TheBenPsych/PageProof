@@ -134,16 +134,17 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const again = await page.evaluate(async Y => { await PP_NEWS.runDay(Y, { by: 'you', one: 'Dana Example' }); const d = await PP_NEWS.getDay(Y); return { known: d.clients['Dana Example'].arts.filter(a => a.known).map(a => a.url), rows: PP_NEWS.rowsOf(d, await PP_NEWS.clients()).length, lee: !!d.clients['Lee Sample'] }; }, Y);
   ok(again.known.length === 1 && /pool-story/.test(again.known[0]) && again.rows === 3 && again.lee, 'searching one client again keeps the others, and leaves out the article already in the portal: ' + JSON.stringify(again));
 
-  // ---- robot check: Google rests an hour, never pushed
+  // ---- robot check: Google TEXT searches rest an hour (4.127: Google Lens keeps going), never pushed
   const rb = await page.evaluate(async base => {
     globalThis.PP_NEWS_URL = q => base + '/search?q=robot';
     const g = await PP_NEWS.googleDay({ name: 'Dana Example' }, 'harbor-news.example', '2026-01-01');
-    const r = (await chrome.storage.local.get('fcRest')).fcRest || {};
+    const t = ((await chrome.storage.local.get('fcTextRest')).fcTextRest || {}).google || {};
+    const lens = ((await chrome.storage.local.get('fcRest')).fcRest || {}).google || 0;
     const g2 = await PP_NEWS.googleDay({ name: 'Dana Example' }, 'harbor-news.example', '2026-01-01');
-    await chrome.storage.local.set({ fcRest: {} });
-    return { robot: g.robot, rest: (r.google || 0) - Date.now(), g2: !!g2.resting };
+    await chrome.storage.local.set({ fcRest: {}, fcTextRest: {} });
+    return { robot: g.robot, rest: (t.until || 0) - Date.now(), lens: lens > Date.now(), g2: !!g2.resting };
   }, base);
-  ok(rb.robot && rb.rest > 3500000 && rb.g2, 'a robot check makes Google rest for an hour: ' + JSON.stringify(rb));
+  ok(rb.robot && rb.rest > 3500000 && rb.g2 && !rb.lens, 'a robot check makes Google text searches rest for an hour, not Google Lens: ' + JSON.stringify(rb));
 
   // ---- missed days and the morning run
   const ms = await page.evaluate(async () => ({ miss: await PP_NEWS.missing(), due: await PP_NEWS.autoDue() }));
