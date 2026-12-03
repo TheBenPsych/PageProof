@@ -93,7 +93,7 @@ const TK = (() => {
   }
   // The PageProof app, when this page sits in its frame (it keeps "Opened lately").
   const app = () => { try { return parent !== window && parent.PP_TOOLS ? parent.PP_TOOLS : null; } catch (e) { return null; } };
-  const TOOL = { inspect: ['Inspect a photo', C.purple], compare: ['Compare two photos', C.teal], markup: ['Mark up a copy', C.orange], files: ['Convert files', C.blue], openfiles: ['Open odd files', C.grey], verify: ['Verify a pack', C.green] };
+  const TOOL = { inspect: ['Inspect a photo', C.purple], compare: ['Compare two photos', C.teal], markup: ['Mark up a copy', C.orange], files: ['Open or convert files', C.blue], openfiles: ['Open or convert files', C.blue], verify: ['Verify a pack', C.green] };
   // "Opened lately": the files opened in any tool, newest first, each with Open again.
   async function recent(n = 4) {
     const a = app(); if (!a) return null;

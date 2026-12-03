@@ -75,7 +75,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.goto(url('app.html#stats')); await page.waitForTimeout(2500);
   const txt = await page.textContent('#view');
   ok(/Health/.test(txt) && /Checker test/.test(txt) && /From search to copy/.test(txt) && /Each search site/.test(txt) && /Links thrown out/.test(txt) && /Problems by website/.test(txt), 'The page shows its sections');
-  ok(/Keep searching: on time and pauses/.test(txt) && /Google Drive speed/.test(txt) && /Photos covered/.test(txt) && /Computer strain/.test(txt) && /Post check, account reader/.test(txt) && /Save stats for Claude/.test(txt), 'and the rest of them');
+  ok(/Keep searching: on time and pauses/.test(txt) && /Google Drive speed/.test(txt) && !/Photos covered/.test(txt) && /Computer strain/.test(txt) && /Post check, account reader/.test(txt) && /Save stats for Claude/.test(txt), 'and the rest of them');
   ok(/of Bing's links could not be checked in the last 3 days/.test(txt), 'A red alert says most of Bing\'s links could not be checked');
   ok(await page.$('.ss-ib.bad') !== null, 'It shows in red at the top');
   ok(await page.evaluate(() => [...document.querySelectorAll('.side .subs a')].some(a => a.getAttribute('href') === '#health' && a.classList.contains('on'))), 'The stats page lights up Health in the Settings menu');

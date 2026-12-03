@@ -106,8 +106,9 @@ V.watching = async () => {
 
   // ---- tabs, How it works, See what it found
   const tabs = [['all', 'All', live.length], ['sites', 'Websites', sites.length], ['accts', 'Social accounts', accts.length], ['off', 'Not watching', off.length]];
-  const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Watching">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="watchtab" data-v="${v}">${l} <span>${N(c)}</span></button>`).join('')}</div><span class="sp"></span>
-    <button class="btn kbtn" data-act="watchhow" aria-expanded="${WA.how}">${KI.info}How it works</button><a class="btn kbtn" href="#found?via=watch">${KI.copies}See what it found</a></div>`;
+  // 2026-12-02 (Ben): the tabs show up once something is watched (four tabs of 0 all show the same empty page).
+  const ctl = `<div class="rvn-ctl kctl">${tabs.every(t => !t[2]) ? '' : `<div class="utabs" role="tablist" aria-label="Watching">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="watchtab" data-v="${v}">${l} <span>${N(c)}</span></button>`).join('')}</div>`}<span class="sp"></span>
+    </div>`;   // 2026-12-02 (Ben): How it works and See what it found are on the page itself
 
   // ---- info bars: why watching waits, and the stolen before list offer
   let bar = '';

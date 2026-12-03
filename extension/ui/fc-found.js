@@ -188,7 +188,7 @@ function claimOf(c) {
   const n = Math.max(1, Math.min(5, why.length));
   return { n, why, miss, word: ['', 'Weak', 'Weak', 'Fair', 'Strong', 'Very strong'][n] };
 }
-const claimLine = c => !c.claim || c.status === 'removed' || c.status === 'licensed' ? '' : `<div class="l4 cstr" title="${esc('Claim strength: ' + c.claim.n + ' of 5. ' + [...c.claim.why, ...c.claim.miss.map(m => '(' + m + ')')].join(' · '))}"><span class="cdots" aria-hidden="true">${'<i class="on"></i>'.repeat(c.claim.n)}${'<i></i>'.repeat(5 - c.claim.n)}</span><b>${c.claim.word} claim</b><span class="faint">${esc(c.claim.why.join(' · ') || c.claim.miss.join(' · '))}</span></div>`;
+const claimLine = c => !c.claim || c.status === 'removed' || c.status === 'licensed' ? '' : `<div class="l4 cstr" title="${esc('Claim strength: ' + c.claim.n + ' of 5. ' + [...c.claim.why, ...c.claim.miss.map(m => '(' + m + ')')].join(' · '))}"><span class="cdots" aria-hidden="true">${'<i class="on"></i>'.repeat(c.claim.n)}${'<i></i>'.repeat(5 - c.claim.n)}</span><b>${c.claim.word} claim</b><span class="faint">${esc(c.claim.why.join(' · '))}</span></div>`;   // 2026-12-02 (Ben): only what is known; the rest is in the tooltip
 const actScore = c => (c.status === 'new' || c.status === 'stolen' ? 40 : 0) + (c.repeat && c.status === 'new' ? 30 : 0) + (c.status !== 'removed' ? 20 : 0) + (c.use === 'shop' ? 20 : 0) + (c.credit === 'removed' ? 12 : 0) + (c.risk.level === 'sus' ? -6 : 0) + (c.claim ? c.claim.n * 8 : 0) + (c.pct || 0) / 10;
 const tagFor = c => `<span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span>`;
 const lineBar = p => p == null || p < 0 ? '<span class="faint" style="font-size:12.5px">—</span>' : `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num" style="width:34px;text-align:right;font-weight:600">${p}%</span><span class="bar" style="width:46px;flex-shrink:0"><i style="width:${p}%;background:${p >= 80 ? 'var(--bad)' : p >= 60 ? 'var(--warn)' : 'var(--faint)'}"></i></span></div>`;
@@ -1260,8 +1260,7 @@ V.found = async () => {
     <section class="card pad" style="text-align:center;padding:48px 22px;display:flex;flex-direction:column;align-items:center;gap:12px"><h2>Nothing found yet</h2><p class="muted" style="margin:0;max-width:56ch">Copies show up here as soon as a search finds them. Turn on Keep searching, run the daily batch, or search a few photos now.</p>
     <div class="row" style="justify-content:center"><a class="btn primary" href="#keep">Keep searching</a><a class="btn" href="#search">New search</a></div></section>`;
   }
-  // Quick filters: one click each. The number is how many copies it would show. (4.7: they live in Filters.)
-  const chip = (label, n, on, act, v, col) => n || on ? `<button class="qchip${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${col ? `<i style="background:var(--${col})"></i>` : ''}${label} <span class="num">${n}</span></button>` : '';
+  // Quick filters: one click each. The number is how many copies it would show (one row since 2026-12-02).
   const years = [...new Set(everything.map(c => (FCD.photos.get(c.photo) || {}).year).filter(Boolean))].sort((a, b) => b - a);
   // 4.7: one tidy line. Each switch is a small dropdown.
   // 4.11: a dropdown set away from its normal choice (def) turns blue, with an ✕ that puts it back.
@@ -1271,6 +1270,7 @@ V.found = async () => {
   const spamCs = everything.filter(c => c.spam && c.status === 'new' && !siteHidden(c) && !FCD.countries.includes(c.country)), spamN = spamCs.length;
   // 4.11: the old big number cards are now small Quick filter buttons. Solid blue with a tick = on.
   const qf = (label, n, on, act, v, col) => `<button class="qf${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${on ? '<span class="tick" aria-hidden="true">✓</span>' : col ? `<i style="background:var(--${col})"></i>` : ''}${label} <span class="num">${n}</span></button>`;
+  const qf2 = (label, n, on, act, v, col) => n || on ? qf(label, n, on, act, v, col) : '';
   const fresh = c => c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime();
   // Second check-up (pick 2): each quick filter number is how many copies it would show right
   // now, with the search box, the client, the other filters and the tab you are on, not every new copy.
@@ -1302,6 +1302,13 @@ V.found = async () => {
       ${qf('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
       ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qn({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
+
+      ${social ? '' : qf2('Repeat offenders', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad')}
+      ${RS_STOLEN.items.length ? qf2('On my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
+      ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
+      ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
+      ${qf2('Copied onto their site', qn({ fUse: 'copied' }), state.fUse === 'copied', 'qtoggle', 'copied')}
+      ${qf2('Shown from another site', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
     </div>
     ${!social ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
@@ -1311,13 +1318,7 @@ V.found = async () => {
       ${dd('fWhen', 'Found', Object.entries(WHEN).map(([k, v]) => [k, v[0]]), state.fWhen, false, 'any')}
       ${dd('fMatch', 'Match', [['any', 'All'], ['exact', 'Exact', 'The same photo, 95% or more lines up'], ['strong', 'Strong', '80% or more lines up'], ['loose', 'Loose', 'Less, or only a few details match']], state.fMatch, false, 'any')}
       </div>
-      <div class="qchips" aria-label="Quick filters"><span style="font-weight:600">Quick filters</span>
-      ${chip('Repeat offenders', live.filter(c => c.repeat && c.status === 'new').length, state.fRepeat, 'qtoggle', 'repeat', 'bad')}
-      ${RS_STOLEN.items.length ? chip('On my stolen before list', live.filter(c => c.known).length, state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + chip('Hide ones on my stolen before list', live.filter(c => c.known).length, state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
-      ${chip('Selling something', live.filter(c => c.use === 'shop').length, state.fShop, 'qtoggle', 'shop', 'ok')}
-      ${chip('Credit removed', live.filter(c => c.credit === 'removed').length, state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
-      ${chip('Copied onto their site', live.filter(c => c.use === 'copied').length, state.fUse === 'copied', 'qtoggle', 'copied')}
-      ${chip('Shown from another site', live.filter(c => c.use === 'embedded').length, state.fUse === 'embedded', 'qtoggle', 'embedded')}</div>
+      ${''/* 2026-12-02 (Ben): one Quick filters row; these joined the row above */}
       <details class="keyfold"><summary>What do the icons mean?</summary><section class="key" aria-label="What the icons mean">
         <div class="kitem"><span class="tag bad">${ic('warn', 13)}</span><div><span><b>Worth a look</b> (yellow): one sign, such as a site under a year old, an odd ending like .xyz, a name copycat sites use, or an odd name. <b>Suspicious site</b> (red): two or more signs, or on a known bad site list. A hidden owner only counts next to another sign, and popular sites (top 100,000) are never yellow.</span></div></div>
         <div class="kitem"><span class="tag copy">${ic('nocredit', 13)}</span><div><span><b>Credit removed</b>: your client's photo has a copyright line in its hidden data. Their copy doesn't.</span></div></div>
@@ -1833,7 +1834,7 @@ Object.assign(ACTS, {
     if (t && sc && t.offsetTop < sc.scrollTop) sc.scrollTop = t.offsetTop - 8;
   },
   dview: async v => { state.dView = v; api.storage.local.set({ fcDView: v }).catch(() => {}); await drawPanel(); },
-  dmore: (v, el) => ACTS.rowmenu(v, el),
+  dmore: (v, el) => ACTS.rowmenu(v, el, true),
   ftoday: () => { state.fWhen = state.fWhen === 'today' ? 'any' : 'today'; state.fFilter = 'New'; state.more = 250; render(true); },
   fdense: async v => { state.fDense = v === '1'; api.storage.local.set({ fcDense: state.fDense }).catch(() => {}); await render(true); },
   fcol: async (v, el) => { state.fCols[v] = !!el.checked; api.storage.local.set({ fcCols: state.fCols }).catch(() => {}); await render(true); const d = document.querySelector('[data-dd="cols"]'); if (d) d.open = true; },
@@ -1944,11 +1945,12 @@ Object.assign(ACTS, {
   },
   sisno: () => { state.sis = null; render(true); },
   // The ⋯ menu on a row, and in the details panel.
-  rowmenu: (v, el) => {
+  // panel = true: the copy panel's ••• (2026-12-02, Ben): only what has no button of its own on the panel.
+  rowmenu: (v, el, panel) => {
     const c = FCD && FCD.copies.find(x => x.id === v);
     if (!c) return;
     const id = esc(c.id), base = FC.baseOf(c.site);
-    openRowMenu(el, `${c.status === 'new' ? `<button data-act="mdo" data-v="later|${id}">${ic('clock', 16)}<span>Check later</span><span class="kbd">C</span></button><button data-act="mdo" data-v="skip|${id}">${ic('chev', 16)}<span>Skip for now</span><span class="kbd">→</span></button>` : ''}${c.status === 'later' ? `<button data-act="mdo" data-v="unlater|${id}">${ic('undo', 16)}<span>Back to New</span></button>` : ''}
+    openRowMenu(el, `${c.status === 'new' && !panel ? `<button data-act="mdo" data-v="later|${id}">${ic('clock', 16)}<span>Check later</span><span class="kbd">C</span></button><button data-act="mdo" data-v="skip|${id}">${ic('chev', 16)}<span>Skip for now</span><span class="kbd">→</span></button>` : ''}${c.status === 'later' && !panel ? `<button data-act="mdo" data-v="unlater|${id}">${ic('undo', 16)}<span>Back to New</span></button>` : ''}
       ${isSoc(c) && !c.acct ? `<small>Who posted it?</small><button data-act="openacct" data-v="${id}">${ic('who', 16)}<span>Set the account</span></button>` : ''}
       ${!isSoc(c) || c.acct ? `<small>${isSoc(c) ? 'Approve ' + esc(c.acct.handle) : 'Approve this site'}</small>
       ${c.clientName ? `<button data-act="mdo" data-v="okclient|${id}">${ic('check', 16)}<span>For ${esc(c.clientName)} only</span></button>` : ''}
@@ -1956,13 +1958,13 @@ Object.assign(ACTS, {
       <small>${isSoc(c) ? 'Hide' : 'Hide this site'}</small>
       ${hideChoices(c).map(([h, l, d, warn]) => `<button data-act="mhide" data-v="${esc(h)}"${warn ? ` title="${esc(d)}" style="color:var(--bad)"` : ''}>${ic('ban', 16)}<span>${esc(l)}</span></button>`).join('')}
       ${['stolen', 'licensed'].includes(c.status) ? `<hr><button data-act="mdo" data-v="changeans|${id}">${ic('undo', 16)}<span>Change answer</span></button>` : ''}
-      <hr>
+      <hr>${panel ? '' : `
       <button data-act="mdo" data-v="compare|${id}">${ic('layers', 16)}<span>Compare the two photos</span></button>
       <button data-act="mdo" data-v="evidence|${id}">${ic('doc', 16)}<span>Make evidence report</span></button>
       <button data-act="mdo" data-v="capture|${id}">${ic('cam', 16)}<span>Capture their page</span></button>
-      ${isSoc(c) ? (c.acct ? `<button data-act="openacct" data-v="${id}">${ic('owner', 16)}<span>Who's behind ${esc(c.acct.handle)}</span></button>` : '') : `<button data-act="mdo" data-v="who|${id}">${ic('owner', 16)}<span>Who's behind ${esc(base)}</span></button>`}
+      ${isSoc(c) ? (c.acct ? `<button data-act="openacct" data-v="${id}">${ic('owner', 16)}<span>Who's behind ${esc(c.acct.handle)}</span></button>` : '') : `<button data-act="mdo" data-v="who|${id}">${ic('owner', 16)}<span>Who's behind ${esc(base)}</span></button>`}`}
       <button data-act="mdo" data-v="copy|${id}">${ic('link', 16)}<span>Copy the link</span></button>
-      <hr>${stopMenu(c)}`);
+      ${panel ? '' : `<hr>${stopMenu(c)}`}`);
   },
   stripok: (v, el) => {
     const c = FCD && FCD.copies.find(x => x.id === v);
@@ -2270,7 +2272,9 @@ V.review = async () => {
   if (!state.rvKind) { const pr = await api.storage.local.get('fcRvKind').catch(() => ({})); state.rvKind = RV_KINDS.some(([v]) => v === pr.fcRvKind) ? pr.fcRvKind : 'all'; }
   if (routeArg('kind')) { setRvKind(routeArg('kind')); history.replaceState(null, '', '#review'); }
   const Q = reviewQueue();
-  const kindN = Object.fromEntries(RV_KINDS.map(([v]) => [v, v === state.rvKind ? Q.length : reviewQueue(v).length]));
+  // 2026-12-02 (Ben): on the Maybe pile the All / Websites / Social media numbers count the Maybe pile.
+  const inTab = q => state.rvTab === 'grid' ? q.filter(x => x.match === 'maybe') : q;
+  const kindN = Object.fromEntries(RV_KINDS.map(([v]) => [v, inTab(v === state.rvKind ? Q : reviewQueue(v)).length]));
   // Calm look (batch 4): a short title line, one control line, a picture card with the answers
   // and a side card with the site, the match, the links and Their page / About this copy.
   const hd = head('Copies found', 'One at a time', '', '').replace('<div class="head">', '<div class="head rvhead">');
@@ -2330,7 +2334,7 @@ V.review = async () => {
   const ctl = `<div class="rvn-ctl rvtop">${utabs}${kinds}
     <div class="rvn-prog rvprog" aria-label="Review progress"><span><b class="num">${at.toLocaleString()} of ${state.rvStart.toLocaleString()}</b></span><div class="bar"><i style="width:${Math.max(2, (at - 1) / state.rvStart * 100)}%"></i></div>${c.skipped ? '<span class="faint">skipped before</span>' : ''}${heldOut ? `<span class="tag warn" title="A check that ran in the background changed this copy while you were looking at it. It stays here until you move on.">Now ${heldOut.status === 'new' ? 'hidden by a filter' : esc((STATUS[heldOut.status] || ['changed'])[0])}</span><button class="btn sm" data-act="rvnext">Next copy</button>` : ''}</div>
     <span class="sp"></span>
-    <button class="btn" data-act="undo"${HIST.length ? ` title="Undo: ${esc(HIST[HIST.length - 1].label)}"` : ' disabled data-why="Nothing to undo yet. After you answer a copy, Undo puts it back."'}>${ic('undo', 16)} Undo <span class="kb">U</span></button>
+    ${''/* 2026-12-02 (Ben): one Undo, in the top bar (and the U key) */}
     <div class="wseg vseg" role="radiogroup" aria-label="View">${[['side', 'Side by side', RVI.side], ['swipe', 'Swipe', RVI.swipe]].map(([k, l, i]) => `<button role="radio" aria-checked="${state.cmpMode === k}" class="${state.cmpMode === k ? 'on' : ''}" data-act="cmode" data-v="${k}">${i} ${l}</button>`).join('')}</div></div>`;
   const rep = c.repeat ? `<div class="infobar">${RVI.rep}<b>${soc ? 'Known account' : 'Stolen before'}</b><span>You marked ${plural(c.repeat, 'copy', 'copies')} ${soc ? 'by' : 'on'} ${esc(c.repeatWho)} as Stolen, so its copies come first.</span></div>` : '';
   const ans = `<div class="rvn-ans" role="group" aria-label="Your answer">

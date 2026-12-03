@@ -308,7 +308,7 @@
 .slist .sname span{display:block;font-size:13.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slist .scount{font-size:14.5px;color:var(--muted)}.slist .scount b{font-size:17px;color:var(--strong);font-weight:600}
 .slist .srow .btn{justify-self:start;min-height:38px;padding:0 16px;font-size:14.5px;font-weight:500}
-.slist .sname{display:flex;flex-direction:column}
+.slist .sname{display:flex;flex-direction:column;align-items:flex-start;text-align:left}   /* names start on the left (2026-12-02) */
 
 /* ================= Keep searching (calm look, batch 5) ================= */
 .kpn{display:flex;flex-direction:column;gap:20px;--ksq-ink:#fff}
@@ -1037,7 +1037,7 @@ button.olr{padding-left:10px!important;padding-right:6px!important;border-radius
 
 /* ================= Home (design batch 3: greeting, tiles, level columns, clients board, photo panel) ================= */
 .hnew{display:flex;flex-direction:column;gap:28px}
-.hnew .htiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hnew .htiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .hnew .htile{padding:20px 22px;gap:6px;border-radius:8px}
 .hnew .htile:hover{transform:none;background:var(--hover)}
 .hnew .htile .hn{font-size:34px;line-height:1.1;font-weight:600;font-family:inherit}
@@ -1136,7 +1136,7 @@ button.olr{padding-left:10px!important;padding-right:6px!important;border-radius
 .cln .sp{flex:1}
 .cln .r{text-align:right;justify-content:flex-end}
 .cln .mono,.rgpanel .mono{font-family:ui-monospace,Consolas,monospace}
-.cltiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cltiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cltiles4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cltiles .kt2,.cltiles4 .kt2{text-align:left;color:var(--ink);text-decoration:none;font:inherit}
 button.kt2,a.kt2{cursor:pointer}
@@ -1190,9 +1190,9 @@ button.kt2:hover,a.kt2:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(-
 .cln a.ktag{text-decoration:none}
 .rgcol{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
 .rgchip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:12px;border:0;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
-.rgchip.none{background:color-mix(in srgb,#C42B1C 12%,transparent);color:#B42318}
+.rgchip.none{background:var(--sunk);color:var(--muted)}   /* grey, not red: red is for Stolen (2026-12-02) */
 .rgchip.app{background:var(--warn-soft);color:var(--warn)}
-:root[data-theme="dark"] .rgchip.none{color:#FF99A4;background:color-mix(in srgb,#FF99A4 16%,transparent)}
+:root[data-theme="dark"] .rgchip.none{color:var(--muted);background:var(--sunk)}
 .clshow{display:flex;justify-content:center;padding:14px 0 8px}
 .clfoot{display:flex;align-items:center;gap:10px;margin:0;padding:0 4px}
 .clfoot svg{color:var(--faint);flex:none}
@@ -1371,13 +1371,13 @@ button.kt2:hover,a.kt2:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(-
   /* with the Registrations panel open the list keeps Client, Photos and Registration */
   .rgopen .clh2,.rgopen .clr2{grid-template-columns:20px minmax(0,1.3fr) 66px minmax(0,1.3fr) 14px}
   .rgopen .clh2>span:nth-child(n+4):nth-child(-n+7),.rgopen .clr2>:nth-child(n+4):nth-child(-n+7),.rgopen .clh2>span:nth-child(9),.rgopen .clr2>:nth-child(9){display:none}
-  .rgopen .cltiles{grid-template-columns:repeat(3,minmax(0,1fr))}.rgopen .cltiles .kt2:nth-child(-n+2){display:none}
+  .rgopen .cltiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rgopen .cltiles .kt2:nth-child(-n+2){display:none}
   .rgopen .clcmd .wseg,.rgopen .clcmd .ksort,.rgopen .clcmd .clsep{display:none}
 }
 @media (min-width:2001px){
   .rgopen .clh2,.rgopen .clr2{grid-template-columns:20px minmax(0,1.4fr) 80px 150px 76px 80px minmax(0,1.3fr) 60px 14px}
   .rgopen .clh2>span:nth-child(5),.rgopen .clr2>:nth-child(5){display:none}
-  .rgopen .cltiles{grid-template-columns:repeat(4,minmax(0,1fr))}.rgopen .cltiles .kt2:nth-child(1){display:none}
+  .rgopen .cltiles{grid-template-columns:repeat(3,minmax(0,1fr))}.rgopen .cltiles .kt2:nth-child(1){display:none}
   .rgopen .clcmd .ksort{display:none}
 }
 @media (max-width:1300px){
@@ -2435,3 +2435,5 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 
 /* 2026-12-02: "Maybe the same" in the line under the pictures */
 .factline .fchip.fmaybe{color:var(--warn);font-weight:600}
+#keysBtn{display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:13px}
+.sxfiles .ddm{min-width:240px;display:flex;flex-direction:column}.sxfiles .ddm .btn{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}.sxfiles .ddm .btn:hover{background:var(--hover)}

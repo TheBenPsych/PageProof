@@ -183,7 +183,8 @@ V.bn = async () => {
   const running = run && !run.end && Date.now() - (run.beat || 0) < 90000;
   if (running) bnWatch();
   const rowsN = d ? PP_NEWS.rowsOf(d, cls).filter(r => !r.entered).length : 0;
-  const tabs = [['day', day === y ? 'Yesterday' : bnShort(day)], ['clients', 'Clients', cls.length], ['rows', 'Portal rows', rowsN], ['past', 'Past days'], ['stats', 'Stats']];
+  // 2026-12-02 (Ben): until a client is added, only the Clients tab shows.
+  const tabs = cls.length ? [['day', day === y ? 'Yesterday' : bnShort(day)], ['clients', 'Clients', cls.length], ['rows', 'Portal rows', rowsN], ['past', 'Past days'], ['stats', 'Stats']] : [['clients', 'Clients', 0]];
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Breaking News">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="bntab" data-v="${v}">${esc(l)}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
     <button class="btn kbtn" data-act="bnhow" aria-expanded="${BNS.how}">${KI.info}How it works</button><button class="btn kbtn" data-act="bntab" data-v="past">${BNI.cal}${cfg.auto ? 'Every morning at ' + esc(bnTime(cfg.time)) : 'Every morning: off'}</button></div>`;
   const how = BNS.how ? `<section class="card chow" aria-label="How it works"><div class="kh2">How it works</div>

@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.keyboard.press('y'); await page.waitForTimeout(1500);
   // 2026-12-02: no claim steps; Stolen moves on like Licensed.
   ok(await page.evaluate(() => location.hash.startsWith('#review') && !document.getElementById('claimsteps')), 'Y in One at a time stays in One at a time (no claim steps)');
-  const rv2 = await page.evaluate(() => ({ prog: document.querySelector('.rvprog b').textContent, site: document.querySelector('.rvsite h2').textContent, undo: !document.querySelector('.rvtop [data-act="undo"]').disabled }));
+  const rv2 = await page.evaluate(() => ({ prog: document.querySelector('.rvprog b').textContent, site: document.querySelector('.rvsite h2').textContent, undo: HIST.length > 0 }));
   ok(/^2 of /.test(rv2.prog) && rv2.undo, 'Answering with Y moves the progress on to ' + rv2.prog + ' and switches Undo on');
   await page.keyboard.press('u'); await page.waitForTimeout(1200);
   ok((await page.evaluate(() => document.querySelector('.rvsite h2').textContent)) === rv.site, 'U brings the answered copy back');

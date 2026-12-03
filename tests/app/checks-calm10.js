@@ -25,10 +25,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const T = async sel => ((await page.locator(sel).first().textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
 
   const tiles = await page.$$eval('.hnew .htile', t => t.map(x => ({ first: (x.querySelector('.hn') || {}).textContent || '', firstEl: x.querySelector('.hn') && x.querySelector('.hl') && (x.querySelector('.hn').compareDocumentPosition(x.querySelector('.hl')) & 4) ? 'hn' : '', txt: x.textContent.replace(/\s+/g, ' ').trim(), icon: !!x.querySelector('.hi, .ki') })));
-  ok(tiles.length === 4 && tiles.every(t => /hn/.test(t.firstEl || '') && /^[\d,.…%]+$/.test(t.first.trim())), 'four tiles, each starts with its number: ' + tiles.map(t => t.first.trim()).join(' | '));
-  ok(/answered today/.test(tiles[0].txt), 'the first tile says how many were answered today: ' + tiles[0].txt.slice(0, 80));
-  ok(/Oldest has waited \d+ days?/.test(tiles[1].txt), 'the capture tile says how long the oldest has waited: ' + tiles[1].txt.slice(0, 80));
-  ok(/Every photo searched once/.test(tiles[3].txt) && !!(await page.$('#homeFirstTile svg')), 'the last tile is Every photo searched once, with its ring');
+  // 4.115: "New copies to answer" and "Stolen, need a capture" tiles went (the menu number and the red warning below say it).
+  ok(tiles.length === 2 && tiles.every(t => /hn/.test(t.firstEl || '') && /^[\d,.…%]+$/.test(t.first.trim())), 'two tiles, each starts with its number: ' + tiles.map(t => t.first.trim()).join(' | '));
+  ok(/Photos searched today/.test(tiles[0].txt), 'the first tile is Photos searched today: ' + tiles[0].txt.slice(0, 80));
+  ok(/Every photo searched once/.test(tiles[1].txt) && !!(await page.$('#homeFirstTile svg')), 'the last tile is Every photo searched once, with its ring');
   ok(!(await page.$('.hstart, #homeStart, #homeFirst, #homeByClient')), 'the Start row, the old searched-once card and the by-client list are gone');
   ok(!/Keep searching is running/.test(await T('#homeJobs')), 'no "Keep searching is running" line when all is well');
 

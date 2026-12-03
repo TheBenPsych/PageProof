@@ -58,11 +58,11 @@ const ovKeyLine = k => k ? `Or press ${esc(k)}` : 'No shortcut set yet · <a cla
 const ovStolenLine = n => n ? `Stolen copies are not captured by themselves. <b>${n.toLocaleString()} ${n === 1 ? 'is' : 'are'} waiting for a capture.</b> <a class="klink" href="#library">Capture the oldest ›</a>` : 'Stolen copies are not captured by themselves. Capture each one from its claim steps.';
 V.capture = async () => {
   await ovReadKey();
-  if (routeArg('how')) { state.ovHow = true; history.replaceState(null, '', '#capture'); }
   const [log, st, copies] = await Promise.all([getLog(), api.storage.local.get(['ppCapTip']), FC.allCopies().catch(() => [])]);
   const now = Date.now(), DY = 864e5, N = log.length;
-  const btn = `<button class="btn kbtn${state.ovHow ? ' on' : ''}" data-act="ovhow" aria-expanded="${!!state.ovHow}">${OVI.cam}How to capture</button><button class="btn kbtn" data-act="evdownloads">${OVI.folder}Open packs folder</button>`;
-  const how = state.ovHow ? ovHowCard(await lastWebTab()) : '';
+  const btn = `<button class="btn kbtn" data-act="evdownloads">${OVI.folder}Open packs folder</button>`;
+  // 2026-12-02 (Ben): no "How to capture" here; the Capture button at the top captures your last tab.
+  const how = '';
   const hd = head('Evidence', 'Overview', '', btn);
   if (!N) {
     const waitN = typeof needsCapture === 'function' ? ((await needsCapture().catch(() => null)) || { up: [] }).up.length : 0;

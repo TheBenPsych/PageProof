@@ -19,8 +19,7 @@ const open = h => { api.tabs.create({ url: appUrl(h) }); done(); };
 const TOOLS = [['inspect', 'Inspect', 'Inspect a photo', '<path d="M13 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6"/><path d="M3 15l4-4 4 4"/><circle cx="13.5" cy="8.5" r="1.3"/><circle cx="17" cy="17" r="3"/><path d="M19.2 19.2L22 22"/>'],
   ['compare', 'Compare', 'Compare two photos', '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'],
   ['markup', 'Mark up', 'Mark up a copy', '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'],
-  ['files', 'Convert', 'Convert files', '<path d="M4 8h14l-3-3M20 16H6l3 3"/>'],
-  ['openfiles', 'Open file', 'Open odd files', '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>']];
+  ['files', 'Files', 'Open or convert files', '<path d="M4 8h14l-3-3M20 16H6l3 3"/>']];
 
 async function draw() {
   const tab = await activeTab();

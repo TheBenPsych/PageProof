@@ -41,7 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     };
   });
   ok(/Copies found ?› ?Keep searching$/.test(n.title) && !n.lede, 'The title is "Copies found › Keep searching" with no sentence under it (' + n.title + ')');
-  ok(n.tabs.length === 4 && /^Now$/.test(n.tabs[0]) && n.tabs[1] === 'Progress' && /^Clients \d+$/.test(n.tabs[2]) && n.tabs[3] === 'Settings' && n.on === 'Now', 'Four tabs: Now, Progress, Clients (with how many) and Settings (' + n.tabs.join(', ') + ')');
+  ok(n.tabs.join('|') === 'Now|Progress|Settings' && n.on === 'Now', 'Three tabs: Now, Progress and Settings (Clients lives in Clients and photos since 4.115) (' + n.tabs.join(', ') + ')');
   ok(n.ctl.every(y => y > 0) && Math.max(...n.ctl) - Math.min(...n.ctl) <= 24, 'The On switch, Pause and Show search window sit on the tab line (' + n.ctl.join(', ') + ')');
   ok(/Searching now/.test(n.hero) && /now-photo\.jpg/.test(n.hero) && /Client 3/.test(n.hero) && /Google Lens, Yandex/.test(n.hero) && /Speed step 3 of 4/.test(n.hero) && n.big, 'Searching now: the photo, its name, its client, the search sites and the speed step');
   ok(n.next.length === 5 && n.next.every(w => w.length > 3), 'Up next lists the next 5 photos, each with why it is next (' + n.next.join(', ') + ')');
@@ -73,20 +73,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(p.rings === 4 && p.share === 2 && p.order === 6, 'Progress: four Kept up to date rings, how the searches are shared, and which photos go first');
   ok(p.days.length === 7 && p.days[6] === 'Today' && p.bars === 14, 'Progress: the last 7 days as a chart (' + p.days.join(', ') + ')');
 
-  // ---- Clients
-  await page.click('.kctl [data-act="keeptab"][data-v="clients"]'); await tabIs('clients'); await page.waitForTimeout(500);
-  const c0 = await page.evaluate(() => ({ rows: document.querySelectorAll('#firstClients .kcr').length, head: [...document.querySelectorAll('#firstClients .kch span')].map(s => s.textContent).filter(Boolean).join('|'), tab: +document.querySelector('.kctl .utabs button.on span').textContent, first: document.querySelector('#firstClients .kcr .kcn b').textContent }));
-  ok(c0.rows > 3 && c0.rows === c0.tab && c0.head === "Client|Searched once|Never searched|Can't search|Done by", 'Clients: every client on one list (' + c0.rows + '), with searched once, never searched, can\'t search and done by');
-  await page.fill('#keepQ', c0.first.slice(0, 8).toLowerCase()); await page.waitForTimeout(300);
-  const c1 = await page.evaluate(() => ({ shown: [...document.querySelectorAll('#firstClients .kcr')].filter(r => !r.hidden).length, focus: document.activeElement.id }));
-  ok(c1.shown >= 1 && c1.shown < c0.rows && c1.focus === 'keepQ', 'Find a client narrows the list while you type (' + c1.shown + ' of ' + c0.rows + ')');
-  await page.fill('#keepQ', ''); await page.click('[data-act="keepcf"][data-v="pri"]'); await page.waitForTimeout(600);
-  const c2 = await page.evaluate(() => ({ rows: document.querySelectorAll('#firstClients .kcr').length, stars: document.querySelectorAll('#firstClients .kcr .kstar').length }));
-  ok(c2.rows >= 1 && c2.rows === c2.stars && c2.rows < c0.rows, '★ Priority shows only priority clients (' + c2.rows + ')');
-  await page.click('[data-act="keepcf"][data-v="all"]'); await page.waitForTimeout(400);
-  await page.selectOption('[data-act="keepsort"]', 'name'); await page.waitForTimeout(600);
-  const names = await page.evaluate(() => [...document.querySelectorAll('#firstClients .kcr .kcn b')].map(b => b.textContent));
-  ok(names.join('|') === [...names].sort((a, b) => a.localeCompare(b)).join('|'), 'Clients can be sorted by name');
+  // ---- Clients: 4.115 keeps one client list, in Clients and photos. Old links go there.
+  await page.goto(url('app.html#keep?tab=clients')); await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => location.hash === '#clients' && !!document.getElementById('clientList')), 'The old Keep searching › Clients link opens Clients and photos');
+  await page.goto(url('app.html#keep')); await page.waitForTimeout(1500);
 
   // ---- Settings
   await page.click('.kctl [data-act="keeptab"][data-v="settings"]'); await tabIs('settings'); await page.waitForTimeout(500);
@@ -109,8 +99,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#keep')); await tabIs('now'); await page.waitForTimeout(800);
   ok(await page.evaluate(() => /Keep searching is stopped/.test((document.querySelector('.kbar.warn') || {}).textContent || '') && !!document.querySelector('.kbar.warn [data-act="keepshow"]')), 'Stopped: one calm info bar with Start it again');
   await page.evaluate(() => FC.setKeep({ on: false })); await page.reload(); await tabIs('now'); await page.waitForTimeout(600);
-  const off = await page.evaluate(() => ({ hero: document.querySelector('#keepNow .khm').textContent, pause: !!document.querySelector('.kctl [data-act="keeppause"], .kctl .kpausew'), sw: document.querySelector('.kctl [data-act="keepon"]').checked, lab: document.getElementById('keepState').textContent }));
-  ok(/Keep searching is off/.test(off.hero) && !off.pause && !off.sw && off.lab === 'Off', 'Off: the card says so, and Pause and Show search window are put away');
+  const off = await page.evaluate(() => ({ hero: document.querySelector('#keepNow .khm').textContent, pause: !!document.querySelector('.kctl [data-act="keeppause"], .kctl .kpausew'), sw: !!document.querySelector('.kctl [data-act="keepon"]'), go: !!document.querySelector('#keepGo [data-act="keepturnon"]') }));
+  ok(/Keep searching is off/.test(off.hero) && !off.pause && !off.sw && off.go, 'Off: the card says so with one Turn on button; the switch, Pause and Show search window are put away (4.115)');
 
   // ---- dark
   await page.evaluate(() => chrome.storage.local.set({ ppTheme: 'dark' })); await page.waitForTimeout(900);

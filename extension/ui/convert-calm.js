@@ -8,9 +8,9 @@
   document.body.classList.add('fcalm');
   const press = id => () => $(id).click();
   const tab = (id, text, mode) => el('button', { id, type: 'button', role: 'tab', text, onclick: () => { if (S.mode !== mode) $('switchMode').click(); } });
-  const tabC = tab('fTabConvert', 'Convert files', 'convert'), tabO = tab('fTabOpen', 'Open odd files', 'open');
+  const tabC = tab('fTabConvert', 'Convert', 'convert'), tabO = tab('fTabOpen', 'Open', 'open');
   const addBtn = btn('plus', 'Add more files', '', { id: 'fAdd', onclick: press('pick') }), startBtn = btn('trash', 'Start over', '', { id: 'fStart', onclick: press('startOver') });
-  const top = el('div', { class: 'nnew tn tn-ftop', id: 'fTop' }, TK.head('Convert files'), el('div', { class: 'tn-tabs' }, el('div', { class: 'utabs', role: 'tablist' }, tabC, tabO), el('span', { class: 'sp' }), addBtn, startBtn));
+  const top = el('div', { class: 'nnew tn tn-ftop', id: 'fTop' }, TK.head('Open or convert files'), el('div', { class: 'tn-tabs' }, el('div', { class: 'utabs', role: 'tablist' }, tabC, tabO), el('span', { class: 'sp' }), addBtn, startBtn));
   document.body.prepend(top);
 
   // ---------- nothing open yet ----------
