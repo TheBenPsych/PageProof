@@ -10,7 +10,7 @@ rem  is below the ###POWERSHELL### line, so you can read exactly what it does.
 rem ---------------------------------------------------------------------------------------
 title PageProof update
 set "PP_SELF=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = [IO.File]::ReadAllText($env:PP_SELF); & ([scriptblock]::Create($t.Substring($t.LastIndexOf('###POWERSHELL###'))))"
+powershell -NoProfile -Command "$t = [IO.File]::ReadAllText($env:PP_SELF); & ([scriptblock]::Create($t.Substring($t.LastIndexOf('###POWERSHELL###'))))"
 echo.
 pause
 exit /b
