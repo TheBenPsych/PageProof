@@ -354,6 +354,9 @@ async function step() {
   if (firstTime) {
     try { p.look = p.look || await FC.lookHash(pic.blob); alike = await FC.alikeFrames(p, p.look); } catch (e) { console.warn('PageProof look-alike frames:', e); }
   }
+  // Next round pick 1: a full search that finds nothing tries once more with a close crop, at
+  // most once every 180 days for each photo.
+  pic.cropOk = !p.cropAt || Date.now() - Date.parse(p.cropAt) > 180 * 864e5;
   const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, alike });
   if (!job) return status('resting', restText || 'No search sites are switched on. Tick them in Find copies › New search.');
   const j = { id: job.id, tab: null, started: Date.now(), photoId: p.id, engines: job.engines,

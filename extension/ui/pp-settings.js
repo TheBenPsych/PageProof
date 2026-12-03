@@ -197,6 +197,7 @@ V.settings = async () => {
   const { row, fold, group, sw, seg } = SX;
   const name = await getName(), zoomKey = await ppZoomKey();
   const pops = (await api.storage.local.get('ppPopups')).ppPopups !== false;
+  const arch = (await api.storage.local.get('ppArchive')).ppArchive === true;
   const vid = { on: true, end: true, wait: true, keys: true, ...((await api.storage.local.get('ppVideo')).ppVideo || {}) };
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   return `${sxHead('General')}<div class="sx-page kpn sxp-general"><div class="sx-cols">
@@ -205,7 +206,9 @@ V.settings = async () => {
       ${group('Look', row('text', 'Text size', 'Ctrl and + or − also works', seg('Text size', 'textsize', TEXT_SIZES.map(([k, l, z]) => [k, l, Math.round(14 * z * 10) / 10]), zoomKey), { id: 'textsize' }) +
         row('moon', 'Colours', 'The moon button at the top does the same', seg('Colours', 'themeset', [['light', 'Light'], ['dark', 'Dark']], theme), { id: 'themeSet' }))}
       ${group('Capturing', fold('popSet', 'popup', 'Close pop-ups before the first screen', 'Cookie notices, newsletter and “open in the app” boxes',
-        '<p>PageProof presses the site\'s own close button, and the capture log says what it closed. Log-in walls are left alone.</p>', true, sw('id="sPopups"', pops, 'Close pop-ups')))}
+        '<p>PageProof presses the site\'s own close button, and the capture log says what it closed. Log-in walls are left alone.</p>', true, sw('id="sPopups"', pops, 'Close pop-ups')) +
+        fold('sxArch', 'globe', 'Internet Archive copy of Stolen pages', 'Off unless you turn it on',
+          '<p>When you mark a copy Stolen, PageProof asks the Internet Archive (archive.org) to save their page, one at a time in the background. The link shows in the copy\'s panel. A neutral third party then holds a dated copy too. If you are signed in to archive.org in this browser, the save is made with your account; if not, it is saved anonymously.</p><p><b>The saved page is public</b>: anyone can find it on archive.org, and the site owner could see that their page was saved. Some sites block the Internet Archive.</p>', false, sw('id="sArchive"', arch, 'Internet Archive copy of Stolen pages')))}
       ${group('Videos on Instagram and Facebook',
         fold('sxVid', 'play', 'Video controls', 'Play, pause, drag to a moment, one frame back or on, and speed',
           '<p>PageProof\'s own bar shows along the top of an Instagram video (and a Facebook Reel) when your mouse is over it. Sound stays with Instagram\'s own mute button. The camera button saves the frame as a JPG in Downloads › PageProof › Video frames, the clock button copies the time with the link. The bar is never in a capture.</p>', false, sw('id="sVid" data-k="on"', vid.on, 'Video controls')) +
@@ -230,6 +233,8 @@ V.settings.after = async () => {
   n.onchange = async () => { await setName(n.value.trim()); toast('Saved. New packs say "Collected by ' + (n.value.trim() || '…') + '".'); };
   const pp = document.getElementById('sPopups');
   pp.onchange = async () => { await api.storage.local.set({ ppPopups: pp.checked }); toast(pp.checked ? 'Pop-ups will be closed before each capture.' : 'Pop-ups are left as they are.'); };
+  const ar = document.getElementById('sArchive');
+  if (ar) ar.onchange = async () => { await api.storage.local.set({ ppArchive: ar.checked }); toast(ar.checked ? 'Copies you mark Stolen get a public Internet Archive copy.' : 'No Internet Archive copies from now on.'); };
   for (const id of ['sVid', 'sVidEnd', 'sVidWait', 'sVidKeys']) {
     const el = document.getElementById(id); if (!el) continue;
     el.onchange = async () => {

@@ -559,6 +559,9 @@ async function start() {
   // opened (signed out) and saved as image-url.pdf (the address, the answer it gave and the
   // picture) and the picture file itself, fingerprinted and timestamped with the rest.
   try { const iu = await imageUrlFiles(rec); if (iu) files.push(...iu); } catch (e) { console.warn('PageProof image URL page:', e); }
+  // Next round pick 7: one extra page with your client's photo boxed in red on the screen where it
+  // was found. The capture itself is never drawn on: this is a separate file.
+  try { const wf = await whereFile(rec); if (wf) files.push(wf); } catch (e) { console.warn('PageProof where-the-photo-is page:', e); }
   files.push({ name: 'VERIFY-THIS-PACK.html', bytes: new TextEncoder().encode(await standaloneChecker()) });
   // 4.45: the fingerprints and timestamps are made again when "who's behind it" pages are added.
   let fpText, fpBytes, fpHash, stamps, good, sealAt = -1;
@@ -820,6 +823,34 @@ async function imageUrlFiles(rec) {
   const pdf = makePdf([{ jpeg: jpg, width: W, height: H }], { title: 'PageProof picture page', subject: (r.url || f.img) + ' opened ' + at.toISOString() });
   return [{ name: 'image-url.pdf', bytes: new Uint8Array(await pdf.arrayBuffer()) }, { name: 'image-url.' + ext, bytes, url: r.url || f.img }];
 }
+// Next round pick 7: where-the-photo-is.pdf. The screen of the capture where your client's photo
+// was found, with a red box around it and a short header (client, photo, screen, how well it lines
+// up). The screen picture is copied first; the capture's own pages stay untouched.
+async function whereFile(rec) {
+  if (!oursJob) return null;
+  const o = await Promise.race([oursJob, new Promise(r => setTimeout(() => r(null), 20000))]);
+  if (!o || o.state !== 'found' || !o.where || !o.tile || !o.tile.bmp) return null;
+  const bmp = o.tile.bmp, f = o.f || {}, [a0, b0, a1, b1] = o.where;
+  const sw = bmp.width, sh = bmp.height;
+  if (!(a1 > a0 && b1 > b0)) return null;
+  const W = Math.min(1400, sw), k = W / sw, ph = Math.round(sh * k), top = 150;
+  const c = new OffscreenCanvas(W, top + ph), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, top + ph);
+  x.fillStyle = '#111'; x.font = 'bold 26px sans-serif'; x.fillText('Where your client\'s photo is on this page', 24, 44);
+  x.font = '18px sans-serif'; x.fillStyle = '#333';
+  const line1 = [f.client ? 'Client: ' + f.client : '', f.photo ? 'Photo: ' + f.photo : ''].filter(Boolean).join('   ·   ');
+  const line2 = (typeof o.screen === 'number' ? 'Screen ' + o.screen + ' of the capture' : 'In a scroll box of the capture') + '   ·   ' + o.pct + '% lines up   ·   Capture ID ' + (rec.captureId || '-');
+  const fit = t => { t = String(t); while (x.measureText(t).width > W - 48 && t.length > 20) t = t.slice(0, -4) + '…'; return t; };
+  if (line1) x.fillText(fit(line1), 24, 80);
+  x.fillText(fit(line2), 24, line1 ? 108 : 80);
+  x.fillStyle = '#666'; x.font = '15px sans-serif'; x.fillText(fit('The red box was added by PageProof on this page only. The capture itself is not drawn on.'), 24, 136);
+  x.drawImage(bmp, 0, top, W, ph);
+  const pad = 6, bx = Math.max(0, a0 * W - pad), by = top + Math.max(0, b0 * ph - pad), bw = Math.min(W, a1 * W + pad) - bx, bh = Math.min(top + ph, top + b1 * ph + pad) - by;
+  x.strokeStyle = '#E11D48'; x.lineWidth = 6; x.strokeRect(bx, by, bw, bh);
+  const jpg = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer());
+  const pdf = makePdf([{ jpeg: jpg, width: W, height: top + ph }], { title: 'Where the photo is', subject: rec.url + ' captured ' + rec.time });
+  return { name: 'where-the-photo-is.pdf', bytes: new Uint8Array(await pdf.arrayBuffer()) };
+}
 // 4.5: this page was captured from a copy in Copies found. After its pack is saved, ask PageProof
 // to save that copy's Evidence report (the match PageProof found) as its own PDF, with the same
 // case number. An open PageProof tab makes it; if none is open, one is opened.
@@ -893,7 +924,7 @@ async function findOurs(rec) {
       const id = ++n;
       const t = setTimeout(() => res(null), 30000);
       worker.addEventListener('message', function on(e) { if (e.data.id !== id) return; clearTimeout(t); worker.removeEventListener('message', on); res(e.data.out); });
-      worker.postMessage({ type: 'check', id, key: 'ours', bmp }, [bmp]);
+      worker.postMessage({ type: 'check', id, key: 'ours', bmp, where: true }, [bmp]);
     });
     worker.postMessage({ type: 'orig', key: 'ours', bmp: orig }, [orig]);
     const tiles = [...rec.main.tiles, ...rec.sections.flatMap(x => x.tiles)];
@@ -905,7 +936,7 @@ async function findOurs(rec) {
       if (o && o.lines >= 0.45 && o.inliers >= 10 && (o.matched || 0) >= 12 && (o.strength || 0) >= 0.7 && !o.backdrop) {
         const screen = i < rec.main.tiles.length ? i + 1 : 'in a scroll box';
         proof('pfOurs', 'ok', 'Your photo is on the capture (' + (typeof screen === 'number' ? 'screen ' + screen : screen) + ', ' + Math.round(o.lines * 100) + '% lines up)');
-        return { state: 'found', screen };
+        return { state: 'found', screen, tile: t, where: o.where || null, pct: Math.round(o.lines * 100), f };
       }
     }
     proof('pfOurs', 'part', 'Your client\'s photo was not found on the capture. It may have been taken down, sit in a slider, or not have loaded.');

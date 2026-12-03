@@ -28,6 +28,10 @@ self.onmessage = async e => {
       // Another photo: only logos / lettering line up, only a seal or crest, only a small slice,
       // only a pattern (fence, tiled floor), or parts shift (another shot of the same place).
       out.logos = Sh.logos; out.place = Sh.place; out.spot = Sh.emblem || Sh.slice || Sh.pattern; out.photo = Sh.photo;
+      // next round picks 3 and 7: what the copy cut off of your photo,
+      // and where your photo sits on the other picture.
+      try { const cut = PP_ALIGN.edgeCut(A, m.bmp, best); if (cut) out.cut = cut; } catch (x) { /* no answer */ }
+      if (m.where) try { out.where = PP_ALIGN.whereOn(A, m.bmp, best); } catch (x) { /* no answer */ }
     }
   } catch (x) { err = String(x && x.message || x); }
   try { m.bmp.close && m.bmp.close(); } catch (x) { /* already freed */ }

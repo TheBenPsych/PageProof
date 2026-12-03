@@ -22,11 +22,12 @@ const PP_VERDICT = {
       logos: best && best.logos ? 1 : 0,                    // only printed logos / lettering line up
       place: best && best.place ? 1 : 0,                    // another shot of the same place (parallax)
       spot: best && best.spot ? 1 : 0,                      // only a seal / crest, a small slice, or a pattern (fence, floor)
+      cut: best && best.cut ? best.cut : undefined,         // next round pick 3: what the copy cut off of your photo
       sv,
     };
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
-  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo } : null; },
+  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut } : null; },
   // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.

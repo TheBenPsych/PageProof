@@ -1982,6 +1982,29 @@ const FC = (() => {
     }
     return null;
   }
+  async function camRead(p, file) {
+    p.camTried = 1;
+    if (!p.year) p.exifTried = 1;
+    try {
+      const d = exifDate(new Uint8Array(await driveLate(file.slice(0, 131072).arrayBuffer(), DRIVE_DIR_MS, 'reading the camera date')));
+      if (d) {
+        p.cam = d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0');
+        if (!p.year && !p.exifY) { p.exifY = d.y; p.exifQ = Math.ceil(d.m / 3); p.order = newness(p); }
+      }
+    } catch (e) { /* no date */ }
+  }
+  // The camera date of one photo, read now if it never was (the copy panel asks). '' when none.
+  async function camDate(p) {
+    if (!p) return '';
+    if (p.camTried) return p.cam || '';
+    try {
+      const file = await fileFor(p);
+      await camRead(p, file);
+      const fresh = await DB.get('photos', p.id);
+      if (fresh) { Object.assign(fresh, { camTried: 1, cam: p.cam, exifTried: p.exifTried, exifY: p.exifY, exifQ: p.exifQ, order: p.order }); if (!p.cam) delete fresh.cam; await DB.put('photos', fresh); }
+    } catch (e) { p.camTried = 0; return ''; /* Drive not reachable: asked again next time the panel opens */ }
+    return p.cam || '';
+  }
   async function readPhoto(p, opts = {}) {
     const t0 = Date.now();
     const raw = /\.(tiff?|heic|heif)$/i.test(p.name || '');   // read in memory by pp-rawpic.js (read only)
@@ -2004,9 +2027,10 @@ const FC = (() => {
     if (pic.error) { const k = raw ? 'type' : 'broken'; await noteSkip(p, k); return { error: SKIP_WHY[k] }; }
     if (p.unreadable || p.skip) { delete p.unreadable; delete p.skip; await DB.put('photos', p); await clearSkip([p.id]); }
     // 4.42: a photo whose folders give no year gets its date from the camera (EXIF), once.
-    if (!p.year && !p.exifY && !p.exifTried) {
-      p.exifTried = 1;
-      try { const d = exifDate(new Uint8Array(await driveLate(file.slice(0, 131072).arrayBuffer(), DRIVE_DIR_MS, 'reading the camera date'))); if (d) { p.exifY = d.y; p.exifQ = Math.ceil(d.m / 3); p.order = newness(p); } } catch (e) { /* no date */ }
+    // Next round pick 4: the full camera date (p.cam, YYYY-MM-DD) is read once for every photo, so a
+    // copy posted before the photo was taken can be flagged.
+    if (!p.camTried || (!p.year && !p.exifY && !p.exifTried)) {
+      await camRead(p, file);
       await DB.put('photos', p); queueDirty(true);
     }
     // 4.42 bursts: a frame that looks almost the same as one from the same folder that was
@@ -2610,7 +2634,7 @@ const FC = (() => {
       // A small picture that is too big to keep is left out (cutting it short would break it).
       const th = String(l.thumb || '');
       const base = { url: other ? c.url : l.url, key: other ? c.key : l.key, pk: pageKey(other ? c.url : l.url), site: other ? c.site : l.site, title: l.title || '', thumb: th.length <= 60000 ? th : '', img: l.img || '', engines: l.engines || [], exact: !!l.exact,
-        pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict, w: l.w, h: l.h, from: l.from || '', onPage: l.onPage || '', cover: l.cover ? 1 : 0, coverImg: l.cover ? l.coverImg || '' : '' };
+        pct: l.pct, inl: l.inl, tiles: l.tiles, str: l.str, mid: l.mid, match: l.verdict, w: l.w, h: l.h, from: l.from || '', onPage: l.onPage || '', cover: l.cover ? 1 : 0, coverImg: l.cover ? l.coverImg || '' : '', cut: l.cut || undefined };
       if (c) {
         if (!base.thumb && c.thumb) base.thumb = c.thumb;
         if (!base.thumb && !c.thumb && c.th) delete base.thumb;      // its preview is already kept
@@ -2619,6 +2643,7 @@ const FC = (() => {
         out.push(c);
       } else {
         const n = { id, photo: p.id, client: p.client || '', ...base, firstSeen: now, lastSeen: now, times: 1, by, status: 'new', online: 'up' };
+        if (l.crop) n.crop = 1;                 // found by the close crop (next round pick 1)
         if (lic.has(baseOf(l.site)) || lic.has(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for this client'; }
         else if (approvedForAll(l.site)) { n.status = 'licensed'; n.auto = 'Approved site for every client'; }
         n.country = countryOf(l.site); n.use = useOf(n);
@@ -2663,6 +2688,7 @@ const FC = (() => {
       // 4.42 bursts: this frame found copies, so the frames that waited behind it go now.
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
+    if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); }
     p.copies = all.filter(c => c.status !== 'removed').length;
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
@@ -2682,7 +2708,7 @@ const FC = (() => {
       if (!opts.shared) try {
         const th = String(pic.thumb || '');
         const rec = ((await api.storage.local.get('fcRecent')).fcRecent || []).filter(r => r && r.at);
-        rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '' });
+        rec.unshift({ at: Date.now(), id: p.id, name: p.name || pic.name || '', client: p.client || '', eng: opts.engines || [], fresh, links: links.length, quick: quick ? 1 : 0, by, thumb: th.length <= 24000 ? th : '', ...(opts.crop ? { crop: opts.crop.found } : {}) });
         set.fcRecent = rec.slice(0, 8);
       } catch (e) { /* the list is only for show */ }
       await api.storage.local.set(set);
@@ -3525,7 +3551,7 @@ const FC = (() => {
     }
   }
 
-  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

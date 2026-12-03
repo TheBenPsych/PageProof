@@ -83,6 +83,10 @@ const DRAW = `(seed, w, h) => { let s = seed; const r = () => (s = (s * 16807) %
     await v.waitForFunction(() => !document.getElementById('pfOurs').hidden && document.getElementById('pfOurs').className !== 'wait', null, { timeout: 120000 });
     const o = await v.evaluate(() => ({ cls: document.getElementById('pfOurs').className, text: document.getElementById('pfOurs').textContent }));
     ok(o.cls === want, (want === 'ok' ? 'The same photo is found on the capture: ' : 'A different photo is reported missing: ') + o.text.slice(0, 80));
+    // Next round pick 7: the found photo gets its own page, boxed in red (where-the-photo-is.pdf).
+    const wf = await v.evaluate(async () => { const f = await whereFile({ captureId: 'T1', url: location.href, time: new Date().toISOString() }); if (f) { let b = ''; for (const x of f.bytes) b += String.fromCharCode(x); window.__pdf = btoa(b); } return f ? { name: f.name, n: f.bytes.length, head: String.fromCharCode(...f.bytes.slice(0, 5)) } : null; });
+    if (wf && process.env.SHOT_DIR) require('fs').writeFileSync(process.env.SHOT_DIR + '/where.pdf', Buffer.from(await v.evaluate(() => window.__pdf), 'base64'));
+    ok(want === 'ok' ? !!wf && wf.name === 'where-the-photo-is.pdf' && wf.head === '%PDF-' && wf.n > 5000 : wf === null, want === 'ok' ? 'Found: the pack gets where-the-photo-is.pdf ' + JSON.stringify(wf) : 'Not found: no where-the-photo-is page');
     await v.close(); await site.close();
   }
   await page.evaluate(() => chrome.storage.local.remove('fcCapFor'));
