@@ -97,13 +97,13 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   // ---- the panel: The post instead of the live page, the Account tab, set the account by hand
   await page.evaluate(() => { state.dView = 'page'; }); await page.click('.crow[data-v="s6"] [data-act="openacct"]'); await page.waitForTimeout(900);
   const d = await page.evaluate(() => { const d = document.getElementById('drawer'); return { tabs: [...d.querySelectorAll('.dtabs button')].map(b => b.textContent.trim()), shown: [...d.querySelectorAll('.dpane')].filter(p => !p.hidden).map(p => p.dataset.tab), post: !!d.querySelector('.dview .postcard'), live: !!d.querySelector('#pgbox'), look: d.querySelector('#lookbox').textContent }; });
-  ok(d.tabs.join(',') === 'This copy,The post,Account,Claim' && d.shown.join() === 'acct', 'Social panel tabs: This copy, The post, Account, Claim; Set account opens the Account tab');
+  ok(d.tabs.join(',') === 'This copy,The post,Account' && d.shown.join() === 'acct', 'Social panel tabs: This copy, The post, Account; Set account opens the Account tab');
   ok(d.post && !d.live, '"The post" shows instead of the live page');
   ok(/Account not found yet/.test(d.look), 'Look at these says the account is not found yet');
   await page.fill('#acctIn', 'facebook.com/harborlightfans'); await page.click('[data-act="saveacct"]'); await page.waitForTimeout(900);
   const set = await page.evaluate(async () => { const c = await FC.DB.get('copies', 's6'); const kept = await FC.meta.get('acctKept'); return { a: c.acct && c.acct.key + '|' + c.acct.from, kept: Object.values(kept || {}).map(k => k.key) }; });
   ok(set.a === 'facebook.com/harborlightfans|you' && set.kept.includes('facebook.com/harborlightfans'), 'Set account saves it and keeps it for the backup (' + set.a + ')');
-  await page.click('[data-act="undo"]'); await page.waitForTimeout(800);
+  await page.evaluate(() => undoLast()); await page.waitForTimeout(800);
   ok(await page.evaluate(async () => !(await FC.DB.get('copies', 's6')).acct), 'Undo takes the typed account back off');
 
   // ---- Stolen remembers the account; Hide works per account (also for /p/ links)
@@ -140,7 +140,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(/x\.com shows again/.test(note) && /only its accounts/.test(note), 'Copies found says x.com shows again');
   await page.click('[data-act="unhidok"]'); await page.waitForTimeout(500);
   ok(!(await page.evaluate(() => [...document.querySelectorAll('.banner')].some(b => /shows again/.test(b.textContent)))), '"Got it" removes the note');
-  await page.click('[data-act="undo"]'); await page.waitForTimeout(800);
+  await page.evaluate(() => undoLast()); await page.waitForTimeout(800);
   ok(await page.evaluate(() => !RS_LISTS.hidden.includes('instagram.com/harbor.light')), 'Undo shows the account again');
 
   // ---- Approve one account

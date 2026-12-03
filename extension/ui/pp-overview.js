@@ -29,7 +29,7 @@ const OVI = (() => {
 })();
 // Where a capture was started (saved with each capture from this version on).
 const OV_SRC = {
-  stolen: ['From Stolen', 'Marked Stolen', 'from its claim steps', KC.red, OVI.stolen],
+  stolen: ['From Stolen', 'Marked Stolen', 'from a Stolen copy', KC.red, OVI.stolen],
   popup: ['Pop-up', 'Pop-up', 'Capture this page', KC.blue, OVI.pop],
   key: ['Shortcut', 'Keyboard shortcut', 'one key press', KC.purple, OVI.key],
   menu: ['Right-click', 'Right-click menu', 'Capture this page or a link', KC.teal, OVI.mouse],

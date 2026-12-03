@@ -1196,6 +1196,9 @@ button.kt2:hover,a.kt2:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(-
 .clshow{display:flex;justify-content:center;padding:14px 0 8px}
 .clfoot{display:flex;align-items:center;gap:10px;margin:0;padding:0 4px}
 .clfoot svg{color:var(--faint);flex:none}
+.clfoot.clbtns .btn{flex:1 1 0;justify-content:center}
+.clfoot.clbtns .btn.on{border-color:var(--accent);color:var(--accent)}
+.clfoot.clsent{font-size:13.5px;padding:6px 4px}
 .clfloat{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;display:flex;align-items:center;gap:4px;padding:8px 12px 8px 20px;border-radius:8px;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.22);z-index:30;margin-left:130px;max-width:calc(100vw - 40px);flex-wrap:wrap}
 .clfloat b{font-weight:600;margin-right:6px;white-space:nowrap}
 /* one client's page */
@@ -2429,3 +2432,6 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .rvn-pics .loupe .lz{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:rgba(0,0,0,.6);color:#fff}
 .rvn-pics.pair.lensheld .loupe{border-color:#4CC2FF}
 .rvn-pics.pair .pic:hover::after{content:"Scroll to zoom · hold Z to keep the lens";position:absolute;left:12px;bottom:12px;font-size:12px;padding:3px 9px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;pointer-events:none;z-index:2}
+
+/* 2026-12-02: "Maybe the same" in the line under the pictures */
+.factline .fchip.fmaybe{color:var(--warn);font-weight:600}
