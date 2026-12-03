@@ -118,7 +118,7 @@ V.keep = async () => {
   if (routeArg('clients') || routeArg('tab') === 'clients') { location.hash = 'clients'; return ''; }
   // The address says which tab is open, so a reload (or an update) opens the same one.
   const TAB = state.keepTab = KEEP_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'now';
-  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened'])];
+  const [k, cov, hw, store] = [await FC.keep(), await FC.coverageSoft(keepFresh), await ppHardware(), await api.storage.local.get(['fcStatus', 'fcToday', 'fcRest', 'fcPause', 'fcPauseUntil', 'fcShoots', 'fcFifty', 'fcLadder', 'fcRecent', 'fcDays', 'rsSettings', 'fcReopened', 'fcRestWhy', 'fcRestAt'])];
   const st = store.fcStatus, lad = store.fcLadder || null;
   const lib = TAB === 'settings' ? (await FC.meta.get('libLooks').catch(() => null)) || {} : {};
   const alive = !!(st && Date.now() - st.beat < 90000);
@@ -185,7 +185,7 @@ V.keep = async () => {
     const engRows = ['google', 'yandex', 'bing'].map(e => {
       const off = engOn[e] === false;
       const [c, t] = off ? ['off', 'Off'] : broken[e] ? ['bad', 'May have stopped'] : rest[e] ? ['warn', 'Rests until ' + kClock(rest[e])] : ['ok', 'Working'];
-      const sub = off ? 'Switched off in Settings' : broken[e] ? 'Found nothing for a while. Tried again at ' + kClock(broken[e]) : rest[e] ? 'Asked "are you a robot?" at ' + kClock(rest[e] - 3600000) : e === 'google' ? 'Full search of every photo' : 'Quick look at every photo';
+      const sub = off ? 'Switched off in Settings' : broken[e] ? 'Found nothing for a while. Tried again at ' + kClock(broken[e]) : rest[e] ? FC.restWords(e, rest[e], store) : e === 'google' ? 'Full search of every photo' : 'Quick look at every photo';
       return `<div class="ksr e" data-e="${e}"><span class="keng big ${KENG[e][0]}" aria-hidden="true">${KENG[e][1]}</span><span class="kn1"><b>${esc(FC.ENGINE_NAME[e])}</b><span>${esc(sub)}</span></span><span class="kst ${c}"><i></i>${esc(t)}</span><span class="kcnt num">${(engN[e] || 0).toLocaleString()} today</span></div>`;
     }).join('');
     let socRows = '', socMore = 0;

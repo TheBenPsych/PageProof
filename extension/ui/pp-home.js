@@ -18,9 +18,9 @@
     if (auto) items.push(['ok', plural(auto, 'copy was', 'copies were') + ' filed as Licensed by your approved sites', '#found?filter=Licensed']);
     const fin = (await FC.firstNotes()).filter(n => n.at > iso);
     if (fin.length) items.push(['ok', esc(fin.map(n => n.name).slice(0, 3).join(', ')) + (fin.length > 3 ? ' and more' : '') + (fin.length === 1 ? ' now has' : ' now have') + ' every photo searched once', '#keep?clients=1']);
-    const st = await api.storage.local.get(['fcEngines', 'fcRest', 'fcDriveBack', 'fcReopened', 'ppCheckup', 'fcToday']);
+    const st = await api.storage.local.get(['fcEngines', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcDriveBack', 'fcReopened', 'ppCheckup', 'fcToday']);
     for (const [e, h] of Object.entries(st.fcEngines || {})) if (h && h.brokenAt > from) items.push(['warn', esc(FC.ENGINE_NAME[e] || e) + ' stopped giving results at ' + esc(when(h.brokenAt)) + ' and rested for 6 hours', '#health']);
-    for (const [e, t] of Object.entries(st.fcRest || {})) if (t > from + 3600000) items.push(['warn', esc(FC.ENGINE_NAME[e] || e) + ' asked "are you a robot?", so it rested an hour (until ' + esc(when(t)) + ')', '#keep']);
+    for (const [e, t] of Object.entries(st.fcRest || {})) if (t > from + 3600000) items.push(['warn', esc(FC.ENGINE_NAME[e] || e) + ': ' + esc(FC.restWords(e, t, st)) + ', so it rested until ' + esc(when(t)), '#keep']);
     if (st.fcDriveBack && st.fcDriveBack > from) items.push(['warn', 'Google Drive could not be reached for a while; searching picked up again at ' + esc(when(st.fcDriveBack)), '#keep']);
     if (st.fcReopened && st.fcReopened.at > from) items.push(['warn', 'The searching tab was closed at ' + esc(when(st.fcReopened.at)) + ' and PageProof opened it again', '#keep']);
     const c = st.ppCheckup;

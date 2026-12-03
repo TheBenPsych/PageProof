@@ -96,7 +96,7 @@ V.credit = async () => {
   const TAB = state.creditTab = CREDIT_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'overview';
   const [cfg, S] = [await PP_WATCH.creditCfg(), await PP_WATCH.creditState()];
   const clients = (await FC.DB.all('clients')).filter(c => c.searching !== false).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.name.localeCompare(b.name));
-  const R = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
+  const RS = await api.storage.local.get(['fcRest', 'fcRestWhy', 'fcRestAt']).catch(() => ({})), R = RS.fcRest || {};
   const isOn = cl => (cfg.clients[cl.name] || {}).on !== false, ownOf = cl => ((cfg.clients[cl.name] || {}).words || []).length;
   const onCount = clients.filter(isOn).length, ownCount = clients.filter(ownOf).length;
   const nm = S.nomatch.slice().reverse();
@@ -132,7 +132,7 @@ V.credit = async () => {
     // Search sites: a light each, and when the next weekly search is due
     const site = e => {
       const rest = (R[e] || 0) > Date.now();
-      return `<div class="ksr"><span class="keng big ${e[0]}">${e[0].toUpperCase()}</span><span class="kn1"><b>${PP_WATCH.ENG_NAME[e]}</b><span>${rest ? 'Asked "are you a robot?" at ' + kClock(R[e] - 3600000) : 'Text search for the credit wordings'}</span></span><span class="cst ${rest ? 'warn' : 'ok'}">${rest ? 'Rests until ' + kClock(R[e]) : 'Working'}</span></div>`;
+      return `<div class="ksr"><span class="keng big ${e[0]}">${e[0].toUpperCase()}</span><span class="kn1"><b>${PP_WATCH.ENG_NAME[e]}</b><span>${rest ? FC.restWords(e, R[e], RS) : 'Text search for the credit wordings'}</span></span><span class="cst ${rest ? 'warn' : 'ok'}">${rest ? 'Rests until ' + kClock(R[e]) : 'Working'}</span></div>`;
     };
     let next = 'Off';
     if (cfg.on) { let q = { ok: true }; try { q = await FC.quietOK(); } catch (e) { /* assume fine */ }

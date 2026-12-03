@@ -445,8 +445,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
-  else if (msg.type === 'rsCaptcha') onCaptcha(t);
-  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); onLimited(t); }
+  else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
+  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: (msg.diag || {}).path, top: (msg.diag || {}).top, links: (msg.diag || {}).links, again: !!(msg.diag || {}).again }); onLimited(t); }
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail') finishTask(t, 'fail', msg.why || 'Something went wrong on the page');
   return false;
@@ -556,12 +556,12 @@ async function onCaptcha(t) {
   try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; ra[t.engine] = Date.now(); await api.storage.local.set({ fcRobotAt: ra }); } catch (e) { /* only for the ladder */ }
   if (job.auto) {
     // Nobody is watching: that site rests for an hour and the others carry on.
-    const st = await api.storage.local.get(['fcRest', 'fcRestWhy']);
-    const rest = st.fcRest || {}, rwhy = st.fcRestWhy || {};
-    rest[t.engine] = Date.now() + 3600000; rwhy[t.engine] = 'robot';
+    const st = await api.storage.local.get(['fcRest', 'fcRestWhy', 'fcRestAt']);
+    const rest = st.fcRest || {}, rwhy = st.fcRestWhy || {}, rat = st.fcRestAt || {};
+    rest[t.engine] = Date.now() + 3600000; rwhy[t.engine] = 'robot'; rat[t.engine] = Date.now();
     PP_STATS.add('eng.' + t.engine + '.restMin', 60);
     PP_STATS.pause(t.engine, 'robot', { ms: 3600000, job: job.kind });
-    await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy });
+    await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy, fcRestAt: rat });
     t.captcha = true;
     giveUp(t.engine);
     return;
@@ -592,22 +592,25 @@ async function onCaptcha(t) {
 
 // 4.106: Google sent a blank results page (it is limiting this internet connection, without a
 // robot check). Not "found nothing": the photo is not marked empty, and the site is not called
-// broken. Google rests for an hour, like after a robot check, and the speed ladder steps down.
-const LIMIT_REST = 3600000;
+// broken, and the speed ladder steps down.
+// 4.125 (Ben, 2026-12-03): a blank page is not a robot check, so the first rest is short: 20
+// minutes, then the next photo is the test. Blank again within 2 hours of the last one: an hour.
+const LIMIT_REST = 3600000, LIMIT_TEST = 20 * 60000, LIMIT_AGAIN = 2 * 3600000;
 async function onLimited(t) {
   PP_STATS.add('eng.' + t.engine + '.limited');
-  let fresh = false;
+  let fresh = false, ms = LIMIT_REST;
   try {
-    const st = await api.storage.local.get(['fcRobotAt', 'fcRest', 'fcRestWhy']);
-    const ra = st.fcRobotAt || {}, rest = st.fcRest || {}, why = st.fcRestWhy || {};
+    const st = await api.storage.local.get(['fcRobotAt', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcBlankAt']);
+    const ra = st.fcRobotAt || {}, rest = st.fcRest || {}, why = st.fcRestWhy || {}, rat = st.fcRestAt || {}, ba = st.fcBlankAt || {};
+    ms = Date.now() - (ba[t.engine] || 0) < LIMIT_AGAIN ? LIMIT_REST : LIMIT_TEST;
     ra[t.engine] = Date.now();
     fresh = !(rest[t.engine] > Date.now());
-    if (fresh) PP_STATS.add('eng.' + t.engine + '.restMin', LIMIT_REST / 60000);
+    if (fresh) PP_STATS.add('eng.' + t.engine + '.restMin', ms / 60000);
     PP_STATS.ran(t.engine);
-    if (fresh) PP_STATS.pause(t.engine, 'blank', { ms: LIMIT_REST, job: job.kind });
-    rest[t.engine] = Math.max(rest[t.engine] || 0, Date.now() + LIMIT_REST);
-    why[t.engine] = 'blank';
-    await api.storage.local.set({ fcRobotAt: ra, fcRest: rest, fcRestWhy: why });
+    if (fresh) PP_STATS.pause(t.engine, 'blank', { ms, job: job.kind });
+    if (fresh) { rat[t.engine] = Date.now(); ba[t.engine] = Date.now(); why[t.engine] = 'blank'; }
+    rest[t.engine] = Math.max(rest[t.engine] || 0, Date.now() + ms);
+    await api.storage.local.set({ fcRobotAt: ra, fcRest: rest, fcRestWhy: why, fcRestAt: rat, fcBlankAt: ba });
   } catch (e) { /* the rest is only a courtesy */ }
   const name = ENGINES[t.engine].short;
   finishTask(t, 'skip', name + ' sent a blank page: it is limiting searches from this internet connection for now. Not counted as "nothing found".');
@@ -615,7 +618,7 @@ async function onLimited(t) {
   if (fresh && api.notifications) {
     try {
       api.notifications.create('fcLimited:' + t.engine, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' is limiting searches for now',
-        message: name + ' is sending blank pages to your internet connection (too many searches). PageProof rests it for an hour. Your photos are not marked "nothing found".', priority: 0 });
+        message: name + ' is sending blank pages to your internet connection (too many searches). PageProof rests it for ' + (ms < LIMIT_REST ? '20 minutes, then tries one photo' : 'an hour') + '. Your photos are not marked "nothing found".', priority: 0 });
     } catch (e) { /* no notifications here */ }
   }
 }
