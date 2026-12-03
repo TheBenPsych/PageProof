@@ -2173,6 +2173,26 @@ const FC = (() => {
     return b;
   };
   function countryOf(site) { const end = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '').split('.').pop(); return COUNTRY[end] || ''; }
+  // 2026-12-03 (Ben): only the web address ending (.au, .co.uk, .de ...) hides a website copy.
+  // A country read from the site's own page (its language or address) is shown as a fact but
+  // never hides a copy. Sites on the "We can pursue" list (a foreign site with a US company you can
+  // go after, like dailymail.co.uk) always show, whatever their ending.
+  function pursueKey(v) {
+    let s = String(v || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#\s]/)[0].replace(/:\d+$/, '').replace(/\.$/, '').replace(/^www\d*\./, '');
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s)) return '';
+    return baseOf(s);
+  }
+  function canPursue(site, list) {
+    if (!list || !list.length) return false;
+    const s = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, ''), b = pursueKey(s);
+    return list.some(x => x && (x === b || s === x || s.endsWith('.' + x)));
+  }
+  // The country (from the ending) that keeps this site's copies out of view, or '' if they show.
+  function countryHides(site, shown, pursue) {
+    const ct = countryOf(site);
+    if (!ct || (shown || SHOWN_START).includes(ct) || canPursue(site, pursue)) return '';
+    return ct;
+  }
   // 4.56.1: most copies are on .com / .net / odd endings that don't say a country, so Country said
   // "Not known" for nearly everything. The site's own page usually says it: its address in the
   // site's data, its locale (og:locale "tr_TR", <html lang="bg-BG">), or a language spoken in just
@@ -2456,9 +2476,9 @@ const FC = (() => {
   // "To capture" is now counted the same way as Home's "waiting for a capture" (a page whose pack
   // was saved from another capture of it is left out); it used to count more than Home.
   async function popNums() {
-    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
+    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
     const log = got.log || [], hid = got.rsHidden || [];
-    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
+    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
     const c = got.ppPopNums;
     if (c && c.key === key && Date.now() - c.at < 30 * 60000) return c;
     let nNew = 0, nStolen = 0;
@@ -2475,9 +2495,9 @@ const FC = (() => {
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
-    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
+    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
     if (!HID) HID = st.rsHidden || [];
-    const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START;
+    const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursue = Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [];
     const every = await allCopies(), fresh = every.filter(c => c.status === 'new');
     // 4.24: spam blog copies are hidden on Copies found until you show them, so they don't count here.
     await goneLoad();
@@ -2493,8 +2513,7 @@ const FC = (() => {
       if (spam.has(c.id) || hiddenCopy(c, hidden)) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
       if (!st.ppShowReposts && c.rp && c.rp.state === 'repost' && !c.backIn) return false;
-      const ct = c.country || countryOf(c.site);
-      if (c.use !== 'social' && ct && !shown.includes(ct)) return false;
+      if (c.use !== 'social' && countryHides(c.site, shown, pursue)) return false;
       if (!c.acct) return true;
       const i = info[c.acct.key];
       // 4.35: government and personal accounts, worked out the same way as Copies found. Details
@@ -3156,6 +3175,15 @@ const FC = (() => {
     backupSoon();
   }
 
+  // 2026-12-03: sites you can pursue even though their ending is a country you don't show.
+  async function pursueSites() { const v = (await api.storage.local.get('fcPursueSites')).fcPursueSites; return Array.isArray(v) ? v : []; }
+  async function setPursueSites(list) {
+    list = [...new Set(list.map(pursueKey).filter(Boolean))].sort();
+    await api.storage.local.set({ fcPursueSites: list });
+    backupSoon();
+    return list;
+  }
+
   // ---------------------------------------------------------------- site facts and owners
   // Built-in groups: only the company names and sites PageProof is sure of. Anything else is
   // grouped only from facts read off the sites themselves.
@@ -3454,12 +3482,12 @@ const FC = (() => {
     return list;
   }
   async function settingsSnapshot() {
-    const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
+    const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
     const clients = await DB.all('clients');
     const flags = await flagList();
     const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual));
     return { app: 'PageProof', version: api.runtime.getManifest().version, saved: new Date().toISOString(), name: (st.lastCase || {}).collector || '', theme: st.ppTheme || 'light',
-      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
+      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursueSites: Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [], showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (picks): the company cards, credit search wordings and the watch list you set.
@@ -3490,6 +3518,7 @@ const FC = (() => {
     }
     if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || 'G:\\Shared drives\\Photos', done: false };
     if (Array.isArray(j.shownCountries)) set.fcShownCountries = j.shownCountries.map(str).filter(Boolean);
+    if (Array.isArray(j.pursueSites)) set.fcPursueSites = [...new Set(j.pursueSites.map(str).map(pursueKey).filter(Boolean))];
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
     if (typeof j.showPerson === 'boolean') set.ppShowPerson = j.showPerson;
     if (j.socialSites && typeof j.socialSites === 'object') set.ppSocialSites = Object.fromEntries(Object.entries(j.socialSites).filter(([k, v]) => typeof k === 'string' && (v === 'social' || v === 'web')).map(([k, v]) => [k.slice(0, 200), v]));
@@ -3558,6 +3587,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

@@ -60,12 +60,12 @@
     const every = await FC.allCopies();
     await FC.goneLoad();
     const spam = FC.spamMarks(every), hidden = (typeof RS_LISTS !== 'undefined' && RS_LISTS.hidden) || st.rsHidden || [];
-    const shown = await FC.shownCountries();
+    const shown = await FC.shownCountries(), pursue = await FC.pursueSites();
     const out = [];
     for (const c of every) {
       const a = asideOf(c, spam.get(c.id) || null, !!st.ppShowReposts);
       if (!a || FC.hiddenCopy(c, hidden)) continue;
-      if (!isSocC(c) && c.country && !shown.includes(c.country)) continue;   // the same countries Copies found shows
+      if (!isSocC(c) && FC.countryHides(c.site, shown, pursue)) continue;   // the same countries Copies found shows
       out.push({ c, ...a, at: asideAt(c, a.k) });
     }
     return out;

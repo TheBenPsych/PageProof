@@ -12,7 +12,7 @@ let FCD = null;          // what's loaded from the copies database (cleared when
 // next draw reads it again, but a click in between still finds its copy. (Clearing it outright
 // made a button press do nothing until the page was drawn again, 4.6.4.)
 let FCD_STALE = false;
-api.storage.onChanged.addListener(ch => { if (ch.fcChanged || ch.rsHidden || ch.rsAllowed || ch.rsStolen || ch.fcShownCountries || ch.ppSocialSites) FCD_STALE = true; });
+api.storage.onChanged.addListener(ch => { if (ch.fcChanged || ch.rsHidden || ch.rsAllowed || ch.rsStolen || ch.fcShownCountries || ch.fcPursueSites || ch.ppSocialSites) FCD_STALE = true; });
 
 const STATUS = { new: ['New', 'copy'], later: ['Check later', 'blue'], stolen: ['Stolen', 'bad'], licensed: ['Licensed', 'ok'], removed: ['Removed', 'grey'] };
 const RISK = { ok: ['Looks normal', ''], watch: ['Worth a look', 'warn'], sus: ['Suspicious', 'bad'] };
@@ -99,7 +99,7 @@ function loadFCNow() {
   return FCD_P;
 }
 async function readFC() {
-  const [copies, clients, countries, sites] = [await FC.allCopies(), await FC.DB.all('clients'), await FC.shownCountries(), await FC.DB.all('sites')];
+  const [copies, clients, countries, sites, pursue] = [await FC.allCopies(), await FC.DB.all('clients'), await FC.shownCountries(), await FC.DB.all('sites'), await FC.pursueSites()];
   const ids = new Set(copies.map(c => c.photo));
   const photos = new Map();
   const idList = [...ids];
@@ -167,7 +167,7 @@ async function readFC() {
   pageSweep(copies, photos).then(n => { if (n) { FCD_STALE = true; if (state.shown === 'found') renderAuto(); } }).catch(() => {});
   let unhid = [];
   try { unhid = (await (globalThis.browser || chrome).storage.local.get('ppSocialUnhid')).ppSocialUnhid || []; } catch (e) { /* none */ }
-  return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, facts, owners: ownerList, ownerOf, ...soc };
+  return { unhid, copies, photos, clients: new Map(clients.map(c => [c.name, c])), countries, pursue, facts, owners: ownerList, ownerOf, ...soc };
 }
 const siteHidden = c => FC.hiddenCopy(c, RS_LISTS.hidden) || (PEND_ARR.length > 0 && FC.hiddenCopy(c, PEND_ARR));
 const repeatTag = c => c.repeat && c.status === 'new' ? `<span class="tag bad" style="font-size:11.5px" title="You already marked ${c.repeat} ${c.repeat === 1 ? 'copy' : 'copies'} on ${esc(c.repeatWho)} as Stolen">${c.repeat} stolen before</span>` : '';
@@ -309,9 +309,27 @@ function sistersOf(c) {
 // Rico to start). Copies whose country isn't known (most .com sites) always show; social copies
 // are about the account, so the country of the site doesn't hide them.
 // Check-up fix 1 (2026-11-29): Stolen copies are never hidden by the country list either.
-const countryOut = c => !!c.country && c.status !== 'stolen' && !isSoc(c) && !FCD.countries.includes(c.country);
+// 2026-12-03 (Ben): only the web address ending (.au, .co.uk ...) hides a copy. A country read from
+// the site's page is only shown. Sites on the "We can pursue" list always show.
+// The Country line in a copy's details: where the country came from, and the buttons for it.
+function countryRow(c) {
+  const end = FC.countryOf(c.site), soc = isSoc(c), pursued = !soc && end && FC.canPursue(c.site, FCD.pursue), base = FC.pursueKey(c.site);
+  if (!c.country && !end) return '';
+  const small = t => `<br><span class="muted" style="font-size:13px">${t}</span>`;
+  let h = esc(c.country || end);
+  if (c.countryHow && !end) h += small('From ' + esc(c.countryHow) + '. Only a web address ending (like .co.uk) hides copies, so this one always shows.');
+  else if (end) h += small('From the web address ending.');
+  if (!soc && end) {
+    if (pursued) h += `<br><span class="tag ok">We can pursue this site</span> <span class="muted" style="font-size:13px">${esc(base)} always shows, even though ${esc(end)} is not on your Showing list.</span> <button class="btn ghost sm" data-act="unpursue" data-v="${esc(base)}">Stop pursuing</button>`;
+    else if (FCD.countries.includes(end)) h += ` <button class="btn ghost sm" data-act="hidecountry" data-v="${esc(end)}">Stop showing this country</button>`;
+    else h += `<br><button class="btn ghost sm" data-act="pursuesite" data-v="${esc(base)}" title="For a foreign site with a US company you can go after. Its copies always show.">We can pursue this site</button> <button class="btn ghost sm" data-act="showcountry" data-v="${esc(end)}">Show this country</button>`;
+  }
+  return `<dt>Country</dt><dd>${h}</dd>`;
+}
+const ctryHides = c => isSoc(c) ? '' : FC.countryHides(c.site, FCD.countries, FCD.pursue);
+const countryOut = c => c.status !== 'stolen' && !!ctryHides(c);
 // A Stolen copy from a country you don't show gets a grey country tag, so you can see why it is there.
-const ctryTag = c => c.status === 'stolen' && c.country && !isSoc(c) && !FCD.countries.includes(c.country) ? `<span class="tag grey ctrytag" title="This country is not on your Showing list. Stolen copies always show.">${esc(c.country)}</span>` : '';
+const ctryTag = c => { const ct = c.status === 'stolen' && ctryHides(c); return ct ? `<span class="tag grey ctrytag" title="This country is not on your Showing list. Stolen copies always show.">${esc(ct)}</span>` : ''; };
 // 4.24: new copies on spam blogs stay out of every list (and One at a time) until you show them.
 const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
 const visible = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
@@ -919,7 +937,7 @@ async function drawer(list) {
       ${c.bad ? `<dt>Known bad site</dt><dd><b style="color:var(--bad)">${esc(c.bad.label)}</b><br><span class="muted" style="font-size:13px">${esc(c.bad.why)}</span></dd>` : ''}
       ${typeof PP_POP !== 'undefined' && c.pop != null ? `<dt>How popular</dt><dd>${esc(PP_POP.tier(c.pop).label)}${c.pop ? ` <span class="muted">· number ${c.pop.toLocaleString()} in the world</span>` : ''}<br><span class="muted" style="font-size:13px">${c.pop ? 'From the Tranco list of the 1 million most visited websites.' : 'Not in the Tranco list of the 1 million most visited websites.'}</span></dd>` : typeof PP_POP !== 'undefined' && PP_POP.platform(c.site) ? `<dt>How popular</dt><dd>On a big shared platform<br><span class="muted" style="font-size:13px">The platform is huge, but this page belongs to one user or seller, so no rank is shown.</span></dd>` : ''}
       <dt>Site check</dt><dd>${RISK[c.risk.level][0]}${c.risk.why.length ? `<br><span class="muted" style="font-size:13px">${esc(c.risk.why.join(' · '))}</span>` : ''}</dd>
-      ${c.country ? `<dt>Country</dt><dd>${esc(c.country)}${c.countryHow ? `<br><span class="muted" style="font-size:13px">From ${esc(c.countryHow)}</span>` : ''}${isSoc(c) ? '' : FCD.countries.includes(c.country) ? ` <button class="btn ghost sm" data-act="hidecountry" data-v="${esc(c.country)}">Stop showing this country</button>` : ` <button class="btn ghost sm" data-act="showcountry" data-v="${esc(c.country)}">Show this country</button>`}</dd>` : ''}
+      ${countryRow(c)}
     </dl>
     <details class="hidebox" id="okbox"><summary><b>Is this site allowed to use the photo?</b> <span class="muted" style="font-size:13px">Approve it</span></summary>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
@@ -1330,7 +1348,9 @@ V.found = async () => {
   const shownOn = [...(state.fWhen !== 'any' ? [['fWhen', 'Found ' + WHEN[state.fWhen][0].toLowerCase()]] : []), ...(state.fMatch !== 'any' ? [['fMatch', state.fMatch[0].toUpperCase() + state.fMatch.slice(1) + ' match']] : []), ...(state.fFresh ? [['fFresh', 'Published in the last 3 months']] : []), ...active];
   const live = all.filter(c => c.status !== 'removed');
   const countryList = [...new Set([...everything.map(c => c.country).filter(Boolean), ...Object.values(FC.COUNTRY)])].filter(c => !FCD.countries.includes(c)).sort();
-  const outList = [...new Set(everything.filter(c => countryOut(c) && c.status !== 'removed').map(c => c.country))];
+  const outList = [...new Set(everything.filter(c => countryOut(c) && c.status !== 'removed').map(ctryHides))];
+  // Sites kept out by their country ending, most copies first, so one press says "We can pursue this site".
+  const outSites = (() => { const m = new Map(); for (const c of everything) if (c.status !== 'removed' && !siteHidden(c) && countryOut(c)) { const b = FC.pursueKey(c.site); m.set(b, (m.get(b) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); })();
   const recent = state.recentHides.filter(h => RS_LISTS.hidden.includes(h));
   const nNew = live.filter(c => c.status === 'new').length;
   const bigTabs = `<div class="bigtabs" role="tablist" aria-label="Websites or social media">${[['web', 'Websites', nWeb], ['social', 'Social media', nSoc]].map(([k, l, n]) => `<button role="tab" aria-selected="${state.fTab === k}" class="${state.fTab === k ? 'on' : ''}" data-act="ftab" data-v="${k}">${l} <span class="n num">${n}</span></button>`).join('')}</div>`;
@@ -1398,7 +1418,7 @@ V.found = async () => {
     </div>
     ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
       return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
-    ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites whose country is not known)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
+    ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites without a country ending, like .com)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
     ${!social && state.fFilter !== 'Set aside' ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
     ${social ? acctFilterLine(dd, all.filter(c => passStatus(c) && passMainNoAcct(c))) : ''}
@@ -1427,10 +1447,16 @@ V.found = async () => {
       </section></details>
       <div class="countries">
         <span style="font-weight:600">Countries</span>
-        <span class="faint">Showing</span>${FCD.countries.map(c => `<button class="chip on" style="cursor:pointer" data-act="hidecountry" data-v="${esc(c)}" title="Stop showing copies from ${esc(c)}">${esc(c)} <span aria-hidden="true">✕</span></button>`).join('')}<span class="faint" title="Most sites (.com, .net, .org) don't say their country, so they always show.">+ country not known</span>
+        <span class="faint">Showing</span>${FCD.countries.map(c => `<button class="chip on" style="cursor:pointer" data-act="hidecountry" data-v="${esc(c)}" title="Stop showing copies from ${esc(c)}">${esc(c)} <span aria-hidden="true">✕</span></button>`).join('')}<span class="faint" title="Only a country web address ending (.au, .co.uk, .de ...) hides a copy. Sites ending in .com, .net, .org and the like always show.">+ sites without a country ending (.com, .net ...)</span>
         <select aria-label="Show another country" data-act="showcountrysel" class="chip" style="cursor:pointer;min-height:28px"><option value="">＋ Show a country</option>${[...outList.sort(), ...countryList.filter(c => !outList.includes(c))].map(c => `<option value="${esc(c)}">${esc(c)}${outList.includes(c) ? ' (has copies)' : ''}</option>`).join('')}</select>
         ${hiddenN ? `<span class="faint">${plural(hiddenN, 'copy', 'copies')} from other countries not shown</span>` : ''}
         <a href="#hidden" style="font-weight:600;margin-left:auto">All hidden sites ›</a>
+      </div>
+      <div class="countries pursue">
+        <span style="font-weight:600" title="Foreign sites with a US company you can go after. Their copies always show, whatever their country ending.">We can pursue</span>
+        ${FCD.pursue.map(b => `<button class="chip on" style="cursor:pointer" data-act="unpursue" data-v="${esc(b)}" title="Stop pursuing ${esc(b)}: its copies follow the country rule again">${esc(b)} <span aria-hidden="true">✕</span></button>`).join('') || '<span class="faint">No sites yet</span>'}
+        <input id="pursueIn" type="text" class="chip" style="min-height:28px;min-width:180px" placeholder="dailymail.co.uk" aria-label="Site you can pursue"><button class="btn ghost sm" data-act="pursueadd">Add site</button>
+        ${outSites.length ? `<span class="faint">Hidden by country:</span>${outSites.slice(0, 8).map(([b, n]) => `<button class="chip" style="cursor:pointer" data-act="pursuesite" data-v="${esc(b)}" title="We can pursue ${esc(b)}: show its ${n} ${n === 1 ? 'copy' : 'copies'}">${esc(b)} <span class="num faint">${n}</span> ＋</button>`).join('')}` : ''}
       </div></div>` : ''}
     ${shownOn.length ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter === 'Not finished' ? 'to send to legal' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
     ${recent.length ? `<div class="row activebar">
@@ -2147,7 +2173,7 @@ Object.assign(ACTS, {
     const list = await FC.shownCountries();
     if (!list.includes(v)) await FC.setShownCountries([...list, v]);
     HIST.push({ label: v + ' shown', undo: async () => FC.setShownCountries((await FC.shownCountries()).filter(x => x !== v)) });
-    dropFC(); toastUndo('Copies on sites from ' + v + ' show now.'); render(true);
+    dropFC(); state.fz = null; toastUndo('Copies on sites from ' + v + ' show now.'); render(true);   // a filter change: show every copy it lets in
   },
   putback: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' put back'); toastUndo('Put back as new.'); render(true); await saved; },
   changeans: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' answer cleared'); toastUndo('Answer cleared. Choose a new one.'); render(true); await saved; },
@@ -2253,6 +2279,20 @@ Object.assign(ACTS, {
   fsel: (v, el) => { state[v] = el.value; state.more = 250; render(true); },
   fshop: (v, el) => { state.fShop = el.checked; render(true); },
   showcountrysel: (v, el) => el.value && ACTS.showcountry(el.value),
+  // 2026-12-03: "We can pursue this site" (a foreign site with a US company): its copies always show.
+  pursuesite: async v => {
+    const b = FC.pursueKey(v); if (!b) { toast('Type a site, like dailymail.co.uk'); return; }
+    const list = await FC.pursueSites();
+    if (!list.includes(b)) await FC.setPursueSites([...list, b]);
+    HIST.push({ label: b + ' can be pursued', undo: async () => FC.setPursueSites((await FC.pursueSites()).filter(x => x !== b)) });
+    dropFC(); state.fz = null; toastUndo(b + ' always shows now, whatever its country.'); render(true);
+  },
+  unpursue: async v => {
+    await FC.setPursueSites((await FC.pursueSites()).filter(x => x !== v));
+    HIST.push({ label: v + ' no longer pursued', undo: async () => FC.setPursueSites([...(await FC.pursueSites()), v]) });
+    dropFC(); toastUndo(v + ' follows the country rule again.'); render(true);
+  },
+  pursueadd: () => { const el = document.getElementById('pursueIn'); return ACTS.pursuesite(el ? el.value : ''); },
   gowner: v => { state.ownerSel = v; location.hash = 'owners'; },
   gowho: v => { const c = FCD.copies.find(x => x.id === v); if (c) { state.who = { site: c.site, url: c.url, copy: c.id }; location.hash = 'who'; } },
   fcsv: async () => {
@@ -2547,6 +2587,7 @@ Object.assign(ACTS, {
 
 // Keyboard: answers in the details panel and on Review.
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'pursueIn') { e.preventDefault(); ACTS.pursueadd(); return; }
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (document.querySelector('dialog[open]')) return;
   const r = route();
