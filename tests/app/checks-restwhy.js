@@ -35,6 +35,20 @@ ok(/google: 'robotNews'/.test(NEWS) && /PP_STATS\.pause\('google', 'robot'/.test
 // Google robot check in the Lens tab: only Google's real /sorry page or captcha box.
 ok(/form\[action\*="\/sorry\/"\]/.test(RS) && !/form\[action\*="sorry"\]/.test(RS), 'Lens robot check needs the real /sorry/ form');
 
+// The rest log (Ben: "add more details and stats"): what PageProof saw each time.
+const ST = X('pp-stats.js'), REP = X('pp-report.js'), HL = X('ui/fc-health.js');
+ok(/async function restLog\(/.test(ST) && /ppRestLog: list\.slice\(-20\)/.test(ST), 'the last 20 rests are kept');
+ok((RS.match(/type: 'rsCaptcha', seen: robotSeen\(\)/g) || []).length === 4, 'every Lens robot check sends what the page looked like');
+ok(/rsCaptcha'\) \{ if \(!t\.captcha\) PP_STATS\.restLog\(/.test(RV) && /rsLimited'\) \{[^\n]*PP_STATS\.restLog\(/.test(RV), 'robot checks and blank pages are logged');
+ok(/restLog\(\{ src: eng, why: 'robot', where: 'credit'/.test(W) && /restLog\(\{ src: 'google', why: 'robot', where: 'news'/.test(NEWS), 'Credit search and Breaking News robot checks are logged');
+ok(/Why search sites rested/.test(REP) && /rests: m\.rests/.test(REP) && /Why search sites rested/.test(HL), 'the stats file and Copy details for support list them');
+{
+  const s2 = ST.slice(ST.indexOf('  function restLine('), ST.indexOf('  return { restLog'));
+  const bx = {}; vm.runInNewContext(s2 + '\nthis.f = restLine;', bx);
+  const line = bx.f({ at: Date.now(), src: 'google', why: 'robot', where: 'news', how: 'page', sorry: true, path: '/sorry/index', top: 'Our systems have detected unusual traffic' });
+  ok(/google · robot check \(Google \/sorry\/ page\) · in Breaking News · \/sorry\/index · "Our systems/.test(line), 'a rest log line reads plainly: ' + line);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();

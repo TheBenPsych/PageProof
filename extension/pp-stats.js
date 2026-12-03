@@ -173,5 +173,22 @@ const PP_STATS = (() => {
     }
   } catch (e) { /* none */ }
   try { addEventListener('pagehide', () => { flush(); }); addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); } catch (e) { /* worker */ }
-  return { add, time, max, site, siteName, minute, ran, pause, speedNow, _pz: () => pz, flush, all, sum, usual, avg, dayKey, setMeta, B, _buf: () => buf };
+  // 4.125 (Ben, 2026-12-03): the last 20 times a search site was rested, with what PageProof saw
+  // (the page address path and its first words, never a photo or client), so a wrong "robot
+  // check" can be told from a real one. Shown in Copy details for support and the stats file.
+  async function restLog(e) {
+    if (!e || !api || !api.storage) return;
+    try {
+      const list = (await api.storage.local.get('ppRestLog')).ppRestLog || [];
+      list.push({ at: Date.now(), ...e, top: String(e.top || '').replace(/\s+/g, ' ').slice(0, 140) });
+      await api.storage.local.set({ ppRestLog: list.slice(-20) });
+    } catch (err) { /* only for support */ }
+  }
+  // One line of the rest log in plain words.
+  function restLine(r) {
+    const WHERE = { keep: 'Keep searching', fifty: 'Daily batch', new: 'a search you started', credit: 'Credit search', news: 'Breaking News' };
+    const how = r.why === 'blank' ? 'blank page' + (r.again ? ' (still blank on a second look)' : '') : 'robot check' + (r.sorry ? ' (Google /sorry/ page)' : r.how === 'words' ? ' (robot words, no results)' : r.form || r.box ? ' (captcha box)' : '');
+    return new Date(r.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + (r.src || '?') + ' · ' + how + ' · in ' + (WHERE[r.where] || r.where || '?') + (r.path ? ' · ' + r.path : '') + (r.top ? ' · "' + r.top + '"' : '');
+  }
+  return { restLog, restLine, add, time, max, site, siteName, minute, ran, pause, speedNow, _pz: () => pz, flush, all, sum, usual, avg, dayKey, setMeta, B, _buf: () => buf };
 })();

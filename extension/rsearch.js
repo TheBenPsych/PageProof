@@ -38,6 +38,10 @@
     return !!document.querySelector('#b_captcha, iframe[src*="challenges.cloudflare"], iframe[src*="captcha"]') || /verify you are a human|one last step|solve the challenge/.test(t);
   }
 
+  // 4.125: what the robot page looked like, for the rest log (address path and first words only).
+  const robotSeen = () => ({ path: location.pathname, top: document.body ? clean(document.body.innerText).slice(0, 140) : '', sorry: location.pathname.startsWith('/sorry'),
+    form: !!document.querySelector('#captcha-form, form[action*="/sorry/"]'), box: !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="captcha"], iframe[src*="challenges.cloudflare"]') });
+
   // 4.106 (Ben, 2026-12-02): when Google limits an internet connection it often does not ask
   // "are you a robot". It sends its normal results page with the results list left empty (or a
   // page with only a "Continue" button). Lens's "Visual matches" lists look-alike pictures for
@@ -403,7 +407,7 @@
 
   async function readResults() {
     await settle();
-    if (robotCheck()) return send({ type: 'rsCaptcha' });
+    if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
     let links = engine === 'yandex' ? yandexLinks() : engine === 'bing' ? bingLinks() : [];
     if (engine === 'google') {
       const u = new URL(location.href);
@@ -427,7 +431,7 @@
     // results came in. Only a page that is still blank counts as Google limiting.
     if (diag && googleBlank()) {
       await sleep(5000); eager(); window.scrollTo(0, document.body.scrollHeight); await sleep(1500); window.scrollTo(0, 0);
-      if (robotCheck()) return send({ type: 'rsCaptcha' });
+      if (robotCheck()) return send({ type: 'rsCaptcha', seen: robotSeen() });
       links = await googleLinks(false);
       if (!links.length) { diag = googleDiag(); if (googleBlank()) return send({ type: 'rsLimited', diag: { ...diag, again: true } }); }
       else diag = null;
@@ -534,13 +538,13 @@
     if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
     brand();
     await sleep(800);
-    if (robotCheck()) { send({ type: 'rsCaptcha' }); return; }
+    if (robotCheck()) { send({ type: 'rsCaptcha', seen: robotSeen() }); return; }
     try {
       if (hi.stage === 'upload') { await upload(hi.pic); }
       // Pages that change without reloading (Yandex, Bing): keep checking the address.
       const until = Date.now() + 40000;
       while (Date.now() < until) {
-        if (robotCheck()) { send({ type: 'rsCaptcha' }); return; }
+        if (robotCheck()) { send({ type: 'rsCaptcha', seen: robotSeen() }); return; }
         const step = await onResultsPage();
         if (step === 'moved') return;
         if (step === 'read') { await readResults(); return; }

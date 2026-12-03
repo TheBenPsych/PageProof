@@ -32,7 +32,7 @@ const code = 'const engine = "google";\n' + piece('  const OWN =', '\n', 0) + '\
   await browser.close();
   // Wiring: the tab reports it, the search page rests Google and never counts it as empty.
   ok(/if \(diag && googleBlank\(\)\) \{[\s\S]{0,400}?if \(googleBlank\(\)\) return send\(\{ type: 'rsLimited'/.test(SRC), 'readResults sends rsLimited for a Google page that is still blank on a second look');
-  ok(/msg\.type === 'rsLimited'\) \{ saveDiag\(t\.engine, 'blank', msg\.diag\); onLimited\(t\); \}/.test(RV), 'the search page handles rsLimited');
+  ok(/msg\.type === 'rsLimited'\) \{ saveDiag\(t\.engine, 'blank', msg\.diag\);[^\n]*onLimited\(t\); \}/.test(RV), 'the search page handles rsLimited');
   const on = RV.slice(RV.indexOf('async function onLimited'), RV.indexOf('function captchaCleared'));
   ok(/finishTask\(t, 'skip'/.test(on) && !/finishTask\(t, 'done'/.test(on), 'a blank page finishes as skipped (not done), so it is not "nothing found"');
   ok(/fcRest/.test(on) && /fcRobotAt/.test(on) && /fcRestWhy/.test(on), 'Google rests and the speed ladder steps down');

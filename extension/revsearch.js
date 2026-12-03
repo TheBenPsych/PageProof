@@ -445,8 +445,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (msg.type === 'rsStage') { t.stage = msg.stage; if (msg.more) t.deadline = Date.now() + TASK_TIMEOUT; }
-  else if (msg.type === 'rsCaptcha') onCaptcha(t);
-  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); onLimited(t); }
+  else if (msg.type === 'rsCaptcha') { if (!t.captcha) PP_STATS.restLog({ src: t.engine, why: 'robot', where: job.kind, ...(msg.seen || {}) }); onCaptcha(t); }
+  else if (msg.type === 'rsLimited') { saveDiag(t.engine, 'blank', msg.diag); PP_STATS.restLog({ src: t.engine, why: 'blank', where: job.kind, path: (msg.diag || {}).path, top: (msg.diag || {}).top, links: (msg.diag || {}).links, again: !!(msg.diag || {}).again }); onLimited(t); }
   else if (msg.type === 'rsResults') onResults(t, msg);
   else if (msg.type === 'rsFail') finishTask(t, 'fail', msg.why || 'Something went wrong on the page');
   return false;

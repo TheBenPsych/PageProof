@@ -162,7 +162,7 @@ const PP_WATCH = (() => {
       } catch (e) { /* read what is there */ }
     }
     const body = (document.body ? document.body.innerText : '').slice(0, 4000);
-    if (/\/sorry\/|\/challenge/.test(location.pathname) || document.querySelector('form#captcha-form, #recaptcha, iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare"], #b_captcha')) return { robot: true, how: 'page' };
+    if (/\/sorry\/|\/challenge/.test(location.pathname) || document.querySelector('form#captcha-form, #recaptcha, iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare"], #b_captcha')) return { robot: true, how: 'page', path: location.pathname, top: body.slice(0, 140) };
     // 4.125: robot words in the page text only count when the page has no results at all. A news
     // result that talks about "captcha" or "unusual traffic" is a result, not a robot check.
     const robotWords = /unusual traffic|not a robot|captcha|verify you are (a )?human/i.test(body);
@@ -186,7 +186,7 @@ const PP_WATCH = (() => {
     };
     if (eng === 'bing') for (const a of document.querySelectorAll('#b_results li.b_algo h2 a, li.b_algo h2 a')) { push(unwrap(a.href), a.textContent); if (out.length >= 20) break; }
     else for (const h of document.querySelectorAll('#search a h3, #rso a h3, a h3')) { const a = h.closest('a'); push(a && unwrap(a.href), h.textContent); if (out.length >= 20) break; }
-    if (!out.length && robotWords) return { robot: true, how: 'words' };
+    if (!out.length && robotWords) return { robot: true, how: 'words', path: location.pathname, top: body.slice(0, 140) };
     return { links: out };
   }
   async function engineResting(eng) {
@@ -229,7 +229,7 @@ const PP_WATCH = (() => {
       const res = await readEngine(eng, w.words, first);
       if (typeof PP_STATS !== 'undefined') PP_STATS.ran(eng);
       if (!res) { unread++; stat('credit.fail.' + eng); continue; }
-      if (res.robot) { robots++; await restEngine(eng); continue; }
+      if (res.robot) { robots++; if (typeof PP_STATS !== 'undefined' && PP_STATS.restLog) PP_STATS.restLog({ src: eng, why: 'robot', where: 'credit', how: res.how, path: res.path, top: res.top }); await restEngine(eng); continue; }
       per[eng] = (res.links || []).length;
       stat('credit.search.' + eng); stat('credit.links.' + eng, per[eng]);
       for (const l of res.links || []) {

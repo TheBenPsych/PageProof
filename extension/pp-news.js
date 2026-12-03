@@ -203,7 +203,7 @@ const PP_NEWS = (() => {
       if (!res) return { why: 'Google could not be read', links };
       if (res.robot) {
         rest.google = Date.now() + 3600000; stat('bn.google.robot'); stat('bn.google.robot.' + (res.how || 'page'));
-        if (typeof PP_STATS !== 'undefined') PP_STATS.pause('google', 'robot', { ms: 3600000, job: 'news-' + (res.how || 'page') });
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: 3600000, job: 'news-' + (res.how || 'page') }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top }); }
         const w = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
         await api.storage.local.set({ fcRest: rest, fcRestWhy: { ...(w.fcRestWhy || {}), google: 'robotNews' }, fcRestAt: { ...(w.fcRestAt || {}), google: Date.now() } });
         return { robot: true, links };
