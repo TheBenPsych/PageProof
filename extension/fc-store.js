@@ -304,7 +304,7 @@ const FC = (() => {
   const touch = what => api.storage.local.set({ fcChanged: { what, at: Date.now() } }).catch(() => {});
 
   // ---------------------------------------------------------------- settings
-  const KEEP_DEFAULT = { on: false, pace: 'Steady', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40 };
+  const KEEP_DEFAULT = { on: false, pace: 'Steady', hours: 'work', from: 8, to: 18, weekdays: true, fiftyTime: '09:00', fiftyAuto: false, perDay: 50, firstShare: 3, fiftyWhich: 'next', ladder: true, ladderTop: 40, bigFrom: 100, softRest: true };
   const PACE = { Gentle: 10, Steady: 5, Faster: 2 };      // minutes between photos
   // Speed ladder (pick): on Faster, Keep searching climbs one step after every calm hour
   // (no "are you a robot" check on that lane's sites): one photo every 2 minutes, then 90, 60,
@@ -339,7 +339,7 @@ const FC = (() => {
     if (changed) await api.storage.local.set({ fcLadder: L });
     return { g: L.g, f: L.f, top, gSec: LADDER[L.g.step], fSec: LADDER[L.f.step] };
   }
-  async function keep() { return { ...KEEP_DEFAULT, ...((await api.storage.local.get('fcKeep')).fcKeep || {}) }; }
+  async function keep() { const k = { ...KEEP_DEFAULT, ...((await api.storage.local.get('fcKeep')).fcKeep || {}) }; KEEP_LAST = k; return k; }
   // Inside the hours picked on Keep searching (8 AM to 6 PM on weekdays unless changed).
   function inHours(k, d = new Date()) {
     if (k.hours === 'all') return true;
@@ -1463,6 +1463,14 @@ const FC = (() => {
     const c = await previewCanvas(pv);
     return c ? lookOfBitmap(c) : null;
   }
+  // One read of the first 64 KB: the look, the preview's brightness and sharpness, and the file
+  // info (Smart big shoots).
+  async function previewRead(file) {
+    const buf = await file.slice(0, LIB_READ).arrayBuffer();
+    const info = fileInfo(buf), pv = exifPreview(buf);
+    const c = pv ? await previewCanvas(pv) : null;
+    return { info, look: c ? lookOfBitmap(c) : null, q: c ? previewQuality(c) : null };
+  }
   // A look with too few or too many light-to-dark steps (a plain sky, a dark stage) matches far
   // too much to be trusted on its own.
   function plainLook(look) {
@@ -1480,9 +1488,12 @@ const FC = (() => {
     for (const p of all) {
       if (p.gone) continue;
       total++;
-      if (p.look && p.lookV === LOOK_V) have++;
-      else if (p.lookTry) none++;
-      else if (IMAGE.test(p.name || p.rel || '') && /\.jpe?g$/i.test(p.name || p.rel || '')) list.push({ id: p.id, o: p.order || 0 });
+      const jpg = /\.jpe?g$/i.test(p.name || p.rel || '');
+      // Big shoots: photos fingerprinted before 4.125 are read once more for their file info.
+      const needInfo = jpg && p.infoV !== INFO_V && p.lookTry !== 'unreadable';
+      if (p.look && p.lookV === LOOK_V) { have++; if (needInfo) list.push({ id: p.id, o: p.order || 0 }); }
+      else if (p.lookTry) { none++; if (needInfo) list.push({ id: p.id, o: p.order || 0 }); }
+      else if (IMAGE.test(p.name || p.rel || '') && jpg) list.push({ id: p.id, o: p.order || 0 });
       else none++;
     }
     list.sort((a, b) => b.o - a.o);
@@ -1499,12 +1510,15 @@ const FC = (() => {
     const put = [];
     for (const id of ids) {
       const p = await DB.get('photos', id);
-      if (!p || (p.look && p.lookV === LOOK_V) || p.lookTry || p.gone) continue;
+      const hasLook = p && ((p.look && p.lookV === LOOK_V) || p.lookTry);
+      if (!p || p.gone || (hasLook && (p.infoV === INFO_V || p.lookTry === 'unreadable'))) continue;
       const t0 = Date.now();
       try {
         const file = await driveLate(fileFor1(p), 8000, 'reading a photo preview');
-        const look = await driveLate(previewLook(file), 8000, 'reading a photo preview');
-        if (look) { p.look = look; p.lookV = LOOK_V; p.lookFrom = 'preview'; done++; } else { p.lookTry = 'nothumb'; none++; }
+        const r = await driveLate(previewRead(file), 8000, 'reading a photo preview');
+        p.info = r.info; p.infoV = INFO_V;
+        if (r.q) { p.lum = r.q.lum; p.sharp = r.q.sharp; }
+        if (!hasLook) { if (r.look) { p.look = r.look; p.lookV = LOOK_V; p.lookFrom = 'preview'; done++; } else { p.lookTry = 'nothumb'; none++; } }
         put.push(p);
       } catch (e) {
         if (e && e.name === 'TimeoutError') { slow = true; todo.list.unshift(id); break; }
@@ -1601,6 +1615,10 @@ const FC = (() => {
     // Stopped by hand ("Stop searching this photo", the team lead 4.52): never searched by Keep searching or
     // Daily batch until someone turns it back on. Its copies found so far stay.
     if (p.stopped) return { tier: 7, due: false, stopped: true };
+    // Smart big shoots: a resting frame has no search of its own (a quick look once a year).
+    if (resting(p, client)) return { tier: 7, due: false, resting: true, yearly: ageDays(p.lastSearched > (p.quickAt || '') ? p.lastSearched : p.quickAt) > 365 };
+    // A woken shoot or set (Wake this shoot, or a copy found for one of its frames): every frame once.
+    if (p.woke && p.woke > (p.lastSearched || '')) return { tier: 0, due: true, hot: true };
     // Breaking News (2026-12-02): a news photo saved from Copies found › Breaking News with
     // "Search these photos for copies first" goes next once it is in Drive, before its first search.
     if (!p.lastSearched && BN_SOON.has(String(p.name || '').toLowerCase())) return { tier: 0, due: true, fresh: true, bn: true };
@@ -1621,14 +1639,14 @@ const FC = (() => {
     }
     const quiet = p.empty >= 10 ? 90 : p.empty >= 5 ? 30 : 0;
     if (quiet && !p.flag) return { tier: 6, due: since > quiet, quiet: true };
-    if ((p.flag === 'pop' || p.stolen > 0) && since > 7) return { tier: 3, due: true };
+    if ((p.flag === 'pop' || p.stolen > 0 || p.published) && since > 7) return { tier: 3, due: true };
     const age = monthsOld(p);
     const every = age <= 3 ? 30 : age <= 12 ? 180 : 365;
     const due = !p.lastSearched || since > every;
     if (client && client.priority) return { tier: 1, due: due || (since > 7 && age <= 3) };
     return { tier: age <= 3 ? 2 : 4, due };
   }
-  let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set(), BN_SOON = new Set();
+  let QUEUE = null, QUEUE_AT = 0, FIRST = [], QUICKED = new Set(), BN_SOON = new Set(), REST_Q = [], REST_TURN = 0;
   // quiet = only this page's list (a photo was just searched: the Keep searching window skips it
   // anyway). Otherwise every page rebuilds its list (flags, clients or folders changed).
   function queueDirty(quiet) { QUEUE = null; if (!quiet) api.storage.local.set({ fcQueueDirty: Date.now() }).catch(() => {}); }
@@ -1642,7 +1660,8 @@ const FC = (() => {
     try { BN_SOON = new Set(Object.keys((await api.storage.local.get('bnSoon')).bnSoon || {})); } catch (e) { /* none */ }
     const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
     const photos = await DB.all('photos');
-    const out = [], fresh = new Map(), waitBurst = [], quicked = new Set();
+    const out = [], fresh = new Map(), waitBurst = [], quicked = new Set(), restQ = [];
+    const k = await keep();
     // Every shoot gets a first look (big batch #1): how many photos of each shoot had a search.
     const shotIn = new Map();
     for (const p of photos) if (!p.gone && searchedOnce(p)) { const k = shootKey(p); shotIn.set(k, (shotIn.get(k) || 0) + 1); }
@@ -1651,6 +1670,8 @@ const FC = (() => {
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
       if (p.stopped) continue;
+      // Smart big shoots: a resting frame never joins the lines; once a year it gets a quick look.
+      if (resting(p, c, k)) { const pr = plan(p, c); if (pr.yearly && !cantSearch(p)) restQ.push(p.id); continue; }
       // Never searched yet: the "every photo once" line (4.10).
       // 4.42 bursts: a frame that looks almost the same as one already searched (with nothing found)
       // waits until every other photo has had its first search.
@@ -1667,7 +1688,7 @@ const FC = (() => {
     out.sort((a, b) => a.tier - b.tier || (!!a.last - !!b.last) || b.order - a.order || a.last.localeCompare(b.last));
     QUEUE = out; QUEUE_AT = Date.now();
     FIRST = firstLine(fresh, clients, shotIn).concat(waitBurst.sort((a, b) => (b.order || 0) - (a.order || 0)).map(p => p.id));
-    QUICKED = quicked;
+    QUICKED = quicked; REST_Q = restQ;
     // Shoots looked at (big batch #1), for the Progress tab: shoots of searched clients with at
     // least one photo searched once.
     try {
@@ -1762,7 +1783,8 @@ const FC = (() => {
   }
   function firstLine(fresh, clients, shotIn) {
     const turns = names => {
-      const lists = names.map(n => shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn));
+      // Smart big shoots: likely frames (edited, captioned, picked...) go first inside each client.
+      const lists = names.map(n => { const l = shootFirst(fresh.get(n).sort((a, b) => (b.order || 0) - (a.order || 0)), shotIn); return l.filter(p => likelyOf(p).length).concat(l.filter(p => !likelyOf(p).length)); });
       const ps = [];
       for (let i = 0, any = true; any; i++) { any = false; for (const l of lists) if (i < l.length) { ps.push(l[i]); any = true; } }
       return mixLine(ps).map(p => p.id);
@@ -1843,6 +1865,9 @@ const FC = (() => {
       // Google resting or off: ⚑ High priority photos (and "Try again") are not left waiting.
       if (opts.high) for (const q of QUEUE) { if (ids.length >= n || q.tier > 0) break; if (!used.has(q.id)) { ids.push(q.id); used.add(q.id); } }
       for (const id of FIRST) { if (ids.length >= n) break; if (!used.has(id) && !QUICKED.has(id)) { ids.push(id); used.add(id); } }
+      // Smart big shoots safety net: every 4th quick look (once the never-searched are done) goes to
+      // a resting frame whose yearly look is due.
+      if (ids.length < n && REST_Q.length && REST_TURN++ % 4 === 0) for (const id of REST_Q) { if (ids.length >= n) break; if (!used.has(id)) { ids.push(id); used.add(id); } }
       if (ids.length) return (await DB.getMany('photos', ids)).filter(Boolean);
       opts = { ...opts, repeat: true };
     }
@@ -1905,6 +1930,8 @@ const FC = (() => {
       const c = clients.get(p.client);
       if (!c || c.searching !== true) continue;
       if (p.stopped) { first.stopped++; continue; }
+      // Smart big shoots: resting frames are counted apart (they have no search of their own).
+      if (resting(p, c)) { first.rest = (first.rest || 0) + 1; (first.restBy = first.restBy || {})[p.client] = (first.restBy[p.client] || 0) + 1; continue; }
       total++;
       // [searched once (with Google), can be searched, can't, quick look or more (any site)]
       const fc = first.clients[p.client] = first.clients[p.client] || [0, 0, 0, 0];
@@ -1923,7 +1950,7 @@ const FC = (() => {
     COVER = COVER_LAST = { at: Date.now(), v: { groups: g, total, quiet, doubles, first } };
     api.storage.local.set({ fcCoverLast: COVER_LAST }).catch(() => {});
     // A small copy for Home, so Home never has to read every photo.
-    api.storage.local.set({ fcFirst: { at: Date.now(), done: first.done, total: first.total, never: first.never, cant: first.cant, week: first.week, pri: first.pri, clients: first.clients } }).catch(() => {});
+    api.storage.local.set({ fcFirst: { at: Date.now(), done: first.done, total: first.total, never: first.never, cant: first.cant, rest: first.rest || 0, week: first.week, pri: first.pri, clients: first.clients } }).catch(() => {});
     return COVER.v;
   }
   // A client just reached 100% (every photo searched at least once): a note for Home and the
@@ -1941,6 +1968,211 @@ const FC = (() => {
   }
   async function firstNotes() { return (await meta.get('firstNotes')) || []; }
 
+  // ---------------------------------------------------------------- big shoots (Smart big shoots, 2026-12-03)
+  // A client's big shoot (one folder, or one day inside a folder, with bigFrom+ photos) often has
+  // hundreds of near-identical frames, and only about 1 in 500 is ever used. PageProof sorts each
+  // big shoot into look-alike sets (frames a split second apart) and searches one LEAD frame per
+  // set plus every LIKELY frame (edited, captioned, rated, cropped, renamed, in a Selects folder,
+  // published). The other frames REST: no search of their own, only one quick Yandex + Bing look
+  // a year. A copy found for a frame wakes its set. Nothing in Google Drive is ever changed: the
+  // signs are read from the first 64 KB of each photo, the same read as the whole library check.
+  const INFO_V = 1;
+  const BIG_WORDS_LIKELY = ['Selects', 'Picks', 'Edited', 'Final', 'Sent', 'Delivered', 'Published'];
+  const BIG_WORDS_REST = ['Outtakes', 'Rejects', 'Extras', 'Unedited'];
+  const EDIT_APPS = /lightroom|photoshop|capture one|affinity|gimp|snapseed|darktable|luminar|dxo|on1 photo|pixelmator|acdsee|camera raw|capture nx|nx studio|digital photo professional|silkypix|exposure|photolab/i;
+  // Camera-style file names (DSC_4093, IMG_1234, _MG_0042, DSCF1234, P1012345, Z72_1234...).
+  const CAMERA_NAME = /^_?(?:IMG|DSC[FN]?|DSC|MG|DJI|GOPR|GX|PXL|MVIMG|SAM|DCIM|P\d{2,3}|[A-Z]{1,3}\d{1,2}[A-Z]?)[_-]?\d{3,}(?:[_-]\d+)?\.(?:jpe?g)$/i;
+  const EDIT_NAME = /[-_ ](?:edit|edited|final|retouch(?:ed)?)(?:[-_ ]?\d+)?\.jpe?g$/i;
+  // What the photographer did to a photo, from the start of its file (EXIF, XMP and IPTC):
+  // { app, cap, rate, w, h, model }. Missing parts are left out.
+  function fileInfo(buf) {
+    const out = {};
+    try {
+      const v = new DataView(buf), n = v.byteLength;
+      if (n < 12 || v.getUint16(0) !== 0xFFD8) return out;
+      const txt = new TextDecoder('latin1').decode(new Uint8Array(buf));
+      let o = 2;
+      while (o + 4 <= n) {
+        if (v.getUint8(o) !== 0xFF) break;
+        const mk = v.getUint8(o + 1), len = v.getUint16(o + 2);
+        if (mk === 0xDA || mk === 0xD9) break;
+        if (mk === 0xE1 && o + 10 <= n && v.getUint32(o + 4) === 0x45786966) {
+          const t = o + 10, le = v.getUint16(t) === 0x4949;
+          const u16 = a => v.getUint16(a, le), u32 = a => v.getUint32(a, le);
+          const ascii = (e) => { const c = u32(e + 4), at = c <= 4 ? e + 8 : t + u32(e + 8); if (at + c > n) return ''; let s = ''; for (let i = 0; i < c; i++) { const ch = v.getUint8(at + i); if (!ch) break; s += String.fromCharCode(ch); } return s.trim(); };
+          const num = e => u16(e + 2) === 3 ? u16(e + 8) : u32(e + 8);
+          const ifd = (at, fn) => { if (at + 2 > n) return; const k = u16(at); for (let i = 0; i < k; i++) { const e = at + 2 + i * 12; if (e + 12 > n) return; fn(u16(e), e); } };
+          let exif = 0;
+          ifd(t + u32(t + 4), (tag, e) => {
+            if (tag === 0x0131) out.app = ascii(e);
+            else if (tag === 0x0110) out.model = ascii(e);
+            else if (tag === 0x010E) { const d = ascii(e); if (d && d.length > 3 && !/^(OLYMPUS DIGITAL CAMERA|SONY DSC|DCIM|default|untitled)/i.test(d)) out.cap = 1; }
+            else if (tag === 0x4746) { const r = u16(e + 8); if (r > 0 && r <= 5) out.rate = r; }
+            else if (tag === 0x8769) exif = t + u32(e + 8);
+          });
+          if (exif) ifd(exif, (tag, e) => { if (tag === 0xA002) out.w = num(e); else if (tag === 0xA003) out.h = num(e); });
+        }
+        o += 2 + len;
+      }
+      // XMP (Lightroom, Photo Mechanic, Bridge...)
+      const x = txt.indexOf('http://ns.adobe.com/xap/1.0/');
+      if (x >= 0) {
+        const s = txt.slice(x, x + 60000);
+        const r = /xmp:Rating(?:="|>)\s*(-?\d)/.exec(s); if (r && +r[1] > 0) out.rate = Math.max(out.rate || 0, +r[1]);
+        const tool = /xmp:CreatorTool(?:="|>)([^"<]+)/.exec(s); if (tool && !out.app) out.app = tool[1].trim();
+        if (/photoshop:History|crs:HasCrop="True"/.test(s) && !out.app) out.app = 'Adobe Camera Raw';
+        if (/crs:HasCrop="True"/.test(s)) out.crop = 1;
+        const d = /<dc:description>[\s\S]*?<rdf:li[^>]*>([^<]{4,})<\/rdf:li>/.exec(s), hl = /photoshop:Headline(?:="|>)([^"<]{4,})/.exec(s);
+        if (d || hl) out.cap = 1;
+      }
+      // IPTC caption (2:120) or headline (2:105)
+      for (const tag of ['\x1C\x02\x78', '\x1C\x02\x69']) { const i = txt.indexOf(tag); if (i >= 0 && i + 5 < txt.length && ((txt.charCodeAt(i + 3) << 8) | txt.charCodeAt(i + 4)) > 3) out.cap = 1; }
+    } catch (e) { /* what was read stays */ }
+    return out;
+  }
+  // Brightness (0-255) and sharpness of the camera's small preview, for "blurry, very dark or
+  // washed-out frames rest first".
+  function previewQuality(c) {
+    const W = 96, H = Math.max(8, Math.round(96 * c.height / c.width)), s = new OffscreenCanvas(W, H), x = s.getContext('2d');
+    x.drawImage(c, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+    let sum = 0;
+    for (let i = 0; i < W * H; i++) { g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; sum += g[i]; }
+    let lap = 0, m = 0;
+    for (let y = 1; y < H - 1; y++) for (let i = 1; i < W - 1; i++) { const k = y * W + i; lap += Math.abs(4 * g[k] - g[k - 1] - g[k + 1] - g[k - W] - g[k + W]); m++; }
+    return { lum: Math.round(sum / (W * H)), sharp: Math.round((m ? lap / m : 0) * 10) / 10 };
+  }
+  const bigWords = (list, def) => (Array.isArray(list) && list.length ? list : def).map(w => String(w).trim().toLowerCase()).filter(Boolean);
+  // The folder word (if any) in a photo's folder path that says likely or rest.
+  function folderWord(p, words) {
+    const parts = String(p.folder || folderOf(p.id)).toLowerCase().split('/').map(s => s.trim());
+    return words.find(w => parts.some(s => s === w || s.split(/[^a-z0-9]+/).includes(w))) || '';
+  }
+  let KEEP_LAST = null;     // the last Keep searching settings read (plan() can't wait for them)
+  // Why a photo is likely to be used (short words), or [] when nothing says so.
+  const likelyOf = p => [...(p.likelyWhy || []), ...(p.published ? ['Published'] : []), ...(p.likelyHand ? ['Marked likely by you'] : [])];
+  // Resting: no search of its own (only a yearly quick look). client.bigShoots: smart (default) |
+  // all (search every frame) | likely (only likely frames in big shoots).
+  function resting(p, client, k = KEEP_LAST || {}) {
+    const mode = (client && client.bigShoots) || 'smart';
+    if (mode === 'all' || p.stopped || p.gone || p.doubleOf) return false;
+    if (p.copies > 0 || p.stolen > 0 || p.flag || p.retry) return false;
+    if (p.likelyHand || p.published || (p.likelyWhy && p.likelyWhy.length)) return false;
+    if (p.woke && p.woke > (p.lastSearched || '')) return false;
+    if (p.hot && p.hot > (p.lastSearched || '')) return false;
+    if (p.restHand) return true;
+    if (p.restWord) return true;
+    if (!p.bigSet) return false;
+    if (mode === 'likely') return true;
+    if (p.soft && k.softRest !== false) return true;
+    return p.bigSet !== p.id;
+  }
+  // Sort every big shoot into look-alike sets, pick lead frames and work out likely frames.
+  // Only photo fields that changed are written. Returns the summary kept for the Progress page.
+  let SORT_P = null;
+  function sortShoots(force) { if (!SORT_P) SORT_P = sortShootsNow(force).finally(() => { SORT_P = null; }); return SORT_P; }
+  async function sortShootsNow(force) {
+    const t0 = Date.now();
+    const k = await keep();
+    const bigFrom = [50, 100, 200].includes(+k.bigFrom) ? +k.bigFrom : 100;
+    const wl = bigWords(k.likelyWords, BIG_WORDS_LIKELY), wr = bigWords(k.restWords, BIG_WORDS_REST);
+    const clients = new Map((await DB.all('clients')).map(c => [c.name, c]));
+    const photos = (await DB.all('photos')).filter(p => !p.gone);
+    const shoots = new Map();
+    for (const p of photos) { const key = (p.client || '') + '|' + shootKey(p); if (!shoots.has(key)) shoots.set(key, []); shoots.get(key).push(p); }
+    const put = [], summary = [];
+    const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '']);
+    for (const [key, ps] of shoots) {
+      const before = new Map(ps.map(p => [p.id, sig(p)]));
+      const big = ps.length >= bigFrom;
+      // Signs that only mean something when few frames of the shoot have them.
+      const few = f => { const c = ps.filter(f).length; return c > 0 && c < ps.length / 2; };
+      const camNames = ps.filter(p => CAMERA_NAME.test(p.name || '')).length >= ps.length / 2;
+      const fEdit = few(p => (p.info && p.info.app && EDIT_APPS.test(p.info.app)) || EDIT_NAME.test(p.name || ''));
+      const fCap = few(p => p.info && p.info.cap), fRate = few(p => p.info && p.info.rate);
+      // The camera's full size: the most common size in the shoot.
+      const sizes = new Map(); for (const p of ps) if (p.info && p.info.w && p.info.h) { const s = Math.max(p.info.w, p.info.h); sizes.set(s, (sizes.get(s) || 0) + 1); }
+      const full = [...sizes].sort((a, b) => b[1] - a[1])[0];
+      const sharps = ps.map(p => p.sharp).filter(x => x > 0).sort((a, b) => a - b), midSharp = sharps.length >= 10 ? sharps[sharps.length >> 1] : 0;
+      for (const p of ps) {
+        const why = [];
+        const lw = folderWord(p, wl); if (lw) why.push('Folder: ' + lw.replace(/^./, c => c.toUpperCase()));
+        if (big) {
+          const app = p.info && p.info.app && EDIT_APPS.test(p.info.app) ? p.info.app.replace(/\s*\(.*$/, '').slice(0, 40) : '';
+          if (fEdit && (app || EDIT_NAME.test(p.name || ''))) why.push(app ? 'Edited in ' + app : 'Edited');
+          if (fCap && p.info && p.info.cap) why.push('Caption written');
+          if (fRate && p.info && p.info.rate) why.push('Rated ' + p.info.rate + ' ★');
+          if (full && full[1] >= 5 && p.info && p.info.w && Math.max(p.info.w, p.info.h) < full[0] * 0.95) why.push('Cropped');
+          if (camNames && !CAMERA_NAME.test(p.name || '')) why.push('Renamed');
+        }
+        if (why.length) p.likelyWhy = why; else delete p.likelyWhy;
+        const rw = !lw && folderWord(p, wr); if (rw) p.restWord = rw; else delete p.restWord;
+        if (big && (p.lum != null) && (p.lum < 28 || p.lum > 236 || (midSharp && p.sharp > 0 && p.sharp < midSharp * 0.4))) p.soft = 1; else delete p.soft;
+      }
+      if (big) {
+        // Look-alike sets: in name (shooting) order, a frame joins the set when it looks almost
+        // the same as the frame before AND not too far from the set's first frame.
+        const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+        const sets = []; let cur = null;
+        for (const p of order) {
+          const ok = cur && p.look && cur.last.look && hamming(p.look, cur.last.look) <= ALIKE && hamming(p.look, cur.first.look) <= ALIKE + 6;
+          if (ok) { cur.ps.push(p); cur.last = p; } else { cur = p.look ? { ps: [p], first: p, last: p } : null; sets.push(cur ? cur : { ps: [p] }); }
+        }
+        let leads = 0, likely = 0, rest = 0;
+        for (const s of sets) {
+          // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest
+          // frame that isn't blurry, then the middle frame.
+          const mid = s.ps[s.ps.length >> 1];
+          const lead = s.ps.find(p => p.leadHand) || s.ps.find(p => p.copies > 0) || s.ps.find(p => likelyOf(p).length) ||
+            s.ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
+          for (const p of s.ps) { p.bigSet = lead.id; if (p === lead) p.setN = s.ps.length; else delete p.setN; }
+        }
+        const cl = clients.get(ps[0].client);
+        for (const p of ps) { if (resting(p, cl, k)) rest++; else if (likelyOf(p).length) likely++; else if (p.bigSet === p.id) leads++; }
+        summary.push({ key, client: ps[0].client || '', folder: shootName(ps[0]), n: ps.length, sets: sets.length, leads, likely, rest, mode: (cl && cl.bigShoots) || 'smart' });
+      } else for (const p of ps) { delete p.bigSet; delete p.setN; }
+      for (const p of ps) if (before.get(p.id) !== sig(p)) put.push(p);
+    }
+    if (put.length) { await DB.putMany('photos', put); queueDirty(); }
+    summary.sort((a, b) => b.rest - a.rest);
+    const v = { at: Date.now(), bigFrom, shoots: summary, rest: summary.reduce((a, s) => a + s.rest, 0), leads: summary.reduce((a, s) => a + s.leads, 0), likely: summary.reduce((a, s) => a + s.likely, 0) };
+    await meta.set('bigShoots', v);
+    if (put.length) touch('photos');
+    perf('sortShoots', Date.now() - t0, photos.length);
+    return Object.assign({}, v, { changed: put.length });
+  }
+  // A shoot's name for people: its folder (and day, when the folder has several days).
+  function shootName(p) { const f = String(p.folder || folderOf(p.id)).replace(/\/$/, '').split('/'); const d = dayInName(p.name); const last = f[f.length - 1] || ''; return d && !last.includes(d) ? last + ' · ' + d : last; }
+  // Change one photo's Big shoot marks (by hand). what: likely | rest | lead | clear
+  async function setBig(ids, what) {
+    const ps = (await DB.getMany('photos', ids)).filter(Boolean), was = ps.map(p => JSON.parse(JSON.stringify(p)));
+    for (const p of ps) {
+      if (what === 'likely') { p.likelyHand = 1; delete p.restHand; }
+      else if (what === 'rest') { p.restHand = 1; delete p.likelyHand; delete p.leadHand; }
+      else if (what === 'lead') { p.leadHand = 1; delete p.restHand; if (p.bigSet) for (const o of (await DB.prefix('photos', folderOf(p.id))).filter(o => o.bigSet === p.bigSet && o.leadHand && o.id !== p.id)) { delete o.leadHand; await DB.put('photos', o); } }
+      else { delete p.likelyHand; delete p.restHand; delete p.leadHand; }
+    }
+    await DB.putMany('photos', ps); queueDirty(); touch('photos'); backupSoon(true);
+    await sortShoots(true).catch(() => {});
+    return async () => { await DB.putMany('photos', was); queueDirty(); touch('photos'); await sortShoots(true).catch(() => {}); };
+  }
+  // Wake a whole shoot (every frame searched once) or one look-alike set (lead = its lead id).
+  async function wakeShoot(photoId, lead) {
+    const p = await DB.get('photos', photoId);
+    if (!p) return 0;
+    const k = shootKey(p), at = new Date().toISOString();
+    const ps = (await DB.prefix('photos', folderOf(p.id))).filter(o => !o.gone && o.client === p.client && (lead ? o.bigSet === lead : shootKey(o) === k));
+    for (const o of ps) o.woke = at;
+    await DB.putMany('photos', ps); queueDirty(); touch('photos');
+    return ps.length;
+  }
+  async function setBigMode(client, mode) {
+    const c = await DB.get('clients', client);
+    if (!c) return;
+    if (mode === 'smart') delete c.bigShoots; else c.bigShoots = mode;
+    await DB.put('clients', c); backupSoon(); queueDirty(); touch('clients');
+    await sortShoots(true).catch(() => {});
+  }
   // ---------------------------------------------------------------- photos that could not be searched
   // Kept as a short list (newest first) so the Skipped photos page never has to read every photo.
   const SKIP_WHY = {
@@ -2832,6 +3064,12 @@ const FC = (() => {
     }
     if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick);
     if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); }
+    // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
+    // the frame is Published, searched every 7 days and never rests.
+    if (!p.published && all.some(c => c.status === 'licensed' && /for this client/.test(c.auto || ''))) p.published = now;
+    // A new copy of a frame in a look-alike set wakes the set: each frame gets one search, so the
+    // exact frame that was copied is found.
+    if (fresh > 0 && p.bigSet && !opts.shared) { try { await DB.put('photos', p); const nw = await wakeShoot(p.id, p.bigSet); const me = await DB.get('photos', p.id); if (me && me.woke) p.woke = p.lastSearched && p.lastSearched < me.woke ? p.lastSearched : me.woke; /* this frame was just searched: only the rest of its set goes */ if (nw > 1 && typeof PP_STATS !== 'undefined') PP_STATS.add('keep.bigWake'); } catch (e) { /* the set waits its turn */ } }
     p.copies = all.filter(c => c.status !== 'removed').length;
     p.stolen = all.filter(c => c.status === 'stolen').length;
     if (all.length && pic.thumb && !p.thumb && !p.th) { p.thumb = pic.thumb; const pr = splitPic(p); if (pr) await pics.putMany([pr]); }
@@ -3656,7 +3894,7 @@ const FC = (() => {
     let list = flagsDirty ? null : await meta.get('flagsBackup');
     if (!Array.isArray(list)) {
       flagsDirty = false;
-      list = (await DB.all('photos')).filter(p => p.flag || p.notDouble || p.stopped).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0]);
+      list = (await DB.all('photos')).filter(p => p.flag || p.notDouble || p.stopped || p.likelyHand || p.restHand || p.leadHand).map(p => [p.id, p.flag || '', p.notDouble ? 1 : 0, p.stopped ? 1 : 0, p.likelyHand ? 'l' : p.restHand ? 'r' : p.leadHand ? 'd' : '']);
       await meta.set('flagsBackup', list);
     }
     return list;
@@ -3749,7 +3987,7 @@ const FC = (() => {
     const list = await meta.get('pendingFlags');
     if (list && list.length) {
       const left = [];
-      for (const [id, flag, nd, st] of list) { const p = await DB.get('photos', alias[id] || id); if (p) { p.flag = flag; if (nd) p.notDouble = true; if (st && !p.stopped) p.stopped = new Date().toISOString(); await DB.put('photos', p); } else left.push([id, flag, nd, st]); }
+      for (const [id, flag, nd, st, bg] of list) { const p = await DB.get('photos', alias[id] || id); if (p) { p.flag = flag; if (nd) p.notDouble = true; if (st && !p.stopped) p.stopped = new Date().toISOString(); if (bg === 'l') p.likelyHand = 1; else if (bg === 'r') p.restHand = 1; else if (bg === 'd') p.leadHand = 1; await DB.put('photos', p); } else left.push([id, flag, nd, st, bg]); }
       await meta.set('pendingFlags', left);
       if (left.length !== list.length) backupSoon(true);
     }
@@ -3773,7 +4011,7 @@ const FC = (() => {
     }
   }
 
-  return { stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

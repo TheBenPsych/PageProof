@@ -104,6 +104,8 @@ async function libTick(k) {
     const gentle = !!(use && use.gentle);
     const r = await FC.libStep(gentle ? 5 : 20);
     S.libNext = Date.now() + (r.slow ? 10 * 60000 : !r.left ? 6 * 3600000 : gentle ? 60000 : 20000);
+    // Smart big shoots: sort shoots into look-alike sets with the new looks (every 10 minutes at most).
+    if (Date.now() - (S.sortAt || 0) > (r.done || r.none ? 10 : 60) * 60000) { S.sortAt = Date.now(); await FC.sortShoots().catch(e => console.warn('PageProof big shoots:', e)); }
   } catch (e) { S.libNext = Date.now() + 10 * 60000; console.warn('PageProof whole library check:', e); }
   finally { S.libBusy = false; }
 }

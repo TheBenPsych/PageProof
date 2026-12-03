@@ -136,7 +136,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // picked photos bar, size, sort
   await page.locator('.pcard [data-act="phpick"]').first().check({ force: true }); await wait(600);
   const pb = await page.$$eval('#photoBulk .clcb', b => b.map(x => x.textContent.trim()));
-  ok(pb.join('|') === 'Search now|High priority|Popular|No flag|Stop searching|Search again|Clear', 'ticking a photo shows the floating bar: ' + pb.join(' | '));
+  ok(pb.join('|') === 'Search now|High priority|Popular|No flag|Stop searching|Search again|Mark likely|Rest these|Clear', 'ticking a photo shows the floating bar: ' + pb.join(' | '));
   await page.click('#photoBulk [data-act="phclear"]'); await wait(500);
   await page.selectOption('#photoCmd select[data-act="phsize"]', 's'); await wait(700);
   ok(!!(await page.$('.clgrid.sz-s')), 'the size pick makes the pictures smaller');

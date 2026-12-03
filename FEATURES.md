@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.124.1** (3 Dec 2026).
+Last updated: version **4.125.0** (3 Dec 2026).
 
 ---
 
@@ -174,6 +174,9 @@ Last updated: version **4.124.1** (3 Dec 2026).
 - **Folder-by-folder photo counts.** Open a client on Client folders: every folder with its number of photos, empty and skipped folders, photos that won't open, folders Drive can't open, and files that aren't photos (RAW, .psd, video). Count in Google Drive and compare, Read this client again, Copy the list / Download CSV, and the steps to check it yourself in Windows. (4.121)
 - **Breaking News check-in alert.** A Breaking News client with no link using one of their photos found for over 7 days shows on Home, in the pop-up and on the Clients tab (Last photo found column, check-in card). Checked in starts the 7 days again; days nobody searched are pointed out; a portal export's newest find counts. Days are set on the Past days tab. (4.122)
 - **Breaking News date range.** Search a date range (Breaking News day tab, Last 7 days card, Past days, Home) searches up to 31 days, oldest first, each saved as its own day with its own portal rows; done days are left alone unless ticked; Stop or a Google robot check leaves the rest to do. Days nobody searched don't count toward the check-in alert (the client shows "search those days" instead). (4.123)
+- **Smart big shoots.** Shoots over 100 photos are grouped into look-alike sets; one lead frame searches per set, likely frames always search, the rest rest (one Yandex + Bing look a year). Per-client switch, Mark likely / Rest these / Make lead frame, Wake this shoot. (4.125)
+- **Big shoots card.** Keep searching › Progress counts resting frames apart and shows the days of searching Smart saved. (4.125)
+- **Published frames.** A frame found on the client's own paper is tagged Published and searched every 7 days. (4.125)
 
 ## 5. Review the copies found
 
@@ -630,3 +633,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.123 | 3 Dec | Breaking News date range search (several days at once) |
 | 4.124 | 3 Dec | Works on a Mac: Mac words and keys, Mac Google Drive steps, Mac update file |
 | 4.124.1 | 3 Dec | Fix: Search sites say why they are resting |
+| 4.125 | 3 Dec | Smart big shoots: look-alike sets, lead frames, likely frames, resting frames |
