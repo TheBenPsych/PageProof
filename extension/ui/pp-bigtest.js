@@ -20,7 +20,12 @@ const BTI = (() => {
     chev: s('<path d="m6 3.5 4.5 4.5L6 12.5"/>', 14),
   };
 })();
-const BT_MAX = 3000, BT_JOB = 50;
+const BT_MAX = 3000, BT_JOB = 50, BT_READ = 8, BT_PREP = 3;
+// Runs fn on every item, a few at a time (Drive answers each file slowly, but answers several at once).
+async function btPool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }));
+}
 const BT = { dir: null, handles: null, busy: '', n: 0, of: 0, err: '', open: '', name: '', hide: false, stopAsk: false, polled: 0 };
 
 const PP_BIGTEST = (() => {
@@ -91,14 +96,17 @@ const PP_BIGTEST = (() => {
       for (let i = 0; i < todo.length; i += BT_JOB) {
         if (BT.stopAsk) return false;
         const chunk = todo.slice(i, i + BT_JOB), pics = [];
-        for (const f of chunk) {
-          if (BT.stopAsk) return false;
+        const got = new Array(chunk.length);
+        await btPool(chunk, BT_PREP, async (f, k) => {
+          if (BT.stopAsk) return;
           const h = handles.get(f.id);
-          if (!h) { f.missing = 1; continue; }
-          try { const p = await RS_JOB.prepare(await h.getFile(), { btId: f.id }); if (p.error) f.bad = 1; else { pics.push(p); f.tb = await smallThumb(p.thumb); } }
+          if (!h) { f.missing = 1; return; }
+          try { const p = await RS_JOB.prepare(await h.getFile(), { btId: f.id }); if (p.error) f.bad = 1; else { got[k] = p; f.tb = await smallThumb(p.thumb); } }
           catch (e) { f.bad = 1; }
           onStep && onStep();
-        }
+        });
+        if (BT.stopAsk) return false;
+        pics.push(...got.filter(Boolean));
         if (!pics.length) continue;
         const job = await RS_JOB.create(pics, { kind: 'new' });
         if (!job) throw new Error('No search site is ticked. Tick at least one in Settings › Searching.');
@@ -250,7 +258,7 @@ V.bigtest = async () => {
       body = `${fin ? '' : `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done</b><span>The Smart frames go first, then every other frame. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.</span><div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
         ${await btReportHtml(t)}`;
     } else if (BT.busy) {
-      body = `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.folder, 36)}<div><b>${esc(BT.busy)}: ${BT.n.toLocaleString()} of ${BT.of.toLocaleString()}</b><span>Keep this page open while PageProof reads the photos from Drive. After that it searches in the background.</span><div class="kbarline"><i style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
+      body = `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.folder, 36)}<div><b>${esc(BT.busy)}: ${BT.n.toLocaleString()} of ${BT.of.toLocaleString()}${(r => r ? ' · about ' + btMin((BT.of - BT.n) / r) + ' left' : '')(BT.t0 && BT.n - (BT.n0 || 0) >= 10 ? (BT.n - (BT.n0 || 0)) / (Date.now() - BT.t0) : 0)}</b><span>Keep this page open while PageProof reads the photos from Drive. After that it searches in the background.</span><div class="kbarline"><i style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
     } else {
       body = `<section class="card btrun" id="btRun">${kSq(KC.amber, BTI.folder, 36)}<div><b>This test stopped before all its searches were started</b><span>Pick the same folder again to carry on where it stopped, or delete the test.</span></div><button class="btn kbtn primary" data-act="btresume">${BTI.folder}Pick the folder again</button></section>
         ${t.jobs ? await btReportHtml(t) : ''}`;
@@ -276,16 +284,17 @@ async function btRun(t, handles) {
     if (!t.sorted) {
       BT.busy = 'Reading the photos'; BT.n = 0; BT.of = t.frames.length; render(true);
       let last = 0;
-      for (const f of t.frames) {
-        if (BT.stopAsk) break;
+      BT.t0 = Date.now(); BT.n0 = 0;
+      await btPool(t.frames, BT_READ, async f => {
+        if (BT.stopAsk) return;
         if (!f.read) { const h = handles.get(f.id); try { Object.assign(f, await PP_BIGTEST.readFrame(f.id, await h.getFile())); } catch (e) { f.bad = 1; } f.read = 1; }
         BT.n++; if (Date.now() - last > 700) { last = Date.now(); render(true); }
-      }
+      });
       if (BT.stopAsk) { await PP_BIGTEST.put(t); return; }
       t.sort = await PP_BIGTEST.sortFrames(t.frames); t.sorted = 1;
       await PP_BIGTEST.put(t);
     }
-    BT.busy = 'Getting photos ready to search'; BT.n = t.frames.filter(f => f.job || f.bad).length; BT.of = t.frames.length; render(true);
+    BT.busy = 'Getting photos ready to search'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad).length; BT.of = t.frames.length; BT.t0 = Date.now(); render(true);
     let last = 0;
     const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); render(true); } });
     if (ok) t.state = 'running';
