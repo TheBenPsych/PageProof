@@ -728,20 +728,78 @@ const FC = (() => {
     }
     return '';
   }
+  // 2026-12-03 (Ben: "reg by Neil on 2.3.15"; hard to guess every wording): up to 4 plain words may
+  // sit between the word and the date ("reg by Neil on 2.3.15", "registered w/ CO on 2.3.15",
+  // "reg'd by Neil, 2.3.15", "reg by Neil (2.3.15)"). Words only: a number, a spaced dash or a date
+  // range stops the look, so "reg - 3.28.20-7.9.20" and "reg 1-9708272378" still give no date.
+  // "filed", "submitted", "EDR" and "effective date" count like "reg" (the effective date of
+  // registration is the day the application was filed).
+  const REG_WORD = /(?:^|[^a-z])(?:reg(?:istered|istration|'d|d)?(?![a-z])\.?|filed|submitted|edr|eff(?:ective|\.)?(?:[\s_]+date|[\s_]+dt)|copyright(?:ed)?)(?:[\s_]+(?:date|dt|on|eff(?:ective)?(?:[\s_]+date)?))?[\s_]*:?[\s_]*/ig;
+  // Words that mean the name is about something else (the photos, the quarter), not the date.
+  const NOT_FILLER = /^(?:images?|photos?|pics?|pictures?|folders?|quarters?|shoots?|range|from|thru|through|until|till|to|and)$/i;
+  function regDateFind(s) {
+    s = String(s || '');
+    let m, last = null;
+    REG_WORD.lastIndex = 0;
+    while ((m = REG_WORD.exec(s))) {
+      const at = m.index + (/^[^a-z]/i.test(m[0]) ? 1 : 0);
+      let pos = REG_WORD.lastIndex, rest = s.slice(pos);
+      // "reg-11.3.20" (dash, no spaces) counts; "reg - 11.3.20" does not.
+      if (/^-[\dA-Za-z]/.test(rest) && !/\s$/.test(m[0])) { rest = rest.slice(1); pos++; }
+      for (let words = 0; words <= 4; words++) {
+        const br = /^[(\[]\s*/.exec(rest);
+        const r0 = br ? rest.slice(br[0].length) : rest;
+        const d = dateAt(r0);
+        if (d) { const dm = DATE_AT.map(([re]) => re.exec(r0)).find(Boolean); last = { date: d, start: at, end: pos + (br ? br[0].length : 0) + (dm ? dm[0].length : 0) }; break; }
+        const w = /^([A-Za-z][A-Za-z'&/.]*)[\s_]*,?[\s_]*:?[\s_]*/.exec(rest);
+        if (!w || NOT_FILLER.test(w[1].replace(/[.']+$/, '')) || /^-/.test(rest)) break;
+        if (/^-\s/.test(rest.slice(w[0].length))) break;
+        rest = rest.slice(w[0].length); pos += w[0].length;
+      }
+    }
+    return last;
+  }
   function regDateIn(s, loose) {
     s = String(s || '');
-    const re = /(?:^|[^a-z])reg(?:istered|istration|'d|d)?\.?(?:[\s_]+(?:date|dt|on|eff(?:ective)?(?:[\s_]+date)?))?[\s_]*:?[\s_]*/ig;
-    let m, last = '';
-    while ((m = re.exec(s))) {
-      let rest = s.slice(re.lastIndex);
-      // "reg-11.3.20" (dash, no spaces) counts; "reg - 11.3.20" does not.
-      if (/^-[\dA-Za-z]/.test(rest) && !/\s$/.test(m[0])) rest = rest.slice(1);
-      last = dateAt(rest) || last;
-    }
-    if (last || !loose) return last;
+    const f = regDateFind(s);
+    if (f || !loose) return f ? f.date : '';
     // Typed in by hand: any one date counts ("1-12345678901 11.3.20").
-    m = /(?:^|[^\d])(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?![\d./-])/.exec(s);
+    const m = /(?:^|[^\d])(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?![\d./-])/.exec(s);
     return m ? dateOk(+m[1], +m[2], m[3]) : '';
+  }
+  // The name with the registration date taken out, so the publish date is never read from it
+  // ("VA 1-951-553 reg by Neil on 2.3.15" has no publish date).
+  function withoutRegDate(s) {
+    s = String(s || '');
+    const f = regDateFind(s);
+    return f ? s.slice(0, f.start) + ' '.repeat(f.end - f.start) + s.slice(f.end) : s;
+  }
+  // 2026-12-03 (fallback): a name with a VA or 1-… number, a date range (the photos' dates) and
+  // exactly one other date after the range starts: that date is probably the registration date,
+  // but nothing says so. It is only offered ("Maybe registered …"), and counts once confirmed.
+  function regDateMaybe(s) {
+    s = String(s || '');
+    if (regDateFind(s)) return '';
+    const r = regIn(s);
+    if (!r || !(r.va || r.app)) return '';
+    const cut = s.replace(/(?:^|[^a-z])VA[\s\-_.]*u?[\s\-_.]*(?:\d[\s\-]?){6,10}/ig, ' ').replace(/(?:^|[^\d])1-\d{9,12}(?!\d)/g, ' ');
+    let range = null; const singles = [];
+    for (let i = 0; i < cut.length; i++) {
+      if (!/\d/.test(cut[i]) || (i && /[\d.\/]/.test(cut[i - 1])) || (i > 1 && cut[i - 1] === '-' && /\d/.test(cut[i - 2]))) continue;
+      const rest = cut.slice(i);
+      const hit = DATE_AT.slice(0, 5).map(([re, get]) => [re.exec(rest), get]).find(([x]) => x);
+      if (!hit) continue;
+      const dm = hit[0];
+      const after = rest.slice(dm[0].length), before = cut.slice(0, i);
+      const d = dateAt(rest);
+      if (!d && RANGE.test(after)) { if (!range) { const [mo, dd, y] = hit[1](dm); range = dateOk(mo, dd, y) || '0'; } }
+      else if (d && /(?:\d[./-]\d{1,2}[./-]\d{2,4}|\d{6,8})\s*(?:-|–|to|thru|through|until|till)\s*$/i.test(before)) { /* the end of the range */ }
+      else if (d) singles.push({ d, i });
+      i += dm[0].length - 1;
+    }
+    if (!range || singles.length !== 1) return '';
+    // The one other date must come after the range's first day.
+    return singles[0].d > range ? singles[0].d : '';
   }
   // 2026-12-02: the number and the date are also read straight from the names of the photo's
   // folder and every folder above it (the photo's address already holds those names), so no extra
@@ -760,13 +818,15 @@ const FC = (() => {
       const n = regOfName(rel.slice(rel.lastIndexOf('/') + 1));
       for (const [x, from] of [[r, r && r.from], [n, 'Folder name: ' + rel.slice(rel.lastIndexOf('/') + 1)]]) {
         if (!x) continue;
-        if (x.va && !found.va) { found.va = x.va; found.vaFrom = from || 'Folder name'; }
-        if (x.app && !found.app) { found.app = x.app; found.appFrom = from || 'Folder name'; }
-        if (x.date && !found.date) { found.date = x.date; found.dateFrom = from || 'Folder name'; }
+        if (x.va && !found.va) { found.va = x.va; found.vaFrom = from || 'Folder name'; if (!found.numFolder) found.numFolder = rel; }
+        if (x.app && !found.app) { found.app = x.app; found.appFrom = from || 'Folder name'; if (!found.numFolder) found.numFolder = rel; }
+        if (x.date && !found.date) { found.date = x.date; found.dateFrom = (x === r && r.dateFrom) || from || 'Folder name'; found.dateFolder = rel; }
       }
+      if (!found.maybe && !(r && r.date)) { const mb = regDateMaybe(rel.slice(rel.lastIndexOf('/') + 1)); if (mb) { found.maybe = mb; found.maybeFolder = rel; found.maybeFrom = 'Folder name: ' + rel.slice(rel.lastIndexOf('/') + 1); } }
       if (found.va && found.app && found.date) break;
       rel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
     }
+    if (found.date) { delete found.maybe; delete found.maybeFolder; delete found.maybeFrom; }
     return found.va || found.app || found.date ? found : null;
   }
 
@@ -1207,7 +1267,7 @@ const FC = (() => {
         // the first big read, not a whole new shoot library of hundreds) are searched first.
         if (old && old.scanned && newOnes.length && newOnes.length <= FRESH_MAX) for (const np of newOnes) np.fresh = gen;
         client.ignored = skipped;
-        for (const [k, v] of Object.entries(r)) regs[k] = { ...v, ...(regs[k] && regs[k].manual ? regs[k] : {}) };
+        for (const [k, v] of Object.entries(r)) { const o = regs[k]; regs[k] = { ...v, ...(o && o.manual ? o : {}), ...(o && o.dateManual ? { date: o.date, dateFrom: o.dateFrom, dateManual: true } : {}) }; }
         // 2026-12-01: saved after every client. Before, they were only saved when the whole read
         // finished, so a weekly check that was cut off (and then carried on, skipping the clients
         // it had already read) lost those clients' registration numbers.
@@ -1341,7 +1401,28 @@ const FC = (() => {
   // The nearest folder (this one, or one above it) with a VA or 1-… number.
   async function regFor(photo) {
     const f = regsAlong(photo && photo.folder, (await meta.get('regs')) || {});
-    return f ? { va: f.va, app: f.app, date: f.date, from: f.vaFrom || f.appFrom || f.dateFrom || 'Folder name', manual: false } : null;
+    return f ? { va: f.va, app: f.app, date: f.date, from: f.vaFrom || f.appFrom || f.dateFrom || 'Folder name', dateFrom: f.dateFrom || '', dateFolder: f.dateFolder || '', numFolder: f.numFolder || '', maybe: f.maybe || '', maybeFolder: f.maybeFolder || '', maybeFrom: f.maybeFrom || '', manual: false } : null;
+  }
+  // 2026-12-03 (Ben: "let us manually enter it somewhere in that area to fix ourselves"): the
+  // registration date typed in by hand. It is kept for the folder whose name holds the number (so
+  // every photo of that registration gets it) and wins over a date read from a folder name.
+  // An empty text takes a typed date away again.
+  async function setRegDate(folder, text) {
+    const regs = (await meta.get('regs')) || {};
+    const t = String(text || '').trim();
+    const cur = regs[folder] || {};
+    if (!t) {
+      if (!cur.dateManual) return false;
+      const { date, dateFrom, dateManual, ...rest } = cur;
+      if (Object.keys(rest).length) regs[folder] = rest; else delete regs[folder];
+    } else {
+      const d = regDateIn(t, true) || regDateIn('reg ' + t, true);
+      if (!d) return false;
+      regs[folder] = { ...cur, date: d, dateFrom: 'Typed in by you', dateManual: true };
+    }
+    await meta.set('regs', regs);
+    backupSoon(); touch('regs');
+    return true;
   }
   // "Add the number": typed once, it sticks for the whole folder.
   async function setReg(folder, text) {
@@ -1349,7 +1430,8 @@ const FC = (() => {
     const r = regIn(text) || {};
     if (!r.va && !r.app) return false;
     const d = regDateIn(text, true);
-    if (d) r.date = d; else if (regs[folder] && regs[folder].date) r.date = regs[folder].date; else delete r.date;
+    const was = regs[folder] || {};
+    if (d) r.date = d; else if (was.date) { r.date = was.date; if (was.dateManual) { r.dateManual = true; r.dateFrom = was.dateFrom; } } else delete r.date;
     regs[folder] = { ...r, from: 'Typed in by you for this folder', manual: true };
     await meta.set('regs', regs);
     backupSoon(); touch('regs');
@@ -4018,7 +4100,7 @@ const FC = (() => {
     const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
     const clients = await DB.all('clients');
     const flags = await flagList();
-    const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual));
+    const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual || v.dateManual));
     return { app: 'PageProof', version: api.runtime.getManifest().version, saved: new Date().toISOString(), name: (st.lastCase || {}).collector || '', theme: st.ppTheme || 'light',
       search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursueSites: Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [], showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
@@ -4082,7 +4164,7 @@ const FC = (() => {
       await meta.set('pendingHist', j.hist.filter(h => Array.isArray(h) && typeof h[0] === 'string' && iso(h[1])).map(h => [h[0].slice(0, 2000), iso(h[1]), n(h[2]), n(h[3]), iso(h[4])]));
     }
     if (j.alias && typeof j.alias === 'object') { const a = (await meta.get('photoAlias')) || {}; for (const [k, v] of Object.entries(j.alias)) if (typeof k === 'string' && typeof v === 'string') a[k.slice(0, 2000)] = v.slice(0, 2000); await meta.set('photoAlias', a); }
-    if (j.regs && typeof j.regs === 'object') { const regs = (await meta.get('regs')) || {}; for (const [k, v] of Object.entries(j.regs)) if (v && typeof v === 'object') regs[str(k)] = { va: str(v.va), app: str(v.app), ...(v.date ? { date: str(v.date) } : {}), from: 'Typed in by you for this folder', manual: true }; await meta.set('regs', regs); }
+    if (j.regs && typeof j.regs === 'object') { const regs = (await meta.get('regs')) || {}; for (const [k, v] of Object.entries(j.regs)) if (v && typeof v === 'object') regs[str(k)] = !v.manual ? { ...(regs[str(k)] || {}), ...(v.date ? { date: str(v.date), dateFrom: 'Typed in by you', dateManual: true } : {}) } : { va: str(v.va), app: str(v.app), ...(v.date ? { date: str(v.date) } : {}), ...(v.dateManual ? { dateFrom: 'Typed in by you', dateManual: true } : {}), from: 'Typed in by you for this folder', manual: true }; await meta.set('regs', regs); }
     await restoreCopies();
     await applyPendingFlags().catch(() => {});
   }
@@ -4118,7 +4200,7 @@ const FC = (() => {
 
   return { sortShoot, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
-    regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
+    regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
     isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
     countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };

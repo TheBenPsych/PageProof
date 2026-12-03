@@ -347,7 +347,26 @@ function regBox(p, reg) {
     <span class="faint" style="font-size:12.5px">Typed once, it sticks for the whole folder.</span></div>`;
   return `<div class="regbox">${reg.va ? `<div class="row" style="gap:8px"><span class="tag ok" data-gloss="Registered">Registered</span><b class="mono" style="font-size:15px">${esc(reg.va)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.va)}">Copy</button></div>` : ''}
     ${reg.app ? `<div class="row" style="gap:8px"><span class="tag ${reg.va ? 'grey' : 'warn'}" data-gloss="Application">${reg.va ? 'Application' : 'Applied, not registered yet'}</span><b class="mono" style="font-size:${reg.va ? 13.5 : 15}px">${esc(reg.app)}</b><button class="btn ghost cpy" data-act="copytext" data-v="${esc(reg.app)}">Copy</button></div>` : ''}
-    <span class="faint" style="font-size:12.5px">Found in: ${esc(reg.from || '')}</span></div>`;
+    <span class="faint" style="font-size:12.5px">Found in: ${esc(reg.from || '')}</span>${regDateRow(p, reg)}</div>`;
+}
+// 2026-12-03 (Ben): the registration date, where it came from, a likely date to confirm, and a box
+// to type it in or fix it by hand. Saved for the folder that holds the number, so every photo of
+// that registration gets it.
+function regDateRow(p, reg) {
+  const fold = reg.numFolder || reg.dateFolder || p.folder;
+  const day = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? PP_CHECKS.fmt(new Date(+m[1], +m[2] - 1, +m[3])) : iso; };
+  const typed = /^Typed in/.test(reg.dateFrom || '');
+  const box = (ph, label) => `<div class="ask-row"><input id="regDateIn" class="chip" style="min-height:34px;padding:0 10px;font-size:14px;flex:1 1 140px" placeholder="${ph}" aria-label="Registration date"><button class="btn sm" data-act="regdate" data-v="${esc(fold)}">${label}</button>${typed ? `<button class="btn ghost sm" data-act="regdateclear" data-v="${esc(reg.dateFolder || fold)}">Remove what I typed</button>` : ''}</div>`;
+  if (reg.date) return `<div class="regdate" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">
+      <div class="row" style="gap:8px"><span class="muted" style="font-size:13px">Registration date</span><b>${esc(day(reg.date))}</b></div>
+      <span class="faint" style="font-size:12.5px">${typed ? 'Typed in by you' : reg.dateFrom === reg.from ? 'Read from the same folder name' : 'Read from: ' + esc(String(reg.dateFrom || '').replace(/^Folder name: /, 'folder name '))}</span>
+      <details class="regfix"><summary class="faint" style="font-size:12.5px;cursor:pointer">Wrong date? Fix it</summary>${box('2.3.15', 'Save the date')}<span class="faint" style="font-size:12.5px">What you type wins over the folder name, for every photo of this registration.</span></details></div>`;
+  return `<div class="regdate" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">
+    ${reg.maybe ? `<div><b>Registration date: maybe ${esc(day(reg.maybe))}?</b><br><span class="muted" style="font-size:13px">It is the one other date in the folder name besides the photos' dates. Nothing says it is the registration date, so it only counts once you confirm it.</span></div>
+      <div class="row" style="gap:8px"><button class="btn sm" data-act="regmaybe" data-v="${esc(reg.maybeFolder || fold)}" data-d="${esc(reg.maybe)}">Yes, use ${esc(day(reg.maybe))}</button></div>`
+      : `<span class="muted" style="font-size:13px">No registration date found. Type it in (from the certificate) to get the damages answer.</span>`}
+    ${box(reg.maybe ? 'Or type the right date, like 2.3.15' : 'Like 2.3.15', 'Save the date')}
+  </div>`;
 }
 function pathBox(path) {
   if (!path) return '';
@@ -2226,6 +2245,19 @@ Object.assign(ACTS, {
   putback: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' put back'); toastUndo('Put back as new.'); render(true); await saved; },
   changeans: async () => { const c = FCD.copies.find(x => x.id === state.open); const saved = answerQuick([state.open], 'new', (c ? c.site : 'Copy') + ' answer cleared'); toastUndo('Answer cleared. Choose a new one.'); render(true); await saved; },
   copytext: async v => { try { await navigator.clipboard.writeText(v); toast('Copied ' + (v.length > 40 ? (/^https?:/i.test(v) ? 'the link' : 'the full path') : v)); } catch (e) { toast('Could not copy. Select the text and press Ctrl+C.'); } },
+  regdate: async v => {
+    const i = document.getElementById('regDateIn');
+    if (!i || !i.value.trim() || !(await FC.setRegDate(v, i.value))) return toast('Type a date like 2.3.15 or 02/03/2015.');
+    dropFC(); toast('Registration date saved for every photo of this registration.'); render(true);
+  },
+  regmaybe: async (v, el) => {
+    if (!(await FC.setRegDate(v, (el && el.dataset.d) || ''))) return toast('Could not save that date.');
+    dropFC(); toast('Registration date saved for every photo of this registration.'); render(true);
+  },
+  regdateclear: async v => {
+    if (!(await FC.setRegDate(v, ''))) return;
+    dropFC(); toast('Typed date removed. The folder name is read again.'); render(true);
+  },
   addreg: async v => {
     const i = document.getElementById('regIn');
     if (!i || !(await FC.setReg(v, i.value))) return toast('Type a number like VA 1-234-567 or 1-12345678901.');

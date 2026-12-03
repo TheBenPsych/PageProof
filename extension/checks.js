@@ -285,8 +285,14 @@ const PP_CHECKS = (() => {
     const d = dateIn(p.name);
     if (d) return { date: d, from: 'the file name' };
     const last = String(p.folder || '').split('/').pop();
-    const d2 = dateIn(last);
-    return d2 ? { date: d2, from: 'the folder name ' + last } : null;
+    // 2026-12-03: the registration date in the name ("reg by Neil on 2.3.15") is never the publish date.
+    const bare = typeof FC !== 'undefined' && FC.withoutRegDate ? FC.withoutRegDate(last) : last;
+    const h = dateHow(bare);
+    if (!h) return null;
+    // A date range ("1.3.12 - 12.23.12"): its first day is used, the earliest the photo can have
+    // been published, so the 3-month window is never stretched.
+    const range = /(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})\s*(?:-|–|to|thru|through)\s*(\d{1,2}[._\-]\d{1,2}[._\-]\d{2,4})/i.exec(bare);
+    return { date: h.date, from: range && dateIn(range[1]) && dateIn(range[1]).getTime() === h.date.getTime() ? 'the first day of the date range ' + range[1] + ' to ' + range[2] + ' in the folder name (the earliest it can have been published)' : 'the folder name ' + last };
   }
   const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
   const fmt = d => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
@@ -331,7 +337,7 @@ const PP_CHECKS = (() => {
     }
     if (eff && eff.getTime() <= end.getTime() + DAY) return { lvl: 'ok', title: 'Statutory: registered in time', short: 'Registered in time', end, eff, text: regName(reg) + ', registered ' + fmt(eff) + ': within 3 months of publishing (' + fmt(pub.date) + ').' };
     if (eff) return { lvl: 'unk', title: 'Statutory only if their copy went up after ' + fmt(eff), short: 'Damages unknown: when did their copy go up?', end, eff, late: true, text: regName(reg) + ', registered ' + fmt(eff) + '. That is more than 3 months after publishing (' + fmt(pub.date) + ', 3 months ended ' + fmt(end) + '), so statutory damages apply only if their copy went up after ' + fmt(eff) + '.' };
-    return { lvl: 'unk', title: 'Damages: unknown, registration date not found', short: 'Damages unknown: no registration date', end, text: regName(reg) + ', but no registration date was found. Statutory damages apply if the certificate\'s effective date is on or before ' + fmt(end) + ', or before their copy went up. Add the date to the folder name (like "reg 11.3.20") to get an answer.' };
+    return { lvl: 'unk', title: 'Damages: unknown, registration date not found', short: 'Damages unknown: no registration date', end, text: regName(reg) + ', but no registration date was found. Statutory damages apply if the certificate\'s effective date is on or before ' + fmt(end) + ', or before their copy went up. Type the date in the Copyright registration box above, or add it to the folder name (like "reg 11.3.20"), to get an answer.' };
   }
 
   // ---------------------------------------------------------------- Ready for legal?
