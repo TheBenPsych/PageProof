@@ -270,7 +270,7 @@ function fdInside() {
   return `<section class="fdpane" id="fdMain">${fdCrumb(rel, `<button class="fdbtn ghost sm" data-act="fdgo" data-v="${esc(fdParent(rel))}">← Back</button>`)}
     <div class="fdinside"><div class="top">${clAv(name, 44)}<span class="t"><b>${esc(name)}</b><span>${info.id ? 'Client ID ' + esc(info.id) + ' (from client_info.txt)' : 'No client_info.txt, so the client is called by the folder\'s name'}${ck ? ' · ' + esc(csCheckSay(ck)[1]) : ''}</span></span>
       ${picked ? `<button class="fdstar${s.star.has(rel) ? ' on' : ''}" data-act="fdstar" data-v="${esc(rel)}" aria-pressed="${s.star.has(rel)}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(rel))}</button><button class="fdbtn" data-act="fdpk" data-v="${esc(rel)}">${CLI.x} Untick</button>` : `<button class="fdbtn pri" data-act="fdpk" data-v="${esc(rel)}">${CLI.check} Tick ${years.length ? 'every year' : 'this client'}</button>`}</div>
-    <div class="sum">${sum}</div></div>${rows}</section>`;
+    <div class="sum">${sum}</div></div>${rows}${picked ? fdcHtml(rel) : ''}</section>`;
 }
 async function fdBasket() {
   const s = fdS(), items = [];
@@ -279,7 +279,9 @@ async function fdBasket() {
   const missing = FD.missing || new Set();
   const goneOf = c => c.picks.some(p => missing.has(p) || ((k => k && !k.some(x => x.rel === p))(fdKids(fdParent(p)))));
   const sub = c => { const g = fdName(fdParent(c.rel)), id = fdInfo(c.rel).id; const ys = c.picks.filter(p => p !== c.rel).map(fdName); const out = [...s.unpick].filter(u => fdUnder(u, c.rel)).length; return [g, id ? 'ID ' + id : '', ys.length ? (ys.length > 1 ? ys.slice(0, -1).join(', ') + ' and ' + ys[ys.length - 1] : ys[0]) + ' only' : '', out ? plural(out, 'folder', 'folders') + ' left out' : ''].filter(Boolean).join(' · '); };
-  const it = (c, cls, ck, acts = true) => `<div class="it ${cls}">${clAv(fdName(c.rel), 32)}<button class="nm" data-act="fdgo" data-v="${esc(c.rel)}" title="Open ${esc(fdName(c.rel))}"><b>${esc(fdName(c.rel))}</b><small>${esc(sub(c))}</small></button>${acts ? `<span class="acts"><button class="fdstar${s.star.has(c.picks[0]) ? ' on' : ''}" data-act="fdstar" data-v="${esc(c.picks[0])}" aria-pressed="${s.star.has(c.picks[0])}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(c.picks[0]))}</button><button class="x" data-act="fdunclient" data-v="${esc(c.rel)}" title="Untick" aria-label="Untick ${esc(fdName(c.rel))}">${CLI.x}</button></span>` : '<span></span>'}<span class="ck">${ck}</span></div>`;
+  const cnt = await fdcBasketCounts();
+  const cline = c => { const x = cnt[c.rel]; if (!x) return ''; return `<small class="fdccnt"><b>${plural(x.photos, 'photo')}</b>${x.folders != null ? ' in ' + plural(x.folders, 'folder') : ''}${x.bad ? ` · <span class="fdbad">✕ ${x.bad === 1 ? '1 folder can\'t' : x.bad + ' folders can\'t'} be opened</span>` : ''}</small>`; };
+  const it = (c, cls, ck, acts = true) => `<div class="it ${cls}">${clAv(fdName(c.rel), 32)}<button class="nm" data-act="fdgo" data-v="${esc(c.rel)}" title="Open ${esc(fdName(c.rel))}"><b>${esc(fdName(c.rel))}</b><small>${esc(sub(c))}</small>${cls === 'rem' ? '' : cline(c)}</button>${acts ? `<span class="acts"><button class="fdstar${s.star.has(c.picks[0]) ? ' on' : ''}" data-act="fdstar" data-v="${esc(c.picks[0])}" aria-pressed="${s.star.has(c.picks[0])}" title="Priority client" aria-label="Priority client">${fdStarSvg(s.star.has(c.picks[0]))}</button><button class="x" data-act="fdunclient" data-v="${esc(c.rel)}" title="Untick" aria-label="Untick ${esc(fdName(c.rel))}">${CLI.x}</button></span>` : '<span></span>'}<span class="ck">${ck}</span></div>`;
   for (const c of now.filter(goneOf)) items.push(it(c, 'gone', `<span class="fdbad">✕ Can't find this folder.</span> Renamed or moved? <button class="fdbtn sm" data-act="fdfindit" data-v="${esc(c.rel)}">Find it</button><button class="fdbtn ghost sm" data-act="fdunclient" data-v="${esc(c.rel)}">Untick</button>`));
   for (const c of now.filter(c => !goneOf(c))) {
     const isNew = !c.picks.some(p => s.saved.pick.has(p)), r = fdCheckFor(c.rel);
@@ -323,7 +325,7 @@ function fdGuide(d) {
 V.folders = async () => {
   const s = fdS();
   const d = await FC.drive(), root = await FC.rootHandle(), st = root ? await FC.driveState(false) : 'none';
-  FD.rootName = root ? root.name : '';
+  FD.rootName = root ? root.name : ''; FD.label = d.label || '';
   await fdStart();
   if (root && st !== 'prompt' && st !== 'none') {
     // Tell the automatic photo checks to wait while this page is open (they keep Google Drive busy).
@@ -475,8 +477,240 @@ Object.assign(ACTS, {
       s.busy = '';
       toast('Saved. New clients are read now; Keep searching picks them up by itself.');
       api.runtime.sendMessage({ type: 'fcKeepWake' }).catch(() => {});
-      FC.scan({ progress: t => { state.scanText = t; } }).then(() => { state.scanText = ''; fdCheckStart(true); }).catch(() => {});
+      FC.scan({ progress: t => { state.scanText = t; } }).then(() => { state.scanText = ''; FDC.data = {}; fdCheckStart(true); }).catch(() => {});
     } catch (e) { s.busy = ''; toast('Those folders could not be saved: ' + ((e && e.message) || e)); }
     render(true);
   },
 });
+
+// ---------------------------------------------------------------- folder by folder (2026-12-03)
+// Ben's picks 1-12 from the folder photo counts sheet: open a ticked client and see every folder
+// PageProof read, with its number of photos, its other files (RAW, .psd, video) and a ✓, ! or ✕;
+// five tiles on top; Count in Google Drive and compare (this client only, a time limit on every
+// folder); Read this client again with progress; Copy the list / Download CSV; how to check it
+// yourself in Windows; and a photo count on every line of Your clients.
+// The list comes from what PageProof already read (its own photo list), so opening a client asks
+// Google Drive nothing. Only "Count in Google Drive" and "Read this client again" go to Drive.
+const FDC = { data: {}, cmp: {}, open: {}, read: null, tip: false, loading: new Set() };
+const FDC_SKIP = { ignore: 'it has client_info_ignore.txt', aside: 'its name says not to use it', left: 'you switched it off', evidence: 'evidence, not client photos' };
+const FDC_BAD = { dot: 'its name ends in a dot or a space', long: 'its address is longer than Windows allows', gone: 'it was moved or deleted while PageProof read it', other: 'Google Drive did not answer' };
+const fdcRecord = async rel => (await FC.DB.all('clients')).find(c => !c.extra && c.folder === rel);
+async function fdcLoad(rel, force) {
+  if (!rel || FDC.loading.has(rel) || (FDC.data[rel] && !force)) return;
+  FDC.loading.add(rel);
+  try {
+    const c = await fdcRecord(rel);
+    const photos = (await FC.DB.prefix('photos', 'd:' + rel + '/')).filter(p => !p.gone).map(p => ({ f: p.folder || '', skip: !!p.skip }));
+    FDC.data[rel] = { c: c || null, photos, at: Date.now() };
+  } catch (e) { FDC.data[rel] = { c: null, photos: [], err: String((e && e.message) || e), at: Date.now() }; }
+  finally { FDC.loading.delete(rel); fdDraw(); }
+}
+// The roots that are read for this client: its ticked years, or the folder that is read (Registered images or the client folder).
+function fdcRoots(rel, c) {
+  const s = fdS(), yrs = [...s.saved.pick].filter(p => fdClientOf(p) === rel && p !== rel);
+  if (yrs.length) return yrs.sort().reverse();
+  return [c && c.rel && (c.rel === rel || fdUnder(c.rel, rel)) ? c.rel : rel];
+}
+// Every folder as a tree: own photos, other files, why skipped, can't open, photos that won't open.
+function fdcTree(rel) {
+  const D = FDC.data[rel]; if (!D) return null;
+  const c = D.c || {}, roots = fdcRoots(rel, c), dirs = c.dirs || {}, cmp = FDC.cmp[rel] && FDC.cmp[rel].res;
+  const under = r => roots.some(x => r === x || fdUnder(r, x));
+  const nodes = new Map();
+  const node = r => {
+    if (nodes.has(r)) return nodes.get(r);
+    const n = { rel: r, name: fdName(r), own: 0, wont: 0, o: null, s: '', bad: '', seen: false, kids: [] };
+    nodes.set(r, n);
+    if (!roots.includes(r)) { const up = node(fdParent(r)); up.kids.push(n); }
+    return n;
+  };
+  for (const r of roots) node(r);
+  for (const [r, d] of Object.entries(dirs)) if (under(r)) { const n = node(r); n.seen = true; if (d.s) n.s = d.s; if (d.o) n.o = d.o; }
+  for (const p of D.photos) if (under(p.f)) { const n = node(p.f); n.own++; if (p.skip) n.wont++; }
+  for (const b of c.badDirs || []) if (under(b.rel)) { const n = node(b.rel); n.bad = b.why || 'other'; }
+  if (cmp) { for (const r of Object.keys(cmp.dirs)) if (under(r)) node(r); for (const r of cmp.bad) if (under(r)) node(r); }
+  const qn = x => +((/\bQ([1-4])\b/i.exec(x) || [0, 0])[1]);
+  const sum = n => {
+    n.kids.sort((a, b) => (FC.yearOf(b.name) - FC.yearOf(a.name)) || (qn(b.name) - qn(a.name)) || a.name.localeCompare(b.name));
+    n.n = n.own; n.other = { ...(n.o || {}) }; n.bads = n.bad ? 1 : 0; n.skips = n.s ? 1 : 0; n.empties = 0; n.wonts = n.wont; n.folders = n.s || n.bad ? 0 : 1;
+    const dd = cmp && cmp.dirs[n.rel]; n.drive = dd ? dd.n : null; n.dbad = cmp ? cmp.bad.includes(n.rel) : false;
+    n.lates = dd && !n.s && !n.bad ? Math.max(0, dd.n - n.own) : 0;
+    for (const k of n.kids) {
+      sum(k);
+      if (!k.s && !k.bad) n.n += k.n;
+      for (const [x, v] of Object.entries(k.other)) n.other[x] = (n.other[x] || 0) + v;
+      n.bads += k.bads; n.skips += k.skips; n.empties += k.empties; n.wonts += k.wonts; n.folders += k.folders;
+      if (n.drive != null && k.drive != null && !k.s && !k.bad) n.drive += k.drive;
+      if (!k.s && !k.bad) n.lates += k.lates;
+    }
+    n.empty = n.seen && !n.s && !n.bad && n.n === 0 && !n.kids.some(k => !k.s && !k.bad);
+    if (n.empty) n.empties++;
+    return n;
+  };
+  const tops = roots.map(r => sum(nodes.get(r)));
+  return { tops, c, hasDirs: Object.keys(dirs).length > 0 };
+}
+const fdcOther = o => {
+  const e = Object.entries(o || {}); if (!e.length) return '';
+  const raw = e.filter(([k]) => k === 'raw').reduce((a, [, v]) => a + v, 0);
+  const parts = e.filter(([k]) => k !== 'raw').sort((a, b) => b[1] - a[1]).map(([k, v]) => v + ' ' + (k === 'video' ? 'video' : k === 'no type' ? 'with no type' : '.' + k));
+  return [raw ? raw + ' RAW' : '', ...parts].filter(Boolean).join(', ');
+};
+// A folder with folders inside: its own other files, then how many more are further down.
+function fdcOtherCell(n) {
+  const own = esc(fdcOther(n.kids.length ? n.o : n.other)), more = n.kids.length ? fdcOtherN(n.other) - fdcOtherN(n.o) : 0;
+  if (!own && !more) return '<span class="kfaint">—</span>';
+  return own + (more ? `<span class="kfaint">${own ? ' · ' : ''}${plural(more, 'file')} ${own ? 'more ' : ''}inside</span>` : '');
+}
+const fdcOtherN = o => Object.values(o || {}).reduce((a, v) => a + v, 0);
+function fdcRows(rel, T) {
+  const open = FDC.open[rel] || (FDC.open[rel] = new Set([...T.tops.map(t => t.rel), ...(T.tops.length === 1 ? T.tops[0].kids.slice(0, 2).map(k => k.rel) : T.tops.slice(0, 2).map(t => t.rel))]));
+  const max = Math.max(1, ...T.tops.flatMap(t => t.kids.length ? t.kids.map(k => k.n) : [t.n]));
+  const cmp = !!(FDC.cmp[rel] && FDC.cmp[rel].res);
+  const chips = n => {
+    const out = [];
+    if (n.bads) out.push(`<span class="fdcchip bad">✕ ${n.bads === 1 ? '1 folder can\'t' : n.bads + ' folders can\'t'} be opened</span>`);
+    if (n.empties) out.push(`<span class="fdcchip">! ${plural(n.empties, 'empty folder', 'empty folders')}</span>`);
+    if (n.wonts) out.push(`<span class="fdcchip">! ${plural(n.wonts, 'photo won\'t', 'photos won\'t')} open</span>`);
+    if (n.skips) out.push(`<span class="fdcchip grey">${plural(n.skips, 'folder', 'folders')} skipped</span>`);
+    if (cmp && n.lates > 0) out.push(`<span class="fdcchip">${n.lates} not read yet</span>`);
+    return out.length ? out.join(' ') : `<span class="fdok">✓</span> All ${plural(n.folders - 1, 'folder', 'folders')} inside read`;
+  };
+  const status = n => {
+    if (n.bad) return `<span class="fdcchip bad">✕ Couldn't open</span> ${esc(FDC_BAD[n.bad] || FDC_BAD.other)}`;
+    if (n.s) {
+      const act = n.s === 'left' ? `<button class="fdbtn sm" data-act="fdyear" data-v="${esc(n.rel)}">Search it again</button>` : `<button class="fdbtn sm" data-act="fdforce" data-v="${esc(n.rel)}">Search anyway</button>`;
+      return `<span class="fdcchip grey">Skipped</span> ${esc(FDC_SKIP[n.s] || 'left out')} ${act}`;
+    }
+    if (n.kids.length) return chips(n);
+    if (n.empty) return '<span class="fdcchip">! Empty</span> no photos in it';
+    if (n.wont) return `<span class="fdcchip">! ${n.wont} won't open</span> <a href="#skipped">See them</a>`;
+    return '<span class="fdok">✓</span> Read';
+  };
+  const drive = n => {
+    if (!cmp) return '<span></span>';
+    if (n.dbad) return '<span class="fdcin">? <span class="kfaint">Drive can\'t open it</span></span>';
+    if (n.drive == null) return '<span class="fdcin kfaint">—</span>';
+    if (n.s) return `<span class="fdcin"><b>${n.drive.toLocaleString()}</b> · <span class="kfaint">skipped on purpose</span></span>`;
+    const d = n.drive - n.n;
+    return `<span class="fdcin"><b>${n.drive.toLocaleString()}</b> · ${d === 0 ? '<span class="fdok">same</span>' : d > 0 ? `<span class="fdwarn">+${d} not read yet</span>` : `<span class="fdwarn">${d} (gone from Drive)</span>`}</span>`;
+  };
+  const out = [];
+  const row = (n, d) => {
+    const has = n.kids.length > 0, op = open.has(n.rel), off = n.s || n.bad;
+    out.push(`<div class="r${has ? ' y' : ''}${off ? ' off' : ''}" style="--d:${d}" data-rel="${esc(n.rel)}"><span class="nm">${has ? `<button class="chev" data-act="fdcfold" data-v="${esc(n.rel)}" aria-expanded="${op}" aria-label="${op ? 'Fold' : 'Open'} ${esc(n.name)}">${op ? '▾' : '▸'}</button>` : '<span class="chev"></span>'}${CLI.folder}<span title="${esc(n.rel)}">${esc(n.name)}</span></span>
+      <span class="fdcn"><b>${off ? '—' : n.n.toLocaleString()}</b>${off || !n.n ? '' : `<i style="width:${Math.max(2, Math.round(Math.min(n.n, max) / max * 90))}px"></i>`}</span>${drive(n)}<span class="fdco">${fdcOtherCell(n)}</span><span class="fdcs">${status(n)}</span></div>`);
+    if (has && op) for (const k of n.kids) row(k, d + 1);
+  };
+  for (const t of T.tops) row(t, 0);
+  return out.join('');
+}
+function fdcHtml(rel) {
+  const D = FDC.data[rel];
+  if (!D) { fdcLoad(rel); return '<div class="fdcbox"><div class="kfaint">Counting the photos PageProof read…</div></div>'; }
+  const T = fdcTree(rel);
+  const c = T.c || {};
+  if (!D.c) return `<div class="fdcbox"><div class="fdcline">PageProof hasn't read this client's folders yet. They are read after you press Save changes.<span class="sp"></span><button class="fdbtn sm" data-act="fdcread" data-v="${esc(rel)}">${CLI.refresh} Read this client now</button></div></div>`;
+  const total = T.tops.reduce((a, t) => a + t.n, 0), folders = T.tops.reduce((a, t) => a + t.folders, 0), skips = T.tops.reduce((a, t) => a + t.skips, 0), bads = T.tops.reduce((a, t) => a + t.bads, 0);
+  const other = {}; for (const t of T.tops) for (const [k, v] of Object.entries(t.other)) other[k] = (other[k] || 0) + v;
+  const on = fdcOtherN(other);
+  const R = FDC.read && FDC.read.rel === rel ? FDC.read : null, C = FDC.cmp[rel];
+  const tiles = `<div class="fdcsum">
+    <div class="fdct"><b>${total.toLocaleString()}</b><span>Photos PageProof read</span></div>
+    <div class="fdct"><b>${folders.toLocaleString()}</b><span>${folders === 1 ? 'Folder' : 'Folders'} read${T.tops.length > 1 ? ' · ' + T.tops.length + ' years ticked' : ''}</span></div>
+    <div class="fdct"><b>${skips}</b><span>${skips === 1 ? 'Folder' : 'Folders'} skipped on purpose</span></div>
+    <div class="fdct${bads ? ' bad' : ''}"><b>${bads}</b><span>${bads === 1 ? 'Folder' : 'Folders'} Google Drive can't open</span></div>
+    <div class="fdct${on ? ' warn' : ''}"><b>${on}</b><span title="${esc(fdcOther(other))}">${on === 1 ? 'File that isn\'t a photo' : 'Files that aren\'t photos'}${on ? ' (' + esc(fdcOther(other)) + ')' : ' (RAW, .psd, video)'}</span></div></div>`;
+  const bar = (b, text, pct, act) => `<div class="fdcprog"><div class="fdcline"><b style="color:var(--strong)">${b}</b> ${text}<span class="sp"></span><button class="fdbtn sm" data-act="${act}">Stop</button></div><div class="fdcbar"><i style="width:${pct}%"></i></div></div>`;
+  const reading = R ? bar('Reading ' + esc(fdName(rel)) + ' again…', `${R.folder ? esc(R.folder.slice(rel.length + 1).split('/').join(' › ')) + ' · ' : ''}${R.n.toLocaleString()}${R.about ? ' of about ' + R.about.toLocaleString() : ''} photos`, R.about ? Math.min(99, Math.round(R.n / R.about * 100)) : 30, 'fdcstop') : '';
+  const counting = C && C.busy ? bar('Counting in Google Drive…', `${C.folder ? esc(C.folder.slice(rel.length + 1).split('/').join(' › ')) + ' · ' : ''}${(C.n || 0).toLocaleString()} photos counted`, total ? Math.min(99, Math.round((C.n || 0) / total * 100)) : 30, 'fdccmpstop') : '';
+  const when = c.scanned ? 'Read all the way through <b style="color:var(--ink)">' + esc(fdcWhen(c.scanned)) + '</b>' : 'Not read all the way through yet';
+  const busy = !!R || FC.SCAN.busy;
+  const line = `<div class="fdcline">${when} · counted from PageProof's own list, Google Drive isn't asked<span class="sp"></span>
+    <button class="fdbtn sm" data-act="fdcread" data-v="${esc(rel)}"${busy ? ' disabled title="PageProof is already reading folders. Wait for it to finish."' : ''}>${CLI.refresh} ${R ? 'Reading…' : 'Read this client again'}</button>
+    <button class="fdbtn sm${C && C.res ? ' pri' : ''}" data-act="fdccmp" data-v="${esc(rel)}"${C && C.busy ? ' disabled' : ''}>${C && C.res ? '✓ Compared with Google Drive ' + esc(new Date(C.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + ' · again' : '⇄ Count in Google Drive and compare'}</button>
+    <button class="fdbtn sm" data-act="fdccopy" data-v="${esc(rel)}">${CLI.doc} Copy the list</button><button class="fdbtn sm" data-act="fdccsv" data-v="${esc(rel)}">Download CSV</button></div>`;
+  const path = fdcPath(rel, T.tops[0].rel);
+  const tip = FDC.tip ? `<div class="fdctip"><b style="color:var(--strong)">Check it yourself in Windows</b><span>1. Open File Explorer and paste this in the address bar at the top: <code>${esc(path)}</code> <button class="fdbtn sm" data-act="fdcpath" data-v="${esc(path)}">Copy</button></span><span>2. Type <code>kind:picture</code> in the search box (top right) and press Enter. 3. The number of items shows in the bottom-left corner. It should be about ${total.toLocaleString()}${on ? ', plus the RAW files if Windows counts them as pictures' : ''}. Skipped folders are counted by Windows but not by PageProof.</span><button class="fdbtn ghost sm" style="align-self:flex-start" data-act="fdctip">Close</button></div>`
+    : '<div class="fdcline"><button class="fdbtn ghost sm" style="padding:0;color:var(--link)" data-act="fdctip">How to check this yourself in Windows ›</button></div>';
+  const old = !T.hasDirs ? '<div class="fdcline"><span class="fdwarn">!</span> Empty folders and other files show after the next full read. Press Read this client again to see them now.</div>' : '';
+  const err = (C && C.err ? `<div class="fdcline"><span class="fdbad">✕</span> ${esc(C.err)}</div>` : '') + (FDC.readErr && FDC.readErr.rel === rel ? `<div class="fdcline"><span class="fdbad">✕</span> ${esc(FDC.readErr.text)}</div>` : '');
+  const cmp = !!(C && C.res);
+  return `<div class="fdcbox" id="fdCounts">${tiles}${reading}${counting}${line}${err}${old}${tip}</div>
+    <div class="fdctbl${cmp ? ' cmp' : ''}" id="fdCountTable"><div class="h"><span>Folder</span><span>Photos read</span>${cmp ? '<span>In Google Drive</span>' : '<span></span>'}<span>Other files (not searched)</span><span>Status</span></div>${fdcRows(rel, T)}</div>`;
+}
+function fdcWhen(iso) {
+  const d = new Date(iso), now = new Date(), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'today at ' + t;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'yesterday at ' + t;
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' at ' + t;
+}
+function fdcPath(rel, root) {
+  const lab = String((FD.label || 'H:\\Shared drives')).replace(/[\\/]+$/, '');
+  return lab + '\\' + String(root || rel).split('/').join('\\');
+}
+// The list as rows (for Copy the list and Download CSV).
+function fdcFlat(rel) {
+  const T = fdcTree(rel); if (!T) return [];
+  const cmp = !!(FDC.cmp[rel] && FDC.cmp[rel].res), out = [];
+  const st = n => n.bad ? 'Could not open: ' + (FDC_BAD[n.bad] || FDC_BAD.other) : n.s ? 'Skipped: ' + (FDC_SKIP[n.s] || 'left out') : n.kids.length ? '' : n.empty ? 'Empty' : n.wont ? n.wont + ' won\'t open' : 'Read';
+  const walk = n => { out.push([n.rel, n.s || n.bad ? '' : n.n, ...(cmp ? [n.drive == null ? '' : n.drive] : []), fdcOther(n.kids.length ? n.o : n.other), st(n)]); for (const k of n.kids) walk(k); };
+  T.tops.forEach(walk);
+  return [['Folder', 'Photos read', ...(cmp ? ['In Google Drive'] : []), 'Other files (not searched)', 'Status'], ...out];
+}
+Object.assign(ACTS, {
+  fdcfold: v => { const s = fdS(), o = FDC.open[s.client]; if (o) { if (o.has(v)) o.delete(v); else o.add(v); } render(true); },
+  fdctip: () => { FDC.tip = !FDC.tip; render(true); },
+  fdcpath: v => ntCopy(v, 'Folder address copied'),
+  fdccopy: v => { const rows = fdcFlat(v); ntCopy(rows.map(r => r.join('\t')).join('\n'), plural(rows.length - 1, 'folder') + ' copied. Paste it into an email or a spreadsheet'); },
+  fdccsv: v => {
+    const q = x => { let t = String(x == null ? '' : x); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + fdcFlat(v).map(r => r.map(q).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' }));
+    a.download = 'PageProof folders - ' + fdName(v).replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' - ' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast('Saved to your Downloads folder.');
+  },
+  fdcread: async v => {
+    if (FDC.read || FC.SCAN.busy) return toast('PageProof is already reading folders. Wait for it to finish.');
+    const c = await fdcRecord(v);
+    const name = c ? c.name : null;
+    const R = FDC.read = { rel: v, n: 0, about: c ? c.photos || 0 : 0, folder: '', stop: false };
+    FDC.readErr = null;
+    render(true);
+    let r;
+    try {
+      r = await FC.scan({ full: true, clients: name ? [name] : null, stopIf: () => R.stop, progress: (t, x) => { if (x && (!name || x.client === name)) { R.n = x.n; R.folder = x.folder; if (x.about) R.about = x.about; fdDraw(); } } });
+    } catch (e) { r = { err: e }; }
+    FDC.read = null;
+    if (r && r.err) { if (r.err.name === 'AbortError') toast('Stopped. Nothing was changed.'); else FDC.readErr = { rel: v, text: 'The read stopped: ' + ((r.err && r.err.message) || r.err) }; }
+    else if (r && r.busy) toast('PageProof is already reading folders. Try again in a minute.');
+    else if (r && r.state) toast(r.state === 'offline' ? 'Can\'t reach Google Drive. Is Google Drive for desktop running?' : 'Google Drive needs one click first: press Allow at the top.');
+    else toast('Read again. ' + ((r && r.added) ? plural(r.added, 'new photo') + ' found.' : 'No new photos.'));
+    FDC.data = {}; fdCheckStart(true); render(true);
+  },
+  fdcstop: () => { if (FDC.read) FDC.read.stop = true; },
+  fdccmp: async v => {
+    const c = await fdcRecord(v);
+    if (!c) return toast('Save changes first, so PageProof knows this client.');
+    const C = FDC.cmp[v] = { busy: true, n: 0, folder: '', stop: false, res: (FDC.cmp[v] || {}).res, at: (FDC.cmp[v] || {}).at };
+    render(true);
+    try {
+      const res = await FC.countDrive(c.name, { stopIf: () => C.stop, onStep: x => { C.n = x.n; C.folder = x.folder; fdDraw(); } });
+      C.res = res; C.at = Date.now(); C.err = '';
+    } catch (e) { C.err = e && e.name === 'AbortError' ? '' : 'Counting stopped: ' + ((e && e.message) || e); if (e && e.name === 'AbortError') toast('Stopped.'); }
+    C.busy = false; render(true);
+  },
+  fdccmpstop: () => { const s = fdS(), C = FDC.cmp[s.client]; if (C) C.stop = true; },
+});
+// Your clients: the number of photos and folders on every line.
+async function fdcBasketCounts() {
+  const by = {};
+  for (const c of await FC.DB.all('clients')) {
+    if (c.extra || !c.folder) continue;
+    const ds = Object.entries(c.dirs || {});
+    by[c.folder] = { photos: c.photos || 0, folders: ds.length ? ds.filter(([, d]) => !d.s).length : null, bad: (c.badDirs || []).length };
+  }
+  return by;
+}
