@@ -91,6 +91,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(await page.evaluate(id => FCD.copies.find(c => c.id === id).status === 'new', ids[0]), 'Pick 4: Cancel leaves the copy New');
 
   // ---- 5: Licensed on one copy offers the other 2 on the site.
+  ok(await page.evaluate(() => !document.querySelector('dialog.camgate') && !DRAWER_BUSY.size), 'Pick 4: after Cancel the question is gone and the copy can be answered again');
   await page.evaluate(() => document.querySelector('#drawer [data-act="dverdict"][data-v="licensed"]').click());
   await page.waitForTimeout(800);
   const bar = await page.evaluate(() => { const b = document.getElementById('siteMore'); return b ? { t: b.textContent, n: JSON.parse(b.dataset.ids).length } : null; });

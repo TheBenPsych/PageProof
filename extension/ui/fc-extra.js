@@ -123,7 +123,13 @@ const NX = (() => {
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button value="cancel" type="submit" class="btn primary">Cancel</button><button value="yes" type="submit" class="btn stolen">Mark Stolen anyway</button></div></form>`;
       document.body.appendChild(d);
       d.addEventListener('keydown', e => e.stopPropagation());
-      d.addEventListener('close', () => { const v = d.returnValue; d.remove(); resolve(v === 'yes'); });
+      // Answered from the buttons themselves (and Esc), not only the dialog's close event, which
+      // was seen not to fire now and then; then a second answer for this copy waited for ever.
+      let done = false;
+      const end = v => { if (done) return; done = true; try { d.close(); } catch (e) { /* already closed */ } d.remove(); resolve(v === 'yes'); };
+      d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); end(e.submitter ? e.submitter.value : 'cancel'); });
+      d.addEventListener('cancel', e => { e.preventDefault(); end('cancel'); });
+      d.addEventListener('close', () => end(d.returnValue));
       d.showModal();
     });
   }
@@ -195,7 +201,10 @@ const NX = (() => {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 90000);
       let snap = '';
       try {
-        const r = await fetch('https://web.archive.org/save/' + url, { credentials: 'omit', redirect: 'follow', signal: ctl.signal });
+        // Ben (2026-12-02): the team signs in to archive.org to make proper saves, so the save goes with
+        // the archive.org sign-in already in this browser (credentials: 'include'). Not signed in: an
+        // anonymous save, as before.
+        const r = await fetch('https://web.archive.org/save/' + url, { credentials: 'include', redirect: 'follow', signal: ctl.signal });
         if (SNAP.test(r.url || '')) snap = r.url;
         const loc = r.headers.get('content-location') || '';
         if (!snap && /^\/web\/\d{14}\//.test(loc)) snap = 'https://web.archive.org' + loc;
