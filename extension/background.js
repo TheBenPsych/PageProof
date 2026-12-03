@@ -811,6 +811,11 @@ async function keepAlive(show, force) {
   // Browsers put quiet tabs to sleep to save memory; this one must stay awake to keep searching.
   api.tabs.update(t.id, { autoDiscardable: false }).catch(() => {});
   runnerTab = t.id;
+  // 2026-12-03 (Ben): say "Starting" the moment the tab opens. Before, the old "closed" stayed up
+  // (Stopped · Fix it, "Keep searching is stopped") until the new tab got through its first round,
+  // which took about 30 seconds after a browser start, while it was already running.
+  const now = (await api.storage.local.get('fcStatus')).fcStatus;
+  if (!now || now.state === 'closed' || now.tabId !== t.id) await api.storage.local.set({ fcStatus: { ...(now || {}), state: 'starting', text: 'Starting the search window…', beat: Date.now(), tabId: t.id, jobTab: null, current: null } }).catch(() => {});
 }
 let runnerTab = null;
 // Your own browser windows (the minimized searching window doesn't count).
@@ -994,7 +999,7 @@ function freshStart() {
 // Tab numbers start again when the browser restarts, so the old marks mean nothing then.
 // A searching window the browser brought back from last time ("continue where you left off"):
 // close it. A fresh minimized one opens when a search needs it.
-async function swCloseRestored() { try { const tabs = await api.tabs.query({ url: SW_PAGE + '*' }); for (const w of new Set(tabs.map(t => t.windowId))) await api.windows.remove(w).catch(() => {}); await swRemember(null); } catch (e) { /* none */ } }
+async function swCloseRestored() { try { const tabs = await api.tabs.query({ url: SW_PAGE + '*' }); if (tabs.length) await api.storage.local.set({ ppRunnerQuit: Date.now() }).catch(() => {}); for (const w of new Set(tabs.map(t => t.windowId))) await api.windows.remove(w).catch(() => {}); await swRemember(null); } catch (e) { /* none */ } }
 // Saved items by the start of their name (FC.storedLike when fc-store.js loaded, else read all).
 const bgLike = async prefix => { if (typeof FC !== 'undefined' && FC.storedLike) return FC.storedLike(prefix); const all = await api.storage.local.get(null), out = {}; for (const k of Object.keys(all)) if (k.startsWith(prefix)) out[k] = all[k]; return out; };
 async function forgetSearchTabs() {
@@ -1194,7 +1199,7 @@ api.storage.onChanged.addListener(ch => {
   if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
-api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); swCloseRestored(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); keepAlive(false); newBadge(); driveNudge(true); });
+api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); swCloseRestored().then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
 api.runtime.onInstalled.addListener(d => {
   fiftySchedule(); bnSchedule(); newBadge();
   if (d.reason === 'update') { api.storage.local.set({ ppUpdatedAt: Date.now() }).catch(() => {}); freshStart(); }
