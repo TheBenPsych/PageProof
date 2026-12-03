@@ -2930,6 +2930,8 @@ const FC = (() => {
       }
       if (status === 'skip') { c.skipped = now; }
       else { c.status = status; c.answered = now; delete c.skipped; }
+      // All copies review pick 13: Removed › By PageProof only counts what PageProof removed itself.
+      if (!extra.removedBy) delete c.removedBy;
       Object.assign(c, extra);
       touchedPhotos.add(c.photo);
       if (status === 'removed' && extra.removedBy !== 'weakmaybe') {

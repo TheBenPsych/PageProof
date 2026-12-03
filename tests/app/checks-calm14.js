@@ -138,7 +138,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   // ---- Not finished tab + Home keep the waiting warning (A1)
   await page.goto(url('app.html#found?filter=Not%20finished')); await page.waitForSelector('#nfWait', { timeout: 60000 });
   const nf = await page.evaluate(() => { const b = document.querySelector('#nfWait'); return { t: b.textContent.replace(/\s+/g, ' '), cap: !!b.querySelector('[data-act="capturecopy"]'), see: b.querySelector('a').getAttribute('href'), tab: document.querySelector('.ansbar .on').textContent }; });
-  ok(/waiting for a capture/.test(nf.t) && /The oldest has waited \d+ days/.test(nf.t) && nf.cap && /^#library\?filter=Waiting/.test(nf.see) && /Not finished/.test(nf.tab), 'Copies found › Not finished shows the waiting warning with Capture the oldest: ' + nf.t.slice(0, 80));
+  ok(/waiting for a capture/.test(nf.t) && /The oldest has waited \d+ days/.test(nf.t) && nf.cap && /^#library\?filter=Waiting/.test(nf.see) && /To send to legal/.test(nf.tab), 'Copies found › Not finished shows the waiting warning with Capture the oldest: ' + nf.t.slice(0, 80));
   await page.click('.ansbar [data-v="New"]'); await T(900);
   ok(!(await page.$('#nfWait')), 'The warning is only on the Not finished tab');
   await page.goto(url('app.html#home')); await page.waitForSelector('#jobCapture', { timeout: 60000 });

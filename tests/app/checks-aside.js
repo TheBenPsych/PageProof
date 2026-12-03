@@ -89,7 +89,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(t.g === 'Stolen' && /same photo, your client's credit was taken off/.test(t.gl || ''), 'the Stolen button is outlined, with the reason ' + JSON.stringify(t));
   ok(t.k, 'nothing suggested for the 75% Maybe');
   await page.goto(url('app.html#found?open=' + encodeURIComponent(ids.h))); await page.waitForTimeout(2500);   // weak Maybes sit in their fold at the bottom
-  ok(await page.evaluate(() => { const b = document.querySelector('.dans .sugg'); return b && b.textContent.trim(); }) === 'Remove', 'the panel outlines Remove for the weak Maybe');
+  ok(await page.evaluate(() => { const b = document.querySelector('.dans .sugg b'); return b && b.textContent.trim(); }) === 'Remove', 'the panel outlines Remove for the weak Maybe');   // the label only: the button also shows its key letter
   const foot = await page.evaluate(() => (document.querySelector('.sugfoot') || {}).innerText || '');
   ok(/Suggested\s*Remove, because only 40% lines up/.test(foot) && /Enter/.test(foot), 'the panel says the suggestion and that Enter takes it');
   await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());

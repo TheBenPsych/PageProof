@@ -140,6 +140,9 @@ const NT_OK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" strok
 const ntCopiedKeys = id => { if (!NT.copied || NT.copied.id !== id) NT.copied = { id, keys: new Set() }; return NT.copied.keys; };
 const ntCopyMark = done => done ? `<span class="sx-tag ok">${NT_OK}Copied</span>` : `<span class="btn sm pcbtn">${NT_CP} Copy</span>`;
 const ntCopyCount = (n, all) => `${n} of ${all} lines copied. Copy a line, then paste it into the same box in the portal.`;
+// All copies review pick 3: remember that portal lines were copied for a copy, so its row on
+// To send to legal moves on to Mark sent to legal.
+function ntPortalUsed(id) { if (typeof clSet === 'function' && typeof clOf === 'function' && !clOf({ id }).portal) clSet(id, { portal: new Date().toISOString() }).catch(() => {}); }
 async function ppPortalCard(c, p, reg) {
   if (!c || c.status !== 'stolen') return '';
   const v = await ntPortalValues(c, p, reg);
@@ -167,6 +170,7 @@ Object.assign(ACTS, {
     if (!val) return;
     ntCopy(val, label + ' copied');
     if (k === 'screengrab') return;
+    ntPortalUsed(NT.portal.id);
     const got = ntCopiedKeys(NT.portal.id);
     got.add(String(v));
     // Show it in place, no redraw, so the panel doesn't jump.
@@ -180,6 +184,7 @@ Object.assign(ACTS, {
   },
   pcopyall: () => {
     if (!NT.portal) return;
+    ntPortalUsed(NT.portal.id);
     const v = NT.portal.v;
     ntCopy(NT_PORTAL.map(([k, label]) => k === 'images' ? v.images.map((u, i) => label + ' ' + (i + 1) + ': ' + u).join('\n') || label + ' 1:' : label + ': ' + (v[k] || '')).join('\n'), 'The whole form copied');
   },

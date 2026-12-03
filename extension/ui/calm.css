@@ -109,6 +109,22 @@
 .morerow:hover{background:var(--hover);border-radius:var(--r-ctl)}
 /* tick boxes picked: a floating Windows bar */
 .bulk.float{border-radius:var(--r-card);background:var(--surface);border:1px solid var(--line);box-shadow:var(--pop);color:var(--ink)}
+/* All copies review pick 4 (2026-12-03): the bar is white, so its buttons need dark words (they were white on white) */
+.bulk.float{padding:8px 10px 8px 18px}
+.bulk.float .bb{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-ctl);margin-left:4px}
+.bulk.float .bb:hover{background:var(--hover)}
+.bulk.float .bb.stolen{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+.bulk.float .bb.licensed{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.bulk.float .bb.x{color:var(--faint);border-color:transparent;background:transparent}
+.bulk.float .bsep{background:var(--line)}
+.bulk.float .bb:focus-visible{outline:2px solid var(--accent)}
+.ghead .gpick{margin-left:auto;font-size:13px;font-weight:500;color:var(--accent)}
+.ghead .gpick+.gfold{margin-left:10px}
+.ghead .gpick.on{background:var(--accent-soft,var(--hover))}
+/* pick 2: the two quiet labels when some clients are starred */
+.found-card .cbody>.gsect{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:18px 4px 0}
+/* pick 1: where the Maybes start inside a client */
+.maybesep{margin:6px 0;padding:6px 12px;border-radius:var(--r-ctl);font-size:13px;font-weight:500;color:var(--warn);background:var(--warn-soft,color-mix(in srgb,var(--warn) 12%,transparent))}
 
 /* --- while a copy is open: the list keeps what you need to pick the next one --- */
 .content:has(> .drawer) .crow .acts .btn:not(.icon){display:none}
@@ -2437,6 +2453,26 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .factline .fchip.fmaybe{color:var(--warn);font-weight:600}
 #keysBtn{display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:13px}
 .sxfiles .ddm{min-width:240px;display:flex;flex-direction:column}.sxfiles .ddm .btn{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}.sxfiles .ddm .btn:hover{background:var(--hover)}
+/* All copies review (2026-12-03) */
+/* pick 10: Row size inside the Columns menu */
+.ddm .ddh{display:block;padding:8px 10px 4px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.ddm .denseseg{margin:2px 10px 6px;display:flex}
+.ddm .denseseg button{flex:1}
+/* pick 7: hidden countries said out loud */
+.ctryline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 4px 10px;font-size:13.5px;color:var(--muted)}
+.ctryline b{color:var(--ink)}
+.ctryline .ctrydot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.ctryline .linkbtn{font-weight:600}
+/* pick 6: one match chip coloured by the answer */
+.mpill.mmaybe{background:var(--warn-soft,color-mix(in srgb,var(--warn) 14%,transparent));color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.mpill.msame{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+/* pick 11: the key for each answer, on its button */
+.dans .btn{position:relative}
+.dans .akey{position:absolute;top:3px;right:5px;font:600 10.5px/1 inherit;color:var(--faint);background:var(--sunk,var(--hover));border:1px solid var(--line);border-radius:3px;padding:1px 4px;pointer-events:none}
+/* pick 12: where the other copies are */
+.dnav .dweak{color:var(--warn)}
+/* pick 15: long filter lists scroll */
+.fpdd .ddm{max-height:min(420px,60vh);overflow-y:auto}
 
 /* Set aside for you (Pixmole picks 1-4, 2026-12-03): the reason line on the Set aside tab,
    the suggested answer (outlined button with a small "Suggested" above it, and a line). */

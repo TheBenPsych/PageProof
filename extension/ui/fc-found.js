@@ -190,7 +190,8 @@ function claimOf(c) {
   const n = Math.max(1, Math.min(5, why.length));
   return { n, why, miss, word: ['', 'Weak', 'Weak', 'Fair', 'Strong', 'Very strong'][n] };
 }
-const claimLine = c => !c.claim || c.status === 'removed' || c.status === 'licensed' ? '' : `<div class="l4 cstr" title="${esc('Claim strength: ' + c.claim.n + ' of 5. ' + [...c.claim.why, ...c.claim.miss.map(m => '(' + m + ')')].join(' · '))}"><span class="cdots" aria-hidden="true">${'<i class="on"></i>'.repeat(c.claim.n)}${'<i></i>'.repeat(5 - c.claim.n)}</span><b>${c.claim.word} claim</b><span class="faint">${esc(c.claim.why.join(' · '))}</span></div>`;   // 2026-12-02 (Ben): only what is known; the rest is in the tooltip
+// All copies review pick 5: no line when PageProof knows nothing yet (it said "Weak claim" on almost every row).
+const claimLine = c => !c.claim || !c.claim.why.length || c.status === 'removed' || c.status === 'licensed' ? '' : `<div class="l4 cstr" title="${esc('Claim strength: ' + c.claim.n + ' of 5. ' + [...c.claim.why, ...c.claim.miss.map(m => '(' + m + ')')].join(' · '))}"><span class="cdots" aria-hidden="true">${'<i class="on"></i>'.repeat(c.claim.n)}${'<i></i>'.repeat(5 - c.claim.n)}</span><b>${c.claim.word} claim</b><span class="faint">${esc(c.claim.why.join(' · '))}</span></div>`;   // 2026-12-02 (Ben): only what is known; the rest is in the tooltip
 const actScore = c => (c.status === 'new' || c.status === 'stolen' ? 40 : 0) + (c.repeat && c.status === 'new' ? 30 : 0) + (c.status !== 'removed' ? 20 : 0) + (c.use === 'shop' ? 20 : 0) + (c.credit === 'removed' ? 12 : 0) + (c.risk.level === 'sus' ? -6 : 0) + (c.claim ? c.claim.n * 8 : 0) + (c.pct || 0) / 10;
 const tagFor = c => `<span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span>`;
 const lineBar = p => p == null || p < 0 ? '<span class="faint" style="font-size:12.5px">—</span>' : `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num" style="width:34px;text-align:right;font-weight:600">${p}%</span><span class="bar" style="width:46px;flex-shrink:0"><i style="width:${p}%;background:${p >= 80 ? 'var(--bad)' : p >= 60 ? 'var(--warn)' : 'var(--faint)'}"></i></span></div>`;
@@ -739,7 +740,10 @@ function signals(c) {
 const stolenBefore = c => !!c.known || (c.repeat > 0 && c.status === 'new' && !isSoc(c));
 const knownTag = c => c.known ? '<span class="tag bad" style="font-size:11.5px" title="This exact page is on your list of links stolen before (Settings › Site lists › Stolen before links)">Stolen before</span>' : '';
 const spamTag = c => !c.spam ? '' : c.spam[0] === FC.PAGE_GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="Their page answers &quot;Page not found&quot;: the photo is not there (any more)">Page gone</span>` : c.spam[0] === FC.GONE_WHY ? `<span class="tag grey" style="font-size:11.5px" title="This website no longer exists: its address leads nowhere">Site gone</span>` : `<span class="tag grey" style="font-size:11.5px" title="${esc('Looks like a spam blog: ' + c.spam.join(', '))}">Spam blog</span>`;
-const sigIcons = c => { const s = signals(c); return knownTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
+// All copies review pick 6: on a row whose Match chip already says Maybe, the separate
+// "Maybe the same" tag is left out.
+const chipSaysMaybe = c => !!(state.fCols && state.fCols.pct) && c.match === 'maybe' && !coverWait(c);
+const sigIcons = c => { const s = signals(c).filter(x => !(x[3] === 'Maybe the same' && chipSaysMaybe(c))); return knownTag(c) + spamTag(c) + (s.length ? `<span class="sig">${s.map(([col, i, t, w]) => `<span class="tag ${col}" title="${esc(t)}">${ic(i, 13)}<span>${esc(w || t)}</span></span>`).join('')}</span>` : ''); };
 // Before a copy is marked Stolen: the kind of site (once per site) and the rules that apply.
 // Resolves 'stolen', 'removed' (Remove instead) or null (cancelled).
 async function ruleGate(c) {
@@ -931,13 +935,14 @@ async function drawer(list) {
   ${c.status === 'removed' ? `<div class="banner info" style="padding:10px 12px"><span style="flex:1;font-size:14px"><b>Removed</b><br><span class="muted">Hidden from your results. It won't come back for this photo.</span></span><button class="btn" data-act="putback">Put back</button></div>` : `
     ${c.status === 'later' ? `<div class="row" style="gap:8px;font-size:13.5px"><span>${tagFor(c)} Answer it when you're ready.</span><button class="btn ghost sm" style="margin-left:auto" data-act="rowans" data-v="new|${esc(c.id)}">Back to New</button></div>` : ''}
     ${['stolen', 'licensed'].includes(c.status) ? (c.status === 'stolen' && typeof clFoot === 'function' ? clFoot(c) : '') : `<div class="dans ansstrip" title="Choose one and the next copy opens here">
-      <button class="btn stolen${ppSugB(c, 'stolen')}" data-act="dverdict" data-v="stolen" title="Stolen (key Y)"><b>Stolen</b></button>
-      <button class="btn licensed${ppSugB(c, 'licensed')}" data-act="dverdict" data-v="licensed" title="Licensed (key L)"><b>Licensed</b></button>
-      <button class="btn${ppSugB(c, 'removed')}" data-act="dverdict" data-v="removed" title="Remove (key N)"><b>Remove</b></button>
-      ${c.status === 'later' ? '' : `<button class="btn later" data-act="dverdict" data-v="later" title="Not sure yet: move it to Check later (key C)"><b>Check later</b></button>`}
-      <button class="btn" data-act="dverdict" data-v="skip" title="Skip (key →)"><b>Skip</b></button>
+      ${''/* All copies review pick 11: each answer shows its key */}
+      <button class="btn stolen${ppSugB(c, 'stolen')}" data-act="dverdict" data-v="stolen" title="Stolen (key Y)"><b>Stolen</b><kbd class="akey" aria-hidden="true">Y</kbd></button>
+      <button class="btn licensed${ppSugB(c, 'licensed')}" data-act="dverdict" data-v="licensed" title="Licensed (key L)"><b>Licensed</b><kbd class="akey" aria-hidden="true">L</kbd></button>
+      <button class="btn${ppSugB(c, 'removed')}" data-act="dverdict" data-v="removed" title="Remove (key N)"><b>Remove</b><kbd class="akey" aria-hidden="true">N</kbd></button>
+      ${c.status === 'later' ? '' : `<button class="btn later" data-act="dverdict" data-v="later" title="Not sure yet: move it to Check later (key C)"><b>Check later</b><kbd class="akey" aria-hidden="true">C</kbd></button>`}
+      <button class="btn" data-act="dverdict" data-v="skip" title="Skip (key →)"><b>Skip</b><kbd class="akey" aria-hidden="true">→</kbd></button>
     </div>${typeof ppSugFoot === 'function' ? ppSugFoot(c) : ''}`}`}
-    <div class="dfoot2"><span class="dnav"><button class="btn sm icon" data-act="dstep" data-v="-1" aria-label="Previous copy"${idx > 0 ? '' : ' disabled data-why="This is the first copy in the list."'}>‹</button><span class="muted num">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}</span><button class="btn sm icon" data-act="dstep" data-v="1" aria-label="Next copy"${idx >= 0 && idx < list.length - 1 ? '' : ' disabled data-why="This is the last copy in the list."'}>›</button></span><span style="flex:1"></span><button class="btn sm" data-act="evidence">${ic('doc', 15)} Evidence report</button><button class="btn sm" data-act="capturecopy">${ic('capture', 15)} Capture</button><button class="btn sm" data-act="dmore" data-v="${esc(c.id)}" aria-label="More choices" title="More choices">${ic('dots', 15)}</button></div>
+    <div class="dfoot2"><span class="dnav"><button class="btn sm icon" data-act="dstep" data-v="-1" aria-label="Previous copy"${idx > 0 ? '' : ' disabled data-why="This is the first copy in the list."'}>‹</button><span class="muted num">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}${idx >= 0 && WEAK_OUT ? `<span class="dweak" title="The weak Maybes are folded at the bottom of the list. Open that fold to step through them too."> · then ${plural(WEAK_OUT, 'weak Maybe')}</span>` : ''}</span><button class="btn sm icon" data-act="dstep" data-v="1" aria-label="Next copy"${idx >= 0 && idx < list.length - 1 ? '' : ' disabled data-why="This is the last copy in the list."'}>›</button></span><span style="flex:1"></span><button class="btn sm" data-act="evidence">${ic('doc', 15)} Evidence report</button><button class="btn sm" data-act="capturecopy">${ic('capture', 15)} Capture</button><button class="btn sm" data-act="dmore" data-v="${esc(c.id)}" aria-label="More choices" title="More choices">${ic('dots', 15)}</button></div>
   </div></aside>`;
 }
 
@@ -960,6 +965,26 @@ function colHead(rows) {   // rows = the ids of the copies showing
   return `<div class="crow calmhdr" id="colHead"><input type="checkbox" class="cpick cpickall" aria-label="Pick every copy showing" title="Pick every copy showing" data-act="pickall" ${all ? 'checked' : ''}><span class="chpair" aria-hidden="true"></span><div class="cinfo"><b>Copy</b></div><div class="ccols">${col('pct', 'Match')}${col('client', 'Client')}${col('dmg', 'Damages')}${col('use', 'How it’s used')}${col('country', 'Country')}${state.fTab === 'social' ? col('posted', 'Posted') : ''}${col('found', 'Found')}</div><div class="acts" aria-hidden="true"></div></div>`;
 }
 let LIST = [];           // the copies in the order they're shown, so an answer can open the next one
+// All copies review (2026-12-03): which client headings are ★ priority (pick 2), each group's copy ids
+// for "Pick all" (pick 4), and how many weak Maybes sit folded at the bottom (pick 12).
+const STAR_G = new Map(), GROUP_IDS = new Map();
+// Pick 3: the "Not finished" tab is called "To send to legal"; inside it keeps its old name.
+// Pick 13: Removed › removed by you or by PageProof (weak Maybe never answered, not on their page,
+// photo stopped, the checker...). Any copy with a removedBy reason was removed by PageProof.
+const rmPass = c => state.fFilter !== 'Removed' || !state.fRmBy || (state.fRmBy === 'pp') === !!c.removedBy;
+const TAB_NAME = f => f === 'Not finished' ? 'To send to legal' : f;
+let NF_WAIT = new Set();   // Stolen copies still waiting for a capture (read when that tab is open)
+// Pick 3: on To send to legal, each row's button is the one thing still missing.
+const nfStep = c => state.fFilter !== 'Not finished' || c.status !== 'stolen' || typeof clOpen !== 'function' || !clOpen(c) ? '' : NF_WAIT.has(c.id) ? 'cap' : !clOf(c).portal ? 'portal' : 'sent';
+const nfTag = c => ({ cap: '<span class="tag grey nfwhat">No capture yet</span>', portal: '<span class="tag grey nfwhat">Captured</span>', sent: '<span class="tag grey nfwhat">Portal lines copied</span>' })[nfStep(c)] || '';
+function nfNext(c) {
+  const id = esc(c.id), st = nfStep(c);
+  if (st === 'cap') return `<button class="btn sm primary nfnext" data-act="capturecopy" data-v="${id}">Capture</button>`;
+  if (st === 'portal') return `<button class="btn sm primary nfnext" data-act="nfportal" data-v="${id}" title="Open the copy with the legal portal's lines ready to copy">Portal lines</button>`;
+  if (st === 'sent') return `<button class="btn sm primary nfnext" data-act="nfsent" data-v="${id}">Mark sent to legal</button>`;
+  return '';
+}
+let WEAK_OUT = 0;
 const WHEN = { any: ['Any time', 0], today: ['Today', 1], week: ['This week', 7], month: ['This month', 31] };
 const MATCH = { any: 'All', exact: 'Exact', strong: 'Strong', loose: 'Loose' };
 // Exact: the same photo and 95% or more lines up. Strong: 80% or more. Loose: everything else.
@@ -980,7 +1005,15 @@ const flagWords = c => {
 const USE_SHORT = { copied: 'On their site', embedded: 'Embed', social: 'Social post', shop: 'Shop or ad', unknown: 'Not known' };
 const FCOLS = [['pct', 'Match'], ['client', 'Client'], ['dmg', 'Damages'], ['use', 'How it\'s used'], ['country', 'Country'], ['posted', 'Posted (social media)'], ['found', 'Found']];
 // UI overhaul: one coloured pill instead of the old number + thin bar. Green = almost surely the same photo.
-const luBar = p => p == null || p < 0 ? '<span class="faint">–</span>' : `<span class="mpill ${p >= 80 ? 'hi' : p >= 50 ? 'mid' : 'lo'}" data-gloss="Lines up"><b class="num">${p}%</b> match</span>`;
+// All copies review pick 6 (2026-12-03): one chip coloured by the answer: green "Same · 91%",
+// yellow "Maybe · 62%" (pointing at it says why it is a Maybe).
+const luBar = c => {
+  const p = c.pct, has = p != null && p >= 0;
+  if (c.match === 'maybe') { const w = typeof ppMaybeWhy === 'function' ? ppMaybeWhy(c) : ''; return `<span class="mpill mid mmaybe" title="${esc('Maybe the same photo. Look closely.' + (w ? ' Why Maybe: ' + w : ''))}"${has ? ' data-gloss="Lines up"' : ''}>Maybe${has ? ` · <b class="num">${p}%</b>` : ''}</span>`; }
+  if (!has) return '<span class="faint">–</span>';
+  if (c.match === 'same') return `<span class="mpill hi msame" title="The same photo" data-gloss="Lines up">Same · <b class="num">${p}%</b></span>`;
+  return `<span class="mpill ${p >= 80 ? 'hi' : p >= 50 ? 'mid' : 'lo'}" data-gloss="Lines up"><b class="num">${p}%</b> match</span>`;
+};
 // UI overhaul: the friendly page when every new copy has an answer.
 const caughtUp = (nStolen, nLater = 0) => `<div class="cempty caught" role="status"><span class="cok" aria-hidden="true">${ic('check', 30)}</span><b>All caught up</b>Every new copy has an answer. Keep searching adds new finds here as they come in.
   <div class="row" style="justify-content:center;gap:8px;margin-top:14px">${nLater ? `<button class="btn" data-act="ffilter" data-v="Check later">${ic('clock', 15)} Check later (${nLater})</button>` : ''}${nStolen ? `<button class="btn" data-act="ffilter" data-v="Stolen">See the stolen copies (${nStolen})</button>` : ''}<a class="btn" href="#keep">${ic('find', 15)} Keep searching</a></div></div>`;
@@ -1011,13 +1044,13 @@ function copyRow(c) {
     <input type="checkbox" class="cpick" aria-label="Pick ${esc(isSoc(c) && c.acct ? c.acct.handle : c.site)}" data-act="pick" data-v="${esc(c.id)}" ${state.picked.includes(c.id) ? 'checked' : ''}>
     <div class="cpair" data-hover="${esc(c.id)}"><img class="ours" src="${oursImg(p)}" alt="" loading="lazy"><img class="thumb" src="${theirImg(c)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
     <div class="cinfo">
-      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}</div>`}
+      ${isSoc(c) ? socLine(c) : `<div class="l1">${newSince(c)}<b>${esc(c.site)}</b>${limTag(c)}${ctryTag(c)}${popTag(c)}${done || c.status === 'later' ? tagFor(c) : ''}${embedTag(c)}${sigIcons(c)}${typeof ppRowTags === 'function' ? ppRowTags(c) : ''}${typeof clRowTag === 'function' ? clRowTag(c) : ''}${nfTag(c)}${c.status === 'removed' && c.removedBy === 'stopped' ? '<span class="tag grey" title="Removed when you stopped searching this photo. Search again on the client\'s photos page brings it back.">Photo stopped</span>' : ''}${c.status === 'removed' && c.removedBy === 'pagecheck' ? '<span class="tag grey" title="Their picture is on another website, and none of the pictures on their own page is your client\'s photo. Put back if you see it there.">Not on their page</span>' : ''}${c.status === 'removed' && c.removedBy === 'weakmaybe' ? '<span class="tag grey" title="A Maybe under 50% that nobody answered for 30 days. Put back if it is a copy.">Weak Maybe, never answered</span>' : ''}${c.status === 'removed' && c.removedBy && !['stopped', 'pagecheck', 'weakmaybe'].includes(c.removedBy) ? `<span class="tag grey" title="PageProof moved this to Removed by itself. Put back if it is a copy.">${c.removedBy === 'postcheck' ? 'Not in the post' : c.removedBy === 'linkcard' ? 'Link preview only' : c.otherShot ? 'Another shot of the same place' : 'Removed by PageProof'}</span>` : ''}</div>`}
       ${state.fDense ? '<span class="dline">' : ''}<a class="curl" href="${safeUrl(c.url)}" target="_blank" rel="noreferrer" data-act="openlink" title="Open this page in a new tab"><span>${esc(String(c.url || '').replace(/^https?:\/\/(www\.)?/, ''))}</span>${ic('ext', 13)}</a>${state.fDense ? `<span class="dname" title="Your photo">${esc(c.photoName)}</span></span>` : ''}${c.alts && c.alts.length ? `<span class="tag grey altn" title="${esc(c.alts.join('\n'))}" data-gloss="Same page">+${c.alts.length} ${c.alts.length === 1 ? 'address' : 'addresses'}</span>` : ''}
       <div class="l3">${esc(c.photoName)}<span class="l3x">${isSoc(c) && c.acct ? ' · ' + esc(c.site) : ''}${c.pct >= 0 && c.pct != null ? ` · <b class="num" data-gloss="Lines up">${c.pct}%</b> lines up` : ''} · ${esc(FC.USE[c.use][0])}${c.country ? ' · ' + esc(c.country) : ''} · found ${shortDate(c.firstSeen).toLowerCase()}</span></div>
       ${claimLine(c)}${typeof ppMaybeLine === 'function' ? (state.fDense ? '' : ppMaybeLine(c)) : ''}${typeof ppAsideRow === 'function' ? ppAsideRow(c) : ''}
     </div>
-    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c.pct))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
-    <div class="acts">${state.fFilter === 'Set aside' && typeof ppAsideActs === 'function' && ppAsideOf(c) ? ppAsideActs(c) : c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`
+    <div class="ccols">${cell('pct', 'Match', coverWait(c) ? '<span class="faint" title="The post\'s cover is another picture. PageProof is opening the post to look at all its pictures.">Checking…</span>' : luBar(c))}${cell('client', 'Client', c.clientName ? `<span title="${esc(c.clientName)}">${esc(c.clientName)}</span>` : '<span style="color:var(--warn);font-weight:600">Unknown</span>')}${K.dmg ? (dmgCell(c) ? `<span class="cc-dmg"><i>Damages</i>${dmgCell(c)}</span>` : '<span class="cc-dmg" aria-hidden="true"></span>') : ''}${cell('use', 'Use', `<span title="${esc(FC.USE[c.use][0] + ': ' + FC.USE[c.use][1])}">${esc(USE_SHORT[c.use] || FC.USE[c.use][0])}</span>`)}${cell('country', 'Country', `<span>${esc(c.country || 'Not known')}</span>`)}${state.fTab === 'social' ? cell('posted', 'Posted', postedCell(c)) : ''}${cell('found', 'Found', `<span>${esc(shortDate(c.firstSeen))}</span>`)}</div>
+    <div class="acts">${state.fFilter === 'Set aside' && typeof ppAsideActs === 'function' && ppAsideOf(c) ? ppAsideActs(c) : c.status === 'removed' ? `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Put back</button>` : done ? (nfNext(c) || `<button class="btn sm" data-act="rowans" data-v="new|${esc(c.id)}">Change answer</button>`)
       : `<button class="btn sm stolen${ppSugB(c, 'stolen')}" data-act="rowans" data-v="stolen|${esc(c.id)}">Stolen</button><button class="btn sm licensed${ppSugB(c, 'licensed')}" data-act="rowans" data-v="licensed|${esc(c.id)}">Licensed</button><button class="btn sm${ppSugB(c, 'removed')}" data-act="rowans" data-v="removed|${esc(c.id)}">Remove</button>`}
       <button class="btn sm icon" data-act="rowmenu" data-v="${esc(c.id)}" aria-label="More choices for ${esc(c.site)}">${ic('dots', 18)}</button></div></div>`;
 }
@@ -1097,11 +1130,14 @@ V.found = async () => {
   fillCountriesSoon();
   popSoon();
   if (!state.fCols || !state.dView) {
-    const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcDView', 'fcCalmCols', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
+    const pr = await api.storage.local.get(['fcCols', 'fcDense', 'fcDView', 'fcCalmCols', 'fcNoUseCol', 'fcDrawerW', 'fcSeenAt']).catch(() => ({}));
     state.fDense = !!pr.fcDense;   // 4.104 Roomy / Compact, remembered on this computer
-    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: true, country: false, posted: true, found: true }, pr.fcCols || {});
+    state.fCols = Object.assign({ pct: true, client: true, dmg: true, use: false, country: false, posted: true, found: true }, pr.fcCols || {});
     // Calm look: Country is off to start with (it mostly says "Not known"). Done once; tick it in Columns to bring it back.
     if (!pr.fcCalmCols) { state.fCols.country = false; api.storage.local.set({ fcCalmCols: 1, fcCols: state.fCols }).catch(() => {}); }
+    // All copies review pick 9 (2026-12-03): "How it's used" said "On their site" on nearly every row,
+    // so the column is off (once; Columns can turn it back on). A shop or embed still has its own tag.
+    if (!pr.fcNoUseCol) { state.fCols.use = false; api.storage.local.set({ fcNoUseCol: 1, fcCols: state.fCols }).catch(() => {}); }
     state.drawerW = +pr.fcDrawerW || 0;
     // New since you last looked: copies found after your last visit to this page get a blue dot.
     state.seenAt = pr.fcSeenAt || '';
@@ -1139,16 +1175,23 @@ V.found = async () => {
   const sorters = { act: (a, b) => actScore(b) - actScore(a), pct: (a, b) => (b.pct || 0) - (a.pct || 0), risk: (a, b) => ({ sus: 2, watch: 1, ok: 0 }[b.risk.level] - { sus: 2, watch: 1, ok: 0 }[a.risk.level]), newest: (a, b) => (b.firstSeen || '').localeCompare(a.firstSeen || ''), pop: (a, b) => (b.popL - a.popL) || ((a.pop || 9e9) - (b.pop || 9e9)) || actScore(b) - actScore(a), fol: (a, b) => (folOf(b) ?? -1) - (folOf(a) ?? -1) || actScore(b) - actScore(a) };
   // 5d : copies on a site whose company is "Not a viable entity" go to the bottom.
   const low = c => (typeof ppEntLow === 'function' && ppEntLow(c) ? 1 : 0), srt = sorters[state.fSort] || sorters.act;
-  let rows = all.filter(c => passMain(c) && passStatus(c)).sort((a, b) => low(a) - low(b) || srt(a, b));
+  // All copies review pick 1 (2026-12-03): with Best claims first, copies the checker is sure about
+  // come before the Maybes (a 62% Maybe used to sit above a sure 91% copy).
+  const mb = c => state.fSort === 'act' && c.match === 'maybe' ? 1 : 0;
+  let rows = all.filter(c => passMain(c) && passStatus(c) && rmPass(c)).sort((a, b) => low(a) - low(b) || mb(a) - mb(b) || srt(a, b));
   rows = holdRows(rows, draw);
+  NF_WAIT = state.fFilter === 'Not finished' && typeof needsCapture === 'function' ? new Set((await needsCapture().catch(() => ({ up: [] }))).up.map(c => c.id)) : new Set();
   const main = all.filter(passMain);
   const cnt = f => f === 'Set aside' ? (() => { const was = state.fFilter; state.fFilter = f; try { return everything.filter(c => asideIn(c) && passMain(c)).length; } finally { state.fFilter = was; } })() : main.filter(c => passStatus(c, f)).length;
   const groups = [];
   const by = (keyFn) => { const m = new Map(); for (const c of rows) { const k = keyFn(c); if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; };
   if (state.fView === 'client') {
     const m = by(c => c.clientName || 'Client unknown');
-    for (const [k, xs] of [...m.entries()].sort((a, b) => (a[0] === 'Client unknown') - (b[0] === 'Client unknown') || a[0].localeCompare(b[0]))) {
+    // All copies review pick 2: ★ priority clients first, then everyone else A to Z.
+    const pri = n => (FCD.clients.get(n) || {}).priority ? 1 : 0;
+    for (const [k, xs] of [...m.entries()].sort((a, b) => (a[0] === 'Client unknown') - (b[0] === 'Client unknown') || pri(b[0]) - pri(a[0]) || a[0].localeCompare(b[0]))) {
       const cl = FCD.clients.get(k);
+      STAR_G.set('cc:' + k, !!(cl && cl.priority));
       // Second check-up (pick 1): the heading is drawn after weak Maybes have moved to their own
       // fold at the bottom, so it counts only the copies under it and says where the rest went.
       groups.push(['cc:' + k, (ys, weakN) => `${k === 'Client unknown' ? '<span class="cav grey" aria-hidden="true">?</span>' : avatar(k)}<b class="gname"${k === 'Client unknown' ? ' style="color:var(--warn)"' : ''}>${cl && cl.priority ? '<span style="color:var(--warn)">★</span> ' : ''}${esc(k)}</b><span class="gchip">${plural(new Set(ys.map(x => x.photo)).size, 'photo')}</span><span class="gchip">${plural(ys.length, 'copy', 'copies')}</span>${weakN ? `<span class="gchip gweak">+${plural(weakN, 'weak Maybe')} at the bottom</span>` : ''}`, xs, 'client']);
@@ -1195,15 +1238,27 @@ V.found = async () => {
   const list = [];
   let shown = 0, body = '';
   const foldSites = state.fView !== 'site' && state.fView !== 'owner' && state.fView !== 'account';
+  WEAK_OUT = 0; GROUP_IDS.clear();
+  // Pick 2: when some clients are ★ priority and some are not, two quiet labels say which is which.
+  const twoSects = state.fView === 'client' && groups.some(g => STAR_G.get(g[0])) && groups.some(g => g[0] !== 'weak' && !STAR_G.get(g[0]));
+  let sect = '';
   for (const [k, head, xs, fold, weakN] of groups) {
     if (shown >= state.more) break;
     const html = typeof head === 'function' ? head(xs, weakN || 0) : head;
     let open = true;
+    if (twoSects && k !== 'weak') {
+      const now = STAR_G.get(k) ? 'star' : 'rest';
+      if (now !== sect) { body += `<div class="gsect" data-for="gsect-${now}">${now === 'star' ? '★ Priority clients first' : 'Everyone else, A to Z'}</div>`; sect = now; }
+    }
     if (html) {
       if (fold === 'client') {
         // Client headings start open; a click folds them (remembered as "cc:<client>" in state.exp).
         open = !state.exp.includes(k);
-        body += `<div class="ghead fold chead" data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? 'Click to fold' : 'Click to open'}">${html}<span class="gfold${open ? ' on' : ''}" aria-hidden="true">▾</span></div>`;
+        // Pick 4: "Pick all N" picks every copy of this client that is showing.
+        GROUP_IDS.set(k, xs.map(x => x.id));
+        const allPicked = xs.length > 1 && xs.every(x => state.picked.includes(x.id));
+        const pickBtn = xs.length > 1 ? `<button class="btn sm gpick${allPicked ? ' on' : ''}" data-act="gpick" data-v="${esc(k)}" aria-pressed="${allPicked}" title="${allPicked ? 'Unpick these copies' : 'Pick every copy of this client that is showing'}">${allPicked ? 'Unpick all' : 'Pick all ' + xs.length}</button>` : '';
+        body += `<div class="ghead fold chead" data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? 'Click to fold' : 'Click to open'}">${html}${pickBtn}<span class="gfold${open ? ' on' : ''}" aria-hidden="true">▾</span></div>`;
       } else {
       const canFold = fold && (xs.length > 3 || k === 'weak');
       // Ben (2026-11-30): account, site and owner headings start open; a click folds them
@@ -1212,7 +1267,7 @@ V.found = async () => {
       open = !canFold || (startOpen ? !state.exp.includes(k) : state.exp.includes(k));
       body += `<div class="ghead${canFold ? ' fold' : ''}${k === 'weak' ? ' weakhead' : ''}" ${canFold ? `data-act="gtoggle" data-v="${esc(k)}" role="button" tabindex="0" aria-expanded="${open}"` : ''}>${canFold ? `<span class="caret${open ? ' on' : ''}">▸</span>` : ''}${html}<span class="faint gcount">${plural(xs.length, 'copy', 'copies')}${canFold ? (open ? ' · click to fold' : ' · click to open') : ''}</span></div>`;
       }
-      if (!open && !xs.some(x => x.id === state.open)) continue;
+      if (!open && !xs.some(x => x.id === state.open)) { if (k === 'weak') WEAK_OUT = xs.length; continue; }
     }
     // Copies from one site sit together, with one bar under them to fold them or answer them all.
     const clusters = new Map();
@@ -1222,8 +1277,14 @@ V.found = async () => {
     // Social posts fold per account (never "N more from instagram.com").
     for (const c of xs) { const b = !foldSites ? c.id : isSoc(c) ? (c.acct ? c.acct.handle + ' on ' + platOf(c).name : c.id) : (multi.get(c.id) || FC.baseOf(c.site)); if (!clusters.has(b)) clusters.set(b, []); clusters.get(b).push(c); }
     body += `<div class="clist" data-for="${esc(k)}">`;
+    let sawSure = false, maybeSep = false;
     for (const [b, cs] of clusters) {
       if (shown >= state.more) break;
+      // Pick 1: a quiet line where the Maybes start, under the sure copies.
+      if (state.fSort === 'act' && k !== 'weak') {
+        if (cs[0].match === 'maybe') { if (sawSure && !maybeSep) { body += '<div class="maybesep" role="note">Maybes below: the checker is not sure about these</div>'; maybeSep = true; } }
+        else sawSure = true;
+      }
       // Ben (2026-12-01, "Don't auto collapse normal matches"): copies from one site or account,
       // and "2 of your photos on this page" / "Same story" groups, all show their copies; a click
       // folds them ("m:" in state.exp = folded).
@@ -1267,7 +1328,6 @@ V.found = async () => {
   if (social) for (const [k, l] of [['fVer', 'Verified'], ['fFol', 'Followers'], ['fType', 'Type'], ['fCountry', 'Country']]) if (state[k] !== 'Any') active.push([k, l + ': ' + (k === 'fFol' ? (state[k] === 'nk' ? 'Not known' : PP_SOCIAL.FOL_BANDS[+state[k]][2]) : k === 'fVer' ? { real: 'Really verified', paid: 'Paid check', gold: 'Organisation', grey: 'Government', meta: 'Instagram/Facebook check', yes: 'Verified by the site', no: 'No check', nk: 'Not known' }[state[k]] : state[k] === 'nk' ? 'Not known' : state[k])]);
   if (state.fAcct) { const e = FCD.accts.get(state.fAcct); active.push(['fAcct', state.fAcct === '~' ? 'Account not found yet' : 'Account: ' + (e ? e.acct.handle : state.fAcct)]); }
   const shownOn = [...(state.fWhen !== 'any' ? [['fWhen', 'Found ' + WHEN[state.fWhen][0].toLowerCase()]] : []), ...(state.fMatch !== 'any' ? [['fMatch', state.fMatch[0].toUpperCase() + state.fMatch.slice(1) + ' match']] : []), ...(state.fFresh ? [['fFresh', 'Published in the last 3 months']] : []), ...active];
-  const sel = (id, label, opts, cur) => `<label>${label}<select data-act="fsel" data-v="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const live = all.filter(c => c.status !== 'removed');
   const countryList = [...new Set([...everything.map(c => c.country).filter(Boolean), ...Object.values(FC.COUNTRY)])].filter(c => !FCD.countries.includes(c)).sort();
   const outList = [...new Set(everything.filter(c => countryOut(c) && c.status !== 'removed').map(c => c.country))];
@@ -1293,6 +1353,7 @@ V.found = async () => {
   // 4.24: new spam blog copies (counted whether they are hidden or showing).
   const spamCs = everything.filter(c => c.spam && c.status === 'new' && !siteHidden(c) && !FCD.countries.includes(c.country)), spamN = spamCs.length;
   // 4.11: the old big number cards are now small Quick filter buttons. Solid blue with a tick = on.
+  const pdd = (id, label, opts, cur) => dd(id, label, opts.map(o => [String(o[0]), o[1]]), String(cur), false, 'Any');
   const qf = (label, n, on, act, v, col) => `<button class="qf${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${on ? '<span class="tick" aria-hidden="true">✓</span>' : col ? `<i style="background:var(--${col})"></i>` : ''}${label} <span class="num">${n}</span></button>`;
   const qf2 = (label, n, on, act, v, col) => n || on ? qf(label, n, on, act, v, col) : '';
   const fresh = c => c.dmg && c.dmg.end && Date.now() <= c.dmg.end.getTime();
@@ -1307,7 +1368,7 @@ V.found = async () => {
   ${typeof ppAsideBar === 'function' ? ppAsideBar(everything.filter(asideIn)) : ''}
   <section class="card found-card">
     <div class="toolbar tidy">
-      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Not finished', 'Stolen', 'Licensed', 'Removed', 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies whose claim steps are not done yet"' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${f} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
+      <div class="tabs ansbar" role="tablist" aria-label="Status">${['New', 'Check later', 'Not finished', 'Stolen', 'Licensed', 'Removed', 'Set aside', 'All'].map(f => `<button role="tab" aria-selected="${state.fFilter === f}" class="${state.fFilter === f ? 'on' : ''}" data-act="ffilter" data-v="${f}"${f === 'All' ? ' title="Every copy except the removed ones"' : f === 'Set aside' ? ' title="Copies PageProof put away by itself, each with the reason. Bring back puts one in New."' : f === 'Not finished' ? ' title="Stolen copies not sent to legal yet. Each one shows the one thing still missing."' : ''}>${state.fFilter === f ? '<i class="tick" aria-hidden="true">✓</i>' : ''}${TAB_NAME(f)} <span>${cnt(f)}</span></button>`).join('')}${['Still online', 'Back online', 'Gone'].includes(state.fFilter) ? `<button role="tab" aria-selected="true" class="on" data-act="ffilter" data-v="${state.fFilter}"><i class="tick" aria-hidden="true">✓</i>${state.fFilter} <span>${cnt(state.fFilter)}</span></button>` : ''}</div>
       ${rows.filter(isNewSince).length ? `<span class="newsince"><span class="newdot" aria-hidden="true"></span> ${rows.filter(isNewSince).length} new since you last looked</span>` : ''}
       ${social ? `<div class="seg sm" role="radiogroup" aria-label="Show">${[['copies', 'Copies'], ['accounts', 'Accounts']].map(([k, l]) => `<button role="radio" aria-checked="${state.sView === k}" class="${state.sView === k ? 'on' : ''}" data-act="sview" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
       <span style="flex:1"></span>
@@ -1316,15 +1377,15 @@ V.found = async () => {
       ${dd('fSort', cmdIc(CMD.sort) + 'Sort', [['act', 'Best claims first'], ['pct', 'Lines up most'], ...(social ? [['fol', 'Most followers']] : [['risk', 'Most suspicious'], ['pop', 'Most popular site', 'Biggest websites first (Tranco top 1 million list)']]), ['newest', 'Newest']], state.fSort, true)}
       <span class="cmdsep" aria-hidden="true"></span>
       <details class="ddw right" data-dd="dl"><summary class="ddb cmd" title="Save a spreadsheet file in your Downloads folder">${cmdIc(CMD.down)}Download</summary><div class="ddm"><button data-act="fcsv">Every copy</button><button data-act="exportstolen">Stolen copies, with claim details</button></div></details>
-      <details class="ddw right" data-dd="cols"><summary class="ddb cmd gear" title="Pick the columns" aria-label="Columns">${cmdIc(CMD.cols)}Columns</summary><div class="ddm">${FCOLS.map(([k, l]) => `<label><input type="checkbox" data-act="fcol" data-v="${k}" ${state.fCols[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}<span class="faint" style="font-size:12px;padding:4px 10px 6px">Narrow windows show fewer columns.</span></div></details>
-      <span class="denseseg" role="group" aria-label="Row size"><button class="${state.fDense ? '' : 'on'}" aria-pressed="${!state.fDense}" data-act="fdense" data-v="0" title="Big pictures, every detail on its own line">Roomy</button><button class="${state.fDense ? 'on' : ''}" aria-pressed="${!!state.fDense}" data-act="fdense" data-v="1" title="Smaller pictures, about twice as many copies on the screen">Compact</button></span>
+      <details class="ddw right" data-dd="cols"><summary class="ddb cmd gear" title="Pick the columns" aria-label="Columns">${cmdIc(CMD.cols)}Columns</summary><div class="ddm">${''/* All copies review pick 10: Roomy / Compact live here, so the toolbar stays on one line when a copy opens */}<small class="ddh">Row size</small><span class="denseseg" role="group" aria-label="Row size"><button class="${state.fDense ? '' : 'on'}" aria-pressed="${!state.fDense}" data-act="fdense" data-v="0" title="Big pictures, every detail on its own line">Roomy</button><button class="${state.fDense ? 'on' : ''}" aria-pressed="${!!state.fDense}" data-act="fdense" data-v="1" title="Smaller pictures, about twice as many copies on the screen">Compact</button></span><small class="ddh">Columns</small>${FCOLS.map(([k, l]) => `<label><input type="checkbox" data-act="fcol" data-v="${k}" ${state.fCols[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}<span class="faint" style="font-size:12px;padding:4px 10px 6px">Narrow windows show fewer columns.</span></div></details>
     </div>
     <div class="qfrow" aria-label="Quick filters"><span class="qflabel">Quick filters</span>
-      ${qf('Found today', qn({ fWhen: 'today', fFilter: 'New' }), state.fWhen === 'today', 'ftoday', '1', 'accent')}
-      ${social ? qf('Known stolen accounts', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad') : qf('Suspicious sites', qn({ fRisk: 'sus' }), state.fRisk === 'sus', 'qtoggle', 'sus', 'bad')}
+      ${''/* All copies review pick 8 (2026-12-03): a chip with 0 hides (unless it is on) */}
+      ${qf2('Found today', qn({ fWhen: 'today', fFilter: 'New' }), state.fWhen === 'today', 'ftoday', '1', 'accent')}
+      ${social ? qf2('Known stolen accounts', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad') : qf2('Suspicious sites', qn({ fRisk: 'sus' }), state.fRisk === 'sus', 'qtoggle', 'sus', 'bad')}
       ${!social && newL.some(c => c.popL >= 3) ? qf('Big sites (top 10K)', qn({ fPop: '10k' }), state.fPop === '10k', 'qtoggle', 'bigsite', 'warn') : ''}
       ${!social && newL.some(c => c.bad) ? qf('Known bad sites', qn({ fBad: true }), state.fBad, 'qtoggle', 'badsite', 'bad') : ''}
-      ${qf('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
+      ${qf2('Published in the last 3 months', qn({ fFresh: true, fFilter: 'New' }), state.fFresh, 'qtoggle', 'fresh', 'ok')}
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
       ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qn({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
 
@@ -1332,9 +1393,12 @@ V.found = async () => {
       ${RS_STOLEN.items.length ? qf2('On my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
       ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
       ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
-      ${qf2('Copied onto their site', qn({ fUse: 'copied' }), state.fUse === 'copied', 'qtoggle', 'copied')}
+      ${''/* pick 8: "Copied onto their site" left: it matched nearly every copy */}
       ${qf2('Shown from another site', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
     </div>
+    ${state.fFilter === 'Removed' ? (() => { const rm = all.filter(c => passMain(c) && passStatus(c)), pp = rm.filter(c => c.removedBy).length, by = state.fRmBy || '';
+      return `<div class="qfrow rmby" aria-label="Removed by"><span class="qflabel">Removed by</span>${[['', 'Everyone', rm.length], ['you', 'You', rm.length - pp], ['pp', 'PageProof', pp]].map(([k, l, n]) => `<button class="qf${by === k ? ' on' : ''}" data-act="frmby" data-v="${k}" aria-pressed="${by === k}"${k === 'pp' ? ' title="Copies PageProof moved to Removed by itself (a weak Maybe nobody answered, not on their page, the photo was stopped). Look them over and Put back any it got wrong."' : ''}>${by === k ? '<span class="tick" aria-hidden="true">✓</span>' : ''}${l} <span class="num">${n}</span></button>`).join('')}</div>`; })() : ''}
+    ${hiddenN && !state.showFilters ? `<div class="ctryline" role="status"><span class="ctrydot" aria-hidden="true"></span><span>Showing ${esc(FCD.countries.length ? FCD.countries.join(' and ').replace(/ and (?=.* and )/g, ', ') : 'no countries')} only${FCD.countries.length ? ' (and sites whose country is not known)' : ''}. <b class="num">${plural(hiddenN, 'copy', 'copies')}</b> from other countries ${hiddenN === 1 ? 'is' : 'are'} hidden.</span><button class="linkbtn" data-act="togglefilters">Show them</button></div>` : ''}
     ${!social && state.fFilter !== 'Set aside' ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
     ${social ? acctFilterLine(dd, all.filter(c => passStatus(c) && passMainNoAcct(c))) : ''}
@@ -1342,6 +1406,14 @@ V.found = async () => {
       <div class="row fpdd" style="gap:8px;flex-wrap:wrap">
       ${dd('fWhen', 'Found', Object.entries(WHEN).map(([k, v]) => [k, v[0]]), state.fWhen, false, 'any')}
       ${dd('fMatch', 'Match', [['any', 'All'], ['exact', 'Exact', 'The same photo, 95% or more lines up'], ['strong', 'Strong', '80% or more lines up'], ['loose', 'Loose', 'Less, or only a few details match']], state.fMatch, false, 'any')}
+      ${''/* All copies review pick 15 (2026-12-03): every filter is the same pill button (they were grey select boxes) */}
+      ${pdd('fClient', 'Client', [['Any', 'Any'], ...[...new Set(everything.map(c => c.clientName || 'Client unknown'))].sort().map(n => [n, n])], state.fClient)}
+      ${pdd('fYear', 'Photo year', [['Any', 'Any'], ...years.map(y => [y, y])], state.fYear)}
+      ${pdd('fQuarter', 'Quarter', [['Any', 'Any'], [1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4']], state.fQuarter)}
+      ${pdd('fUse', 'Used as', [['Any', 'Any'], ...Object.entries(FC.USE).map(([k, v]) => [k, v[0]])], state.fUse)}
+      ${pdd('fRisk', 'Site check', [['Any', 'Any'], ['ok', 'Looks normal'], ['watch', 'Worth a look'], ['sus', 'Suspicious']], state.fRisk)}
+      ${social ? '' : pdd('fPop', 'Site popularity', [['Any', 'Any'], ['1k', 'Top 1K (biggest)'], ['10k', 'Top 10K or bigger'], ['100k', 'Top 100K or bigger'], ['1m', 'Top 1M or bigger'], ['small', 'Small sites only']], state.fPop)}
+      ${pdd('fCredit', 'Credit', [['Any', 'Any'], ['kept', 'Credits your client'], ['removed', 'Credit removed'], ['', 'Not checked yet']], state.fCredit)}
       </div>
       ${''/* 2026-12-02 (Ben): one Quick filters row; these joined the row above */}
       <details class="keyfold"><summary>What do the icons mean?</summary><section class="key" aria-label="What the icons mean">
@@ -1353,13 +1425,6 @@ V.found = async () => {
         <div class="kitem"><span class="tag warn">${ic('maybe', 13)}</span><div><span><b>Maybe</b>: the checker is not sure it is the same photo.</span></div></div>
         <div class="kitem"><span class="tag ok">Statutory</span><div><span><b>Damages column</b>: Statutory (registered within 3 months, or before their copy went up), Not registered yet, still time (no number found yet, and the 3 months since publishing aren't over), Actual only (the dates prove it), Unknown (no registration number or date found: hover to see what is missing). Empty when the file name has no date.</span></div></div>
       </section></details>
-      ${sel('fClient', 'Client', [['Any', 'Any'], ...[...new Set(everything.map(c => c.clientName || 'Client unknown'))].sort().map(n => [n, n])], state.fClient)}
-      ${sel('fYear', 'Photo year', [['Any', 'Any'], ...years.map(y => [y, y])], state.fYear)}
-      ${sel('fQuarter', 'Quarter', [['Any', 'Any'], [1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4']], state.fQuarter)}
-      ${sel('fUse', 'Used as', [['Any', 'Any'], ...Object.entries(FC.USE).map(([k, v]) => [k, v[0]])], state.fUse)}
-      ${sel('fRisk', 'Site check', [['Any', 'Any'], ['ok', 'Looks normal'], ['watch', 'Worth a look'], ['sus', 'Suspicious']], state.fRisk)}
-      ${social ? '' : sel('fPop', 'Site popularity', [['Any', 'Any'], ['1k', 'Top 1K (biggest)'], ['10k', 'Top 10K or bigger'], ['100k', 'Top 100K or bigger'], ['1m', 'Top 1M or bigger'], ['small', 'Small sites only']], state.fPop)}
-      ${sel('fCredit', 'Credit', [['Any', 'Any'], ['kept', 'Credits your client'], ['removed', 'Credit removed'], ['', 'Not checked yet']], state.fCredit)}
       <div class="countries">
         <span style="font-weight:600">Countries</span>
         <span class="faint">Showing</span>${FCD.countries.map(c => `<button class="chip on" style="cursor:pointer" data-act="hidecountry" data-v="${esc(c)}" title="Stop showing copies from ${esc(c)}">${esc(c)} <span aria-hidden="true">✕</span></button>`).join('')}<span class="faint" title="Most sites (.com, .net, .org) don't say their country, so they always show.">+ country not known</span>
@@ -1367,7 +1432,7 @@ V.found = async () => {
         ${hiddenN ? `<span class="faint">${plural(hiddenN, 'copy', 'copies')} from other countries not shown</span>` : ''}
         <a href="#hidden" style="font-weight:600;margin-left:auto">All hidden sites ›</a>
       </div></div>` : ''}
-    ${shownOn.length ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
+    ${shownOn.length ? `<div class="showing" role="status"><span>Showing <b class="num">${rows.length}</b> of <b class="num">${all.filter(c => passStatus(c)).length}</b> ${esc(state.fFilter === 'All' ? '' : state.fFilter === 'Not finished' ? 'to send to legal' : state.fFilter.toLowerCase())} copies</span>${shownOn.map(([k, v]) => `<button class="stag" data-act="unfilter" data-v="${k}" title="Turn this filter off">${esc(v)} <span aria-hidden="true">✕</span></button>`).join('')}<button class="sclear" data-act="unfilter" data-v="all">Clear filters</button></div>` : ''}
     ${recent.length ? `<div class="row activebar">
       <details class="justhid" style="margin-left:auto;max-width:100%"${state.justHidOpen ? ' open' : ''}><summary class="faint" style="cursor:pointer;text-align:right">Just hidden (${recent.length})</summary><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">${recent.map(h => `<button class="chip" style="cursor:pointer;text-decoration:line-through;text-decoration-color:var(--faint)" data-act="showsite" data-v="${esc(h)}" title="Show ${esc(h)} again">${esc(h)} <span style="text-decoration:none">↺</span></button>`).join('')}</div></details></div>` : ''}
     <div class="cbody${state.fDense ? ' dense' : ''}${state.fView === 'client' ? ' grp-client' : ''}${DMG_EMPTY ? ' nodmg' : ''}">${social && state.sView === 'accounts' || !rows.length ? '' : colHead(list)}${social && state.sView === 'accounts' ? accountsView(all.filter(c => passMain(c) && passStatus(c))) : body || (state.fFilter === 'New' && !active.length && state.fWhen === 'any' && state.fMatch === 'any' ? caughtUp(cnt('Stolen'), cnt('Check later')) : state.fFilter === 'Not finished' && !rows.length ? `<div class="cempty"><b>Every Stolen copy is sent to legal</b>A copy you mark Stolen waits here until you press Mark sent to legal in its panel.</div>` : state.fFilter === 'Check later' && !rows.length ? `<div class="cempty"><b>Nothing saved to check later</b>Not sure about a copy? Press Check later (or the C key) and it waits here, out of the New list, until you answer it.</div>` : `<div class="cempty"><b>Nothing matches</b>Try another tab, or clear a filter.</div>`)}</div>
@@ -1873,6 +1938,19 @@ Object.assign(ACTS, {
   undo: () => undoLast(),
   pickall: (v, el) => { const ids = LIST.slice(); state.picked = el && el.checked ? [...new Set([...state.picked, ...ids])] : state.picked.filter(id => !ids.includes(id)); render(true); },
   pick: v => { const i = state.picked.indexOf(v); if (i >= 0) state.picked.splice(i, 1); else state.picked.push(v); render(true); },
+  // All copies review pick 4: Pick all / Unpick all on a client heading.
+  // Pick 3: To send to legal row buttons.
+  nfportal: async v => { state.open = v; state.portalFor = v; state.dTab = 'sum'; await render(true); const pc = document.getElementById('portalcard'), sc = document.getElementById('dscroll'); if (pc && sc) sc.scrollTop = Math.max(0, pc.offsetTop - 12); },
+  nfsent: async v => {
+    const c = FCD && FCD.copies.find(x => x.id === v); if (!c || typeof clSet !== 'function') return;
+    let by = ''; try { by = (typeof getName === 'function' ? await getName() : '') || ''; } catch (e) { /* no name */ }
+    const undo = await clSet(c.id, { sent: new Date().toISOString(), by, at: '' });
+    HIST.push({ label: (isSoc(c) && c.acct ? c.acct.handle : c.site) + ' sent to legal', undo, open: c.id });
+    toastUndo((isSoc(c) && c.acct ? c.acct.handle : c.site) + ' marked sent to legal.');
+    render(true);
+  },
+  frmby: v => { state.fRmBy = v; state.more = 250; render(true); },
+  gpick: v => { const ids = GROUP_IDS.get(v) || []; if (!ids.length) return; const all = ids.every(id => state.picked.includes(id)); state.picked = all ? state.picked.filter(id => !ids.includes(id)) : [...new Set([...state.picked, ...ids])]; render(true); },
   clearpick: () => { state.picked = []; render(true); },
   bulk: async v => {
     let ids = state.picked.slice();
@@ -1921,7 +1999,7 @@ Object.assign(ACTS, {
     render(true);
   },
   // Group by, Found, Match: the little switches above the list.
-  fset: v => { const [k, val] = v.split('|'); state[k] = val; state.more = 250; render(true); },
+  fset: v => { const [k, ...rest] = v.split('|'); const val = rest.join('|'); state[k] = val; state.more = 250; render(true); },
   // Quick filter chips: click to turn on, click again to turn off.
   qtoggle: v => {
     if (v === 'repeat') { state.fRepeat = !state.fRepeat; if (state.fRepeat) state.fFilter = 'New'; }
