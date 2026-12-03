@@ -1,7 +1,7 @@
 // Copies found › Breaking News (Ben's picks, 2026-12-02). Tabs: the day (yesterday by default),
 // Clients, Portal rows, Past days and Stats. The searching is PP_NEWS in pp-news.js.
 const BN_TABS = ['day', 'clients', 'rows', 'past', 'stats'];
-const BNS = { rowsShow: 'ready', clientQ: '', month: '', how: false, pick: null };
+const BNS = { rowsShow: 'ready', clientQ: '', month: '', how: false, pick: null, range: null };
 const BNI = (() => {
   const s = (p, z = 16) => `<svg viewBox="0 0 16 16" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   return {
@@ -50,7 +50,8 @@ function bnRunCard(r) {
     const pct = Math.max(3, Math.round(f * 100));
     return `<section class="card bnrun" id="bnLive" aria-label="Searching now"><div class="bnring">${kRing2(f, 96, 9, pct + '%', pct + '% done')}</div>
       <div class="bnrm"><span class="klive"><span class="kpulse2"></span>${r.stop ? 'Stopping…' : 'Searching now'}${r.by === 'auto' ? ' · started by itself' : ''}</span>
-        <h2>Searching ${esc(bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
+        <h2>${r.range && r.range.n > 1 ? `Day ${r.range.i} of ${r.range.n}: ` : ''}Searching ${esc(bnLong(r.day))} for ${plural(r.clients, 'client')}</h2>
+        ${r.range && r.range.n > 1 ? `<div class="bnrange-bar" aria-label="Date range progress"><span class="kfaint">Date range ${esc(bnShort(r.range.from))} to ${esc(bnShort(r.range.to))}</span><span class="bnrange-dots">${Array.from({ length: r.range.n }, (_, k) => `<i class="${k + 1 < r.range.i ? 'ok' : k + 1 === r.range.i ? 'now' : ''}"></i>`).join('')}</span></div>` : ''}
         <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google, date set to the day)</span>
           <span>${r.step === 'read' ? '●' : '○'} <b>Read the articles</b> ${r.read} of ${r.total} · ${plural(r.found, 'credited photo')} so far</span></div>
         ${r.now ? `<div class="bnnow mono">${esc(r.now)}</div>` : ''}</div>
@@ -130,7 +131,8 @@ async function bnSide(day, cls, d) {
       <div class="ksr">${kSq(KC.grey, BNI.cal, 36)}<span class="kn1"><b>${c.auto ? 'Every morning at ' + esc(bnTime(c.time)) : 'Every morning is off'}</b><span>${c.auto ? 'Searches yesterday for every client that is on, while a PageProof page is open or the browser is running' : 'Turn it on in Past days'}</span></span></div></section>
     <section class="card bnside" aria-label="Last 7 days"><div class="kh2">Last 7 days</div><p class="kmuted">A day nobody searched stays yellow until it is done.</p>
       <div class="bndays">${days.map(([dd, k]) => `<button class="bnday ${k}${dd === day ? ' now' : ''}" data-act="bnday" data-v="${dd}">${esc(PP_NEWS.dayOf(dd).toLocaleDateString(undefined, { weekday: 'short' }))}<b>${PP_NEWS.dayOf(dd).getDate()}</b><i>${k === 'ok' ? '✓ done' : k === 'miss' ? 'to do' : 'not due'}</i></button>`).join('')}</div>
-      ${miss.length ? `<div class="bncatch"><button class="btn primary kbtn" data-act="bnsearch" data-v="${miss[0]}">Catch up ${esc(bnShort(miss[0]))}</button><span class="kfaint">${plural(miss.length, 'day')} not searched</span></div>` : ''}</section>
+      ${miss.length ? `<div class="bncatch">${miss.length > 1 ? `<button class="btn primary kbtn" data-act="bnrange" data-v="${miss[0]}_${miss[miss.length - 1]}">Catch up all ${miss.length} days</button>` : `<button class="btn primary kbtn" data-act="bnsearch" data-v="${miss[0]}">Catch up ${esc(bnShort(miss[0]))}</button>`}<span class="kfaint">${plural(miss.length, 'day')} not searched</span></div>` : ''}
+      <div class="bncatch"><button class="btn kbtn" data-act="bnrange">${BNI.cal}Search a date range</button><span class="kfaint">Back from time off? Pick the days.</span></div></section>
     ${d ? `<section class="card bnside" aria-label="Portal rows"><div class="kh2">Portal rows for ${esc(bnShort(day))} <span class="kfaint">${plural(rows.length, 'row')}</span></div>
       <div class="bnkv"><span>Entered in the portal</span><b>${ent}</b></div><div class="bnkv"><span>Ready, still to enter</span><b>${rows.length - ent}</b></div><div class="bnkv"><span>No Image Found rows among them</span><b>${none}</b></div>
       <div class="bnbtns"><button class="btn primary kbtn" data-act="bntab" data-v="rows">Open Portal rows</button></div></section>` : ''}</div>`;
@@ -173,6 +175,8 @@ V.bn = async () => {
   await bnMergeFill().catch(() => {});
   if (!BN_TABS.includes(routeArg('tab') || 'day')) history.replaceState(null, '', '#bn');
   const TAB = state.bnTab = BN_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'day';
+  // #bn?range=FROM_TO (Home, the check-in card) opens the date range box with those days.
+  if (routeArg('range') && !BNS.rangeSeen) { BNS.rangeSeen = routeArg('range'); const [f, t] = routeArg('range').split('_'); BNS.range = { from: f, to: t || f, again: false }; }
   const cfg = BNS.cfg = await PP_NEWS.cfg();
   const cls = BNS.cls = await PP_NEWS.clients();
   const days = await PP_NEWS.dayList();
@@ -196,9 +200,9 @@ V.bn = async () => {
   if (!cls.length && TAB !== 'clients') {
     body = `<section class="card bnempty"><h2>Add your Breaking News clients</h2><p class="kmuted">For each one, PageProof needs the news sites to check (like nypost.com). After that, it searches the day before every morning and gets the portal rows ready.</p><button class="btn primary kbtn" data-act="bntab" data-v="clients">${BNI.plus}Add a Breaking News client</button></section>`;
   } else if (TAB === 'day') {
-    const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 30).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}${s === y ? ' (yesterday)' : ''}</option>`).join('')}</select></label>`;
+    const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 60).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}${s === y ? ' (yesterday)' : ''}</option>`).join('')}</select></label>`;
     const due = cls.filter(c => PP_NEWS.dueFor(c, day));
-    const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
+    const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><button class="btn kbtn" data-act="bnrange"${running ? ' disabled' : ''}>${BNI.cal}Search a date range</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
     const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : '';
     const main = d ? bnDoneCard(d, cls) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : `<section class="card bnempty"><h2>${esc(bnLong(day))} is not searched yet</h2><p class="kmuted">${cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'}</p></section>`);
     body = `${cmd}<div class="bngrid"><div class="kstack">${live}${main}</div>${await bnSide(day, cls, d)}</div>`;
@@ -208,7 +212,7 @@ V.bn = async () => {
   else if (TAB === 'past') body = await bnPastTab(days, cls, cfg, y);
   else body = await bnStatsTab(cls);
   document.body.classList.toggle('cpopen', !!panel);
-  return head('Copies found', 'Breaking News', '') + `<div class="rvn kpn bnp${panel ? ' withbn' : ''}" data-tab="${TAB}">${ctl}${how}${body}</div>${panel}${BNS.pick ? bnPickBox() : ''}`;
+  return head('Copies found', 'Breaking News', '') + `<div class="rvn kpn bnp${panel ? ' withbn' : ''}" data-tab="${TAB}">${ctl}${how}${body}</div>${panel}${BNS.pick ? bnPickBox() : ''}${BNS.range ? await bnRangeBox(running) : ''}`;
 };
 
 // ---------------------------------------------------------------- gone quiet (Ben, 2026-12-03)
@@ -217,10 +221,15 @@ const bnAgo = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : plural(n, 'day') 
 const bnQuietWhy = r => r.never ? 'No photo found since they were added (' + esc(bnShort(r.from)) + ', ' + plural(r.days, 'day') + ')' : 'Last photo found ' + esc(bnShort(r.last)) + ' (' + plural(r.days, 'day') + ' ago)';
 const bnCheckLine = k => k ? '<b>' + esc(k.by || 'Someone') + ' checked in ' + esc(new Date(k.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</b>' + (k.note ? ' · “' + esc(k.note) + '”' : '') : '';
 function bnQuietCard(Q) {
-  if (!Q || !Q.quiet.length) return '';
+  if (!Q || (!Q.quiet.length && !(Q.behind || []).length)) return '';
+  // Date range (2026-12-03): over the limit only because days were not searched. Search them first.
+  const bh = r => `<div class="bnq"><span>${kAv(r.name)}</span><div class="bnqt"><b>${esc(r.name)}</b><span>${bnQuietWhy(r)} · ${plural(r.unsearched, 'day was', 'days were')} not searched (${esc(bnShort(r.missFrom))}${r.missTo !== r.missFrom ? ' to ' + esc(bnShort(r.missTo)) : ''})</span></div>
+    <button class="btn primary kbtn sm" data-act="bnrange" data-v="${r.missFrom}_${r.missTo}">Search those days</button><button class="btn kbtn sm" data-act="bnclopen" data-v="${esc(r.name)}">Open</button></div>`;
+  const behind = (Q.behind || []).length ? `<section class="card bnquiet bnbehind" aria-label="Search the missed days first"><div class="kh2">${kSq(KC.blue, BNI.cal, 32)}<div><b>Search the missed days first: ${plural(Q.behind.length, 'client')}</b><span class="kfaint">Nothing found for over ${plural(Q.lim, 'day')}, but some of those days were never searched. Days not searched don't count toward the check-in alert.</span></div></div>${Q.behind.map(bh).join('')}</section>` : '';
+  if (!Q.quiet.length) return behind;
   const row = r => `<div class="bnq"><span>${kAv(r.name)}</span><div class="bnqt"><b>${esc(r.name)}</b><span>${bnQuietWhy(r)}${r.unsearched ? ' · ' + plural(r.unsearched, 'day was', 'days were') + ' not searched' : ''}</span>${r.check ? `<span class="kfaint">${bnCheckLine(r.check)}</span>` : ''}</div>
     <button class="btn primary kbtn sm" data-act="bncheckin" data-v="${esc(r.name)}">Checked in</button><button class="btn kbtn sm" data-act="bnclopen" data-v="${esc(r.name)}">Open</button></div>`;
-  return `<section class="card bnquiet" aria-label="Time to check in"><div class="kh2">${kSq(KC.amber, BNI.news, 32)}<div><b>Time to check in with ${plural(Q.quiet.length, 'client')}</b><span class="kfaint">No link with one of their photos found for over ${plural(Q.lim, 'day')}. Reach out, then press Checked in so the ${plural(Q.lim, 'day')} start again.</span></div></div>${Q.quiet.map(row).join('')}</section>`;
+  return `<section class="card bnquiet" aria-label="Time to check in"><div class="kh2">${kSq(KC.amber, BNI.news, 32)}<div><b>Time to check in with ${plural(Q.quiet.length, 'client')}</b><span class="kfaint">No link with one of their photos found for over ${plural(Q.lim, 'day')}. Reach out, then press Checked in so the ${plural(Q.lim, 'day')} start again.</span></div></div>${Q.quiet.map(row).join('')}</section>` + behind;
 }
 
 // ---------------------------------------------------------------- Clients tab
@@ -246,8 +255,8 @@ function bnClientPanel(cl, Q) {
   if (!cl) return '';
   const q = Q && Q.rows.find(r => r.name === cl.name);
   const qCard = q && q.from ? `<section class="bncard${q.quiet ? ' bnqwarn' : ''}"><div class="kh2">Last photo found</div>
-        <p class="kmuted">${q.never ? 'None yet. Added to Breaking News ' + esc(bnShort(q.from)) + ' (' + plural(q.days, 'day') + ' ago).' : esc(bnLong(q.last)) + ' (' + bnAgo(q.days) + ').'}${q.quiet ? ` <b>Over ${plural(Q.lim, 'day')} with nothing: time to check in.</b>` : ''}${q.unsearched ? ' ' + plural(q.unsearched, 'day was', 'days were') + ' not searched in that time.' : ''}</p>
-        ${q.check ? `<p class="kmuted">${bnCheckLine(q.check)}</p>` : ''}<button class="btn${q.quiet ? ' primary' : ''} kbtn sm" data-act="bncheckin" data-v="${esc(cl.name)}">Checked in</button></section>` : '';
+        <p class="kmuted">${q.never ? 'None yet. Added to Breaking News ' + esc(bnShort(q.from)) + ' (' + plural(q.days, 'day') + ' ago).' : esc(bnLong(q.last)) + ' (' + bnAgo(q.days) + ').'}${q.quiet ? ` <b>Over ${plural(Q.lim, 'day')} with nothing: time to check in.</b>` : ''}${q.unsearched ? ' ' + plural(q.unsearched, 'day was', 'days were') + ' not searched in that time' + (q.behind ? ', so search those first: days not searched don\'t count toward the alert.' : '.') : ''}</p>
+        ${q.check ? `<p class="kmuted">${bnCheckLine(q.check)}</p>` : ''}${q.unsearched ? `<button class="btn${q.behind ? ' primary' : ''} kbtn sm" data-act="bnrange" data-v="${q.missFrom}_${q.missTo}">${BNI.cal}Search the ${plural(q.unsearched, 'missed day')}</button> ` : ''}<button class="btn${q.quiet ? ' primary' : ''} kbtn sm" data-act="bncheckin" data-v="${esc(cl.name)}">Checked in</button></section>` : '';
   const v = esc(cl.name), sug = Object.entries(cl.suggest).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const ex = PP_NEWS.fileName(PP_NEWS.yesterday(), 'Subject', cl.last, false), exP = PP_NEWS.fileName(PP_NEWS.yesterday(), 'Subject', cl.last, true);
   return `<aside class="bnpanel bnclp" id="bnClPanel" aria-label="${v}"><div class="bnpanh">${kAv(cl.name)}<div class="kn1"><b>${v}</b><span class="kfaint">Breaking News${cl.portalNo ? ' · portal client ' + esc(cl.portalNo) : ''}${cl.lastEntered ? ' · newest entered ' + esc(bnShort(cl.lastEntered)) : ''}</span></div><button class="kx" data-act="bnclclose" title="Close" aria-label="Close">${BNI.x}</button></div>
@@ -301,11 +310,69 @@ function bnPickBox() {
     <div class="bnpanb">${p.tabs.length ? p.tabs.map(t => `<button class="bntabpick${t.mine ? ' mine' : ''}" data-act="bnpicktab" data-v="${t.id}"><b>${esc(t.title || t.host)}</b><span class="kfaint">${esc(t.host)}${t.mine ? ' · used last time' : ''}</span></button>`).join('') : '<p class="kmuted">No website tabs are open. Open the portal in a tab, then press Fill the portal for me again.</p>'}</div></div>`;
 }
 
+// ---------------------------------------------------------------- search a date range (Ben, 2026-12-03)
+// "Sometimes we have to search multiple days at a time due to being out a couple days or holidays
+// or vacations." Pick From and To: each day is searched one after another and saved as its own
+// day, with its own portal rows and Search Date, the same as a normal morning.
+async function bnRangeBox(running) {
+  const R = BNS.range, L = PP_NEWS.rangeLimits();
+  if (!R.from) { const m = await PP_NEWS.missing(); R.from = m[0] || L.max; R.to = m.length ? m[m.length - 1] : L.max; }
+  const G = await PP_NEWS.rangeDays(R.from, R.to, { again: R.again });
+  R.from = G.from; R.to = G.to;
+  const done = G.days.filter(x => x.due && x.done).length, off = G.days.filter(x => !x.due).length, n = G.todo.length;
+  const cls = (await PP_NEWS.clients()).filter(c => c.on && c.sites.length);
+  const quick = [['Yesterday', L.max, L.max], ['Last 3 days', PP_NEWS.addDays(L.max, -2), L.max], ['Last 7 days', PP_NEWS.addDays(L.max, -6), L.max], ['Last 14 days', PP_NEWS.addDays(L.max, -13), L.max]];
+  // Since the newest day searched: the usual "I'm back" pick.
+  const list = await PP_NEWS.dayList();
+  let lastDone = '';
+  for (const day of list) { const d = await PP_NEWS.getDay(day); if (d && d.done) { lastDone = day; break; } }
+  if (lastDone && lastDone < L.max) quick.unshift(['Since ' + bnShort(lastDone), PP_NEWS.addDays(lastDone, 1) < L.min ? L.min : PP_NEWS.addDays(lastDone, 1), L.max]);
+  const chip = ([l, f, t]) => `<button class="bnrq${f === G.from && t === G.to ? ' on' : ''}" data-act="bnrquick" data-v="${f}_${t}">${esc(l)}</button>`;
+  const cell = x => `<span class="bnrd ${!x.due ? 'off' : x.done && !R.again ? 'ok' : 'todo'}" title="${esc(bnLong(x.day))}: ${!x.due ? 'no client is due' : x.done ? (R.again ? 'searched before, searched again' : 'already searched, left alone') : 'will be searched'}">${esc(PP_NEWS.dayOf(x.day).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2))}<b>${PP_NEWS.dayOf(x.day).getDate()}</b></span>`;
+  const mins = Math.max(1, Math.round(n * cls.reduce((a, c) => a + c.sites.length, 0) * 0.35));
+  return `<div class="bnscrim" data-act="bnrangex"></div><div class="bnmodal bnrange" id="bnRange" role="dialog" aria-label="Search a date range"><div class="bnpanh">${kSq(KC.blue, BNI.cal, 36)}<div class="kn1"><b>Search a date range</b><span class="kfaint">For days nobody searched, like time off or holidays. Each day is searched and saved on its own, with its own portal rows.</span></div><button class="kx" data-act="bnrangex" aria-label="Close">${BNI.x}</button></div>
+    <div class="bnpanb">
+      <div class="bnrq-row">${quick.map(chip).join('')}</div>
+      <div class="bnrdates"><label class="bndate">${BNI.cal}<span>From</span><input type="date" id="bnRFrom" data-act="bnrfrom" value="${G.from}" min="${L.min}" max="${L.max}" aria-label="From"></label>
+        <label class="bndate"><span>To</span><input type="date" id="bnRTo" data-act="bnrto" value="${G.to}" min="${L.min}" max="${L.max}" aria-label="To"></label></div>
+      <div class="bnrcal" aria-label="Days in the range">${G.days.map(cell).join('')}</div>
+      <p class="bnrsum"><b>${n ? plural(n, 'day') + ' to search' : 'Nothing to search'}</b>${done && !R.again ? ` · ${plural(done, 'day')} already searched, left alone` : ''}${off ? ` · ${plural(off, 'day')} no client is due` : ''}${n ? ` · about ${plural(mins, 'minute')}` : ''}</p>
+      ${G.clipped ? `<p class="kmuted">A range can be up to ${PP_NEWS.RANGE_MAX} days, from ${esc(bnShort(L.min))} to yesterday. The dates were moved to fit.</p>` : ''}
+      ${done ? `<label class="bnrow"><input type="checkbox" data-act="bnragain" ${R.again ? 'checked' : ''}> Search the days already searched again too (your answers and Entered marks are kept)</label>` : ''}
+      <p class="kfaint">Days are searched oldest first. You can keep working, and Stop at any time: the days already done stay done. If Google asks for a robot check, it stops and the days left stay to do.</p></div>
+    <div class="bnpanf"><span class="sp"></span><button class="btn kbtn" data-act="bnrangex">Cancel</button><button class="btn primary kbtn" id="bnRGo" data-act="bnrgo"${!n || running ? ' disabled' : ''}${running ? ' data-why="A Breaking News search is already running."' : ''}>${KI.search}${n ? 'Search ' + plural(n, 'day') : 'Search'}</button></div></div>`;
+}
+const bnRangeSet = (f, t) => { const R = BNS.range || (BNS.range = { again: false }); if (f) R.from = f; if (t) R.to = t; render(true); };
+Object.assign(ACTS, {
+  bnrange: v => { const [f, t] = String(v || '').split('_'); BNS.range = { from: f || '', to: t || f || '', again: false }; render(true); },
+  bnrangex: () => { BNS.range = null; render(true); },
+  bnrquick: v => { const [f, t] = v.split('_'); bnRangeSet(f, t); },
+  bnrfrom: (v, el) => { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) bnRangeSet(el.value, BNS.range && BNS.range.to < el.value ? el.value : 0); },
+  bnrto: (v, el) => { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) bnRangeSet(BNS.range && BNS.range.from > el.value ? el.value : 0, el.value); },
+  bnragain: (v, el) => { if (BNS.range) BNS.range.again = !!el.checked; render(true); },
+  bnrgo: async () => {
+    const R = BNS.range; if (!R) return;
+    if (await PP_NEWS.runActive()) { toast('A Breaking News search is already running.'); return; }
+    BNS.range = null;
+    bnGo('day');
+    const p = PP_NEWS.runRange(R.from, R.to, { by: 'you', again: R.again, onDay: () => { if (state.shown === 'bn') { bnWatch(); render(true); } } });
+    setTimeout(() => { bnWatch(); render(true); }, 300);
+    const out = await p;
+    if (!out) return;
+    if (out.busy) { toast('A Breaking News search is already running.'); return; }
+    const left = (out.left || []).length;
+    const msg = out.ran.length ? 'Searched ' + plural(out.ran.length, 'day') + ' (' + bnShort(out.ran[0]) + (out.ran.length > 1 ? ' to ' + bnShort(out.ran[out.ran.length - 1]) : '') + '): ' + plural(out.found, 'credited photo') + ' found.' : 'No day was searched.';
+    const why = out.why === 'stopped' ? ' Stopped: ' + plural(left, 'day') + ' still to do.' : out.why === 'google' ? ' Google asked for a robot check, so it stopped. ' + plural(left, 'day') + ' still to do, search them later.' : left ? ' ' + plural(left, 'day') + ' still to do.' : '';
+    toast(msg + why + (out.ran.length ? ' Open each day on Past days.' : ''));
+    if (state.shown === 'bn') bnGo('past');
+  },
+});
+
 // ---------------------------------------------------------------- Past days tab
 async function bnPastTab(days, cls, cfg, y) {
   const list = [];
   const today = new Date();
-  for (let i = 1; i <= 21; i++) {
+  for (let i = 1; i <= 31; i++) {
     const day = PP_NEWS.dayStr(new Date(today.getFullYear(), today.getMonth(), today.getDate() - i));
     const d = await PP_NEWS.getDay(day);
     const due = cls.filter(c => PP_NEWS.dueFor(c, day)).length;
@@ -318,7 +385,12 @@ async function bnPastTab(days, cls, cfg, y) {
     <label class="bnrow"><input type="checkbox" data-act="bnproofdef" ${cfg.proof ? 'checked' : ''}> When saving photos, also save a proof PDF of the article</label>
     <label class="bnrow"><input type="checkbox" data-act="bnsoondef" ${cfg.soon ? 'checked' : ''}> Search saved photos for copies first, once they are in Google Drive</label>
     <div class="bnrow">Alert to check in with a client after <input type="number" min="0" max="90" class="bnqdays" data-act="bnquietdays" value="${cfg.quietDays}" aria-label="Days with no photo found"> days with no photo found (0 turns it off)</div></section>`;
-  return `<div class="bngrid"><section class="card bntbl" aria-label="Past days"><table><thead><tr><th>Day</th><th>Searched</th><th>Articles</th><th>Portal rows</th><th></th></tr></thead><tbody>
+  const notDone = list.filter(o => o.due && (!o.d || !o.d.done));
+  // The button starts on the newest stretch of days not searched (like the days you were away).
+  const run = [];
+  for (const o of list) { const nd = o.due && (!o.d || !o.d.done); if (nd) run.push(o.day); else if (run.length && o.due) break; }
+  const cmd = `<div class="bncmd"><button class="btn primary kbtn" data-act="bnrange"${run.length ? ` data-v="${run[run.length - 1]}_${run[0]}"` : ''}>${BNI.cal}Search a date range</button><span class="kfaint">${notDone.length ? plural(notDone.length, 'day') + ' in the last month ' + (notDone.length === 1 ? 'is' : 'are') + ' not searched yet.' : 'Every day of the last month is searched.'}</span></div>`;
+  return `${cmd}<div class="bngrid"><section class="card bntbl" aria-label="Past days"><table><thead><tr><th>Day</th><th>Searched</th><th>Articles</th><th>Portal rows</th><th></th></tr></thead><tbody>
     ${list.map(o => `<tr><td><b>${esc(bnLong(o.day))}</b></td><td>${o.d ? (o.d.done ? `<span class="bntag new">✓ ${o.d.by === 'auto' ? 'By itself' : 'Done'}</span>` : '<span class="bntag rec">Partly</span>') : o.due ? '<span class="bntag rec">Not searched</span>' : '<span class="kfaint">Not due</span>'}</td>
       <td>${o.d ? o.arts : ''}</td><td>${o.d ? `${o.rows.filter(r => r.entered).length} of ${o.rows.length} entered` : ''}</td>
       <td class="r">${o.d ? `<button class="btn kbtn sm" data-act="bnday" data-v="${o.day}">Open</button>` : ''}${o.due && (!o.d || !o.d.done) ? ` <button class="btn kbtn sm" data-act="bnsearch" data-v="${o.day}">${o.d ? 'Search again' : 'Catch up'}</button>` : ''}</td></tr>`).join('')}
@@ -355,7 +427,7 @@ V.bn.after = () => {
 };
 document.addEventListener('keydown', e => {
   if (state.shown !== 'bn' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
-  if (e.key === 'Escape') { if (BNS.pick) { BNS.pick = null; render(true); } else if (routeArg('open')) ACTS.bnclose(); else if (routeArg('client')) ACTS.bnclclose(); return; }
+  if (e.key === 'Escape') { if (BNS.range) { BNS.range = null; render(true); } else if (BNS.pick) { BNS.pick = null; render(true); } else if (routeArg('open')) ACTS.bnclose(); else if (routeArg('client')) ACTS.bnclclose(); return; }
   if (!routeArg('open')) return;
   const k = e.key.toLowerCase();
   const map = { n: 'new', p: 'pool', r: 'rec', x: 'no' };
@@ -609,6 +681,10 @@ async function bnLearnBox() {
           title: nLook ? 'Breaking News for ' + esc(bnShort(y)) + ': ' + plural(nLook, 'article') + ' to look at' : 'Breaking News for ' + esc(bnShort(y)) + ': ' + plural(left.length, 'portal row') + ' to enter',
           sub: (d.by === 'auto' ? 'Searched by itself at ' + esc(kClock(d.end)) + '. ' : '') + plural(rows.length, 'portal row') + ', ' + left.length + ' still to enter.' + (miss.length ? ' ' + esc(bnShort(miss[0])) + ' was never searched.' : '') + chips(look.slice(0, 4).map(([n, k]) => `<a class="hchip" href="#bn">${esc(n)} <b>${k}</b></a>`)),
           btn: { href: nLook ? '#bn' : '#bn?tab=rows', label: nLook ? 'Look at them' : 'Portal rows', main: 1 } };
+      } else if ((await PP_NEWS.missing()).length > 1) {
+        // Date range (2026-12-03): back after days off, search them all at once.
+        const all = await PP_NEWS.missing();
+        job = { lvl: 'warn', id: 'jobBN', icon: 'find', title: 'Breaking News: ' + plural(all.length, 'day') + ' not searched yet', sub: esc(bnShort(all[0])) + ' to ' + esc(bnShort(all[all.length - 1])) + '. Search them all at once: each day gets its own portal rows.', btn: { href: '#bn?range=' + all[0] + '_' + all[all.length - 1], label: 'Search ' + plural(all.length, 'day'), main: 1 } };
       } else if (miss.length || await PP_NEWS.autoDue()) {
         job = { lvl: 'warn', id: 'jobBN', icon: 'find', title: 'Breaking News: ' + esc(bnShort(y)) + ' is not searched yet', sub: 'It runs by itself every morning while a PageProof page or the browser is open. Press Search to run it now.', btn: { href: '#bn', label: 'Breaking News', main: 1 } };
       }

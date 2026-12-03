@@ -25,6 +25,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       'Fay Export': { on: true, sites: ['news.example'], words: [], added: Date.now() - 40 * N.DAY },
     } });
     const day = (n, cl) => N.putDay({ day: ago(n), done: true, clients: cl, left: [], entered: {} });
+    // Every day searched (2026-12-03: days nobody searched don't count toward the alert, see checks-bnrange.js).
+    const every = { 'Ann Quiet': { arts: [] }, 'Bo Busy': { arts: [] }, 'Ed Skip': { arts: [] }, 'Fay Export': { arts: [] } };
+    for (let i = 45; i >= 1; i--) await day(i, every);
     await day(10, { 'Ann Quiet': { arts: [art('a10')] }, 'Bo Busy': { arts: [] }, 'Ed Skip': { arts: [art('e10')] } });
     await day(3, { 'Ann Quiet': { arts: [] }, 'Bo Busy': { arts: [art('b3')] }, 'Ed Skip': { arts: [art('e3', 'skip'), art('e3b', 'look', 'no')] } });
     const out = {};
@@ -51,7 +54,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return out;
   });
   ok(JSON.stringify(r.q1) === JSON.stringify(['Ann Quiet', 'Ed Skip', 'Fay Export']), 'quiet after 7 days: Ann (last find 10 days ago), Ed (only skipped / Not hers since), Fay (nothing since added); not Bo (3 days), Cy (added 2 days ago) or Di (off): ' + JSON.stringify(r.q1));
-  ok(r.ann && r.ann.days === 10 && r.ann.unsearched > 0, 'Ann: 10 days, and the days nobody searched are counted: ' + JSON.stringify(r.ann));
+  ok(r.ann && r.ann.days === 10 && r.ann.unsearched === 0 && !r.ann.behind, 'Ann: 10 days, every day searched: ' + JSON.stringify(r.ann));
   ok(r.found, 'a portal export gives the newest find (not No Image Found rows)');
   ok(JSON.stringify(r.q2) === JSON.stringify(['Ann Quiet', 'Ed Skip']), 'the export takes Fay off the list: ' + JSON.stringify(r.q2));
   ok(r.count && r.count.n === 2, 'the pop-up number is kept: ' + JSON.stringify(r.count));

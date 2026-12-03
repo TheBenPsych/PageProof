@@ -309,7 +309,7 @@ const PP_NEWS = (() => {
     if (!opts.resume && await runActive()) return null;
     const c = await cfg();
     const cls = (await clients()).filter(cl => (opts.one ? cl.name === opts.one && cl.sites.length : dueFor(cl, day)));
-    const r = RUN = { day, start: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: cls.length, step: 'google', gDone: 0, gTotal: 0, read: 0, total: 0, found: 0, now: '', end: 0, why: '' };
+    const r = RUN = { day, range: opts.range || null, start: Date.now(), beat: Date.now(), by: opts.by || 'you', clients: cls.length, step: 'google', gDone: 0, gTotal: 0, read: 0, total: 0, found: 0, now: '', end: 0, why: '' };
     const save = async () => { r.beat = Date.now(); await api.storage.local.set({ [RUN_KEY]: { ...r } }).catch(() => {}); };
     await api.storage.local.remove(STOP_KEY).catch(() => {});
     await save();
@@ -494,6 +494,60 @@ const PP_NEWS = (() => {
     return (await missing(now)).includes(yesterday(now));
   }
 
+  // ---------------------------------------------------------------- a date range (Ben, 2026-12-03)
+  // "Sometimes we have to search multiple days at a time due to being out a couple days or
+  // holidays or vacations." A range is searched one day after another, each day saved as its own
+  // day (its own portal rows, Search Date and Past days line), exactly as if it had been searched
+  // that morning. So the days count as searched for the check-in alert too.
+  const RANGE_MAX = 31;            // days in one range
+  // The oldest day that can be searched is the oldest day still kept (60 days).
+  const rangeLimits = (now = new Date()) => ({ min: dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (KEEP_DAYS - 1))), max: yesterday(now), most: RANGE_MAX });
+  // { from, to, days: [{ day, due (clients), done }], todo: [days to search], clipped }
+  async function rangeDays(from, to, opts = {}) {
+    const L = rangeLimits(opts.now);
+    if (!/^\d{4}-\d\d-\d\d$/.test(from || '')) from = L.max;
+    if (!/^\d{4}-\d\d-\d\d$/.test(to || '')) to = from;
+    if (from > to) [from, to] = [to, from];
+    let clipped = false;
+    if (to > L.max) { to = L.max; clipped = true; }
+    if (from < L.min) { from = L.min; clipped = true; }
+    if (from > to) from = to;
+    if (between(from, to) + 1 > RANGE_MAX) { from = addDays(to, -(RANGE_MAX - 1)); clipped = true; }
+    const cls = (await clients()).filter(cl => !opts.one || cl.name === opts.one), days = [];
+    for (let s = from; s <= to; s = addDays(s, 1)) {
+      const due = cls.filter(cl => dueFor(cl, s)).length;
+      const d = due ? await getDay(s) : null;
+      days.push({ day: s, due, done: !!(d && d.done && (!opts.one || (d.clients || {})[opts.one])) });
+    }
+    const todo = days.filter(x => x.due && (opts.again || !x.done)).map(x => x.day);
+    return { from, to, days, todo, clipped };
+  }
+  // Searches the range's days oldest first. Days already searched are left alone unless
+  // opts.again. Stops when Stop is pressed or Google asks for a robot check (those days stay
+  // "to do"). opts.onDay(i, n, day) after each day. Only one PageProof page runs it.
+  async function runRange(from, to, opts = {}) {
+    const R = await rangeDays(from, to, opts);
+    const go = async () => {
+      if ((RUN && !RUN.end) || await runActive()) return { ...R, busy: true, ran: [], found: 0 };
+      const out = { ...R, ran: [], found: 0, why: '' };
+      for (const [i, day] of R.todo.entries()) {
+        const r = await runDay(day, { by: opts.by || 'you', one: opts.one, range: { from: R.from, to: R.to, i: i + 1, n: R.todo.length } });
+        if (!r) { out.why = 'busy'; break; }
+        if (r.why === 'none') continue;
+        out.ran.push(day); out.found += r.found || 0;
+        if (opts.onDay) { try { opts.onDay(i + 1, R.todo.length, day); } catch (e) { /* page gone */ } }
+        if (r.why === 'stopped') { out.why = 'stopped'; break; }
+        if (r.robot || r.gSkip) { out.why = 'google'; break; }
+        if (r.why) { out.why = r.why; break; }
+      }
+      out.left = R.todo.filter(d => !out.ran.includes(d));
+      stat('bn.range'); stat('bn.range.days', out.ran.length);
+      return out;
+    };
+    if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('pageproof-bn-run', { ifAvailable: true }, lock => lock ? go() : { ...R, busy: true, ran: [], found: 0 });
+    return go();
+  }
+
   // ---------------------------------------------------------------- portal rows
   // One row per article (its pictures' statuses together, as the portal's Found from URL allows
   // several), and a "No Image Found" row for each client with nothing that day.
@@ -613,7 +667,7 @@ const PP_NEWS = (() => {
   // Every client that is on with a news site: { name, last, from, days, quiet, never, unsearched, check }.
   async function quiet(now = new Date()) {
     const c = await cfg(), today = dayStr(now), lim = c.quietDays;
-    const F = await foundDays(), rows = [];
+    const F = await foundDays(), rows = [], oldest = rangeLimits(now).min;
     for (const name of Object.keys(c.clients)) {
       const cl = clientCfg(c, name), x = c.clients[name];
       if (!cl.on || !cl.sites.length) continue;
@@ -626,9 +680,17 @@ const PP_NEWS = (() => {
       const clock = chk > from ? chk : from;
       const days = Math.max(0, between(from, today)), wait = Math.max(0, between(clock, today));
       // Days in that time nobody searched for them (the computer was off, Google resting).
-      let unsearched = 0;
-      for (let s = addDays(clock, 1); s < today; s = addDays(s, 1)) if (dueFor(cl, s) && !(F.done[name] && F.done[name].has(s))) unsearched++;
-      rows.push({ name, last, from, days, wait, quiet: lim > 0 && wait > lim, never: !last, unsearched, check, who: cl.who });
+      // (Days older than the 60 kept are not known either way, so they are not counted.)
+      let unsearched = 0, missFrom = '', missTo = '';
+      for (let s = addDays(clock, 1); s < today; s = addDays(s, 1)) {
+        if (s < oldest || !dueFor(cl, s) || (F.done[name] && F.done[name].has(s))) continue;
+        unsearched++; if (!missFrom) missFrom = s; missTo = s;
+      }
+      // Date range (2026-12-03): a day nobody searched is not a day with nothing found. Only the
+      // searched days count toward the alert. Over the limit only because days were not searched:
+      // "behind", with a button to search those days (a range) instead of a check-in.
+      const quietNow = lim > 0 && wait - unsearched > lim;
+      rows.push({ name, last, from, days, wait, quiet: quietNow, behind: lim > 0 && !quietNow && wait > lim && unsearched > 0, never: !last, unsearched, missFrom, missTo, check, who: cl.who });
     }
     rows.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
     const q = rows.filter(r => r.quiet);
@@ -637,7 +699,7 @@ const PP_NEWS = (() => {
       const old = (await api.storage.local.get('bnQuietCount').catch(() => ({}))).bnQuietCount || {};
       if (old.n !== q.length || old.w !== rows.length || Date.now() - (old.at || 0) > 3600000) await api.storage.local.set({ bnQuietCount: { n: q.length, w: rows.length, at: Date.now(), names: q.slice(0, 5).map(r => r.name) } });
     } catch (e) { /* no storage */ }
-    return { lim, rows, quiet: q };
+    return { lim, rows, quiet: q, behind: rows.filter(r => r.behind) };
   }
   async function checkIn(name, by, note) {
     const at = Date.now();
@@ -672,6 +734,6 @@ const PP_NEWS = (() => {
 
   return { DAY, dayStr, dayOf, yesterday, addDays, dots, slash, weekend, cfg, setCfg, clients, clientCfg, addClient, updClient, dropClient, lastOf, getDay, putDay, dayList,
     subjectOf, fileName, bigImg, picsOf, credits, suggestion, descOf, readArticle, parseMap, listDay, googleDay, googleUrl, runDay, runInfo, runActive, stop, live: () => RUN,
-    missing, autoRun, autoDue, keepReview, quiet, checkIn, undoCheckIn, QUIET_DAYS, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
+    missing, autoRun, autoDue, keepReview, rangeLimits, rangeDays, runRange, RANGE_MAX, quiet, checkIn, undoCheckIn, QUIET_DAYS, rowsOf, csv, markEntered, learn, applyLearn, searchSoon, stats, STATUS, linkKey, cleanSite, hostOf, dueFor };
 })();
 if (typeof module !== 'undefined') module.exports = PP_NEWS;
