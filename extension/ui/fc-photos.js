@@ -9,7 +9,7 @@ const CS_STEPS = ['Install Drive for desktop', 'Stream your files', 'Pick your c
 function ppFolderGuide() {
   const L = (lvl, icon, name, note, cls = '') => `<div class="fl" style="padding-left:${lvl * 22}px"><span class="fi" aria-hidden="true">${icon}</span><span class="fn ${cls}">${name}</span>${note ? `<span class="fnote">${note}</span>` : ''}</div>`;
   return `<div class="fltree" role="img" aria-label="Example folder layout: top folder, client, Registered images, year, quarter with registration number, photos">
-    ${L(0, '📁', 'G:\\Shared drives\\Photos', 'the top folder you pick')}
+    ${L(0, '📁', esc(PP_OS.drivePhotos), 'the top folder you pick')}
     ${L(1, '📁', '<b>Example Client</b>', 'one folder per client = the client\'s name')}
     ${L(2, '📁', 'Registered images', '')}
     ${L(3, '📁', '2026', 'year')}
@@ -33,15 +33,17 @@ async function csBody(s, nav) {
   if (s === 0) body = `<h2>1. Install Google Drive for desktop</h2>
     <p class="muted" style="margin:0">PageProof reads your company's photos straight from the shared Google Drive, through the Drive app on this computer. Nothing is uploaded anywhere and nothing in Drive is changed: PageProof only reads.</p>
     <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
-      <li>Download it from Google's <a href="https://support.google.com/a/users/answer/13022292?hl=en" target="_blank" rel="noreferrer">Drive for desktop download page</a> (no Google sign-in needed: pick the Windows download) and run the installer.</li>
+      ${PP_OS.mac ? `<li>Download it from Google's <a href="https://support.google.com/a/users/answer/13022292?hl=en" target="_blank" rel="noreferrer">Drive for desktop download page</a> (no Google sign-in needed: pick the <b>macOS</b> download). Open the downloaded file and double-click the installer inside it.</li>
+      <li>Sign in with your work Google account. If your Mac asks to allow Google Drive (System Settings › Privacy &amp; Security), press <b>Allow</b>.</li>
+      <li>Open <b>Finder</b>. You should see <b>Google Drive</b> on the left, under <b>Locations</b>, with <b>My Drive</b> and <b>Shared drives</b> inside it.</li>` : `<li>Download it from Google's <a href="https://support.google.com/a/users/answer/13022292?hl=en" target="_blank" rel="noreferrer">Drive for desktop download page</a> (no Google sign-in needed: pick the Windows download) and run the installer.</li>
       <li>Sign in with your work Google account.</li>
-      <li>Open File Explorer. You should see a new drive called <b>Google Drive</b> (usually <b>G:</b> or <b>H:</b>) with <b>My Drive</b> and <b>Shared drives</b> inside it.</li>
+      <li>Open File Explorer. You should see a new drive called <b>Google Drive</b> (usually <b>G:</b> or <b>H:</b>) with <b>My Drive</b> and <b>Shared drives</b> inside it.</li>`}
     </ol>
     <div class="banner info" style="padding:10px 12px;font-size:14px"><span>Already have it? Click Next.</span></div>${nav(false, 'csgo')}`;
   else if (s === 1) body = `<h2>2. Set Drive to stream files</h2>
     <p class="muted" style="margin:0">Streaming keeps the photos in the cloud and only downloads one when PageProof reads it, so your disk doesn't fill up with 100,000 photos.</p>
     <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">
-      <li>Click the Drive icon near the clock (bottom right), then the ⚙ gear, then <b>Preferences</b>.</li>
+      <li>${PP_OS.mac ? 'Click the Drive icon in the menu bar at the top right of the screen' : 'Click the Drive icon near the clock (bottom right)'}, then the ⚙ gear, then <b>Preferences</b>.</li>
       <li>Click <b>Google Drive</b> on the left and choose <b>Stream files</b>.</li>
       <li>Click <b>Save</b>.</li>
     </ol>${nav(true, 'csgo')}`;
@@ -93,12 +95,12 @@ async function csBody(s, nav) {
     if (root && st === 'granted' && !Array.isArray(state.csTree.get(''))) rows.push('<div class="faint" style="padding:10px;font-size:13px">Opening the top folder… The first time, Google Drive can take a minute to list a big shared drive. PageProof remembers the list after that.</div>');
     const extras = await FC.extraHandles();
     body = `<h2>3. Pick your clients</h2>
-    <p class="muted" style="margin:0">Choose the top folder (for example G: › Shared drives, or one shared drive). Then click <b>▸</b> to open a folder and <b>tick only the folders you search</b>. Each ticked folder is one client, and everything inside it is searched. Star the ones that matter most.</p>
+    <p class="muted" style="margin:0">Choose the top folder (for example ${PP_OS.mac ? 'Google Drive › Shared drives' : 'G: › Shared drives'}, or one shared drive). Then click <b>▸</b> to open a folder and <b>tick only the folders you search</b>. Each ticked folder is one client, and everything inside it is searched. Star the ones that matter most.</p>
     <details><summary class="muted" style="cursor:pointer;font-weight:600">How should the folders look?</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">${ppFolderGuide()}</div></details>
     <p class="faint" style="margin:0;font-size:13px">PageProof reads the same text files as your other platform: a folder with <b>client_info.txt</b> gets that client ID as its name (also for folders deeper inside a ticked folder), and a folder with <b>client_info_ignore.txt</b> is skipped with everything inside it. The ID and Skipped tags appear a moment after a folder opens.</p>
     <div class="row"><button class="btn${root ? '' : ' primary'}" data-act="cspick">${ic('files', 18)} ${root ? 'Choose a different top folder' : 'Choose the top folder'}</button>${root && st === 'granted' ? `<button class="btn primary" data-act="csaddone">＋ Add one folder</button>` : ''}${st === 'prompt' ? '<button class="btn primary" data-act="csallow">Allow PageProof to read it</button>' : ''}${state.csBusy ? `<span class="muted">${esc(state.csBusy)}</span>` : ''}</div>
     ${root ? `<span class="faint" style="font-size:12.5px;margin-top:-6px">Top folder: <b>${esc(root.name)}</b>. "Add one folder" opens the folder window so you can go straight to a big folder and pick it.</span>` : ''}
-    <label class="field" for="csLabel">Where the top folder is, as File Explorer shows it<input id="csLabel" value="${esc(d.label)}" placeholder="G:\\Shared drives"><span class="faint" style="font-size:12.5px">Your browser can't see the full path, so it's typed here once. It goes in the evidence report next to the photo.</span></label>
+    <label class="field" for="csLabel">Where the top folder is, as ${PP_OS.files} shows it<input id="csLabel" value="${esc(d.label)}" placeholder="${esc(PP_OS.driveTop)}"><span class="faint" style="font-size:12.5px">Your browser can't see the full path, so it's typed here once. It goes in the evidence report next to the photo.${PP_OS.mac ? ' To get the exact path on a Mac: in Finder, right-click the folder, hold the <b>Option</b> key and choose <b>Copy … as Pathname</b>, then paste it here.' : ''}</span></label>
     ${rows.length ? `<div class="row"><b>${plural(pick.size + extras.length, 'folder')} ticked</b>${pick.size ? '<button class="btn ghost sm" data-act="csnone">Untick all</button>' : ''}<span class="faint" style="font-size:12.5px;margin-left:auto">Ticking a folder includes every folder inside it. Untick one inside to leave it out.</span></div>
       <div class="cpick" style="max-height:440px">${rows.join('')}</div>` : ''}
     ${[...pick].filter(r => state.csNew && state.csNew.has(r) && !(state.csOk && state.csOk.has(r))).map(r => [r, csWarnFor(r)]).filter(x => x[1]).slice(0, 3).map(([r, w]) => `<div class="banner warn" role="alert" style="margin:0"><div style="flex:1 1 260px;min-width:0;font-size:13.5px">${w}</div><button class="btn" data-act="cswarnun" data-v="${esc(r)}">Untick it</button><button class="btn primary" data-act="cswarnok" data-v="${esc(r)}">Yes, use it</button></div>`).join('')}
@@ -322,7 +324,7 @@ Object.assign(ACTS, {
   cscheck: () => { state.csCheck = null; render(true); },
   csgo: v => {
     const l = document.getElementById('csLabel');
-    if (l) FC.setDrive({ label: l.value.trim() || 'G:\\Shared drives\\Photos' });
+    if (l) FC.setDrive({ label: l.value.trim() || PP_OS.drivePhotos });
     state.cs = Math.max(0, Math.min(3, state.cs + Number(v))); render(true);
   },
   cspick: async () => {
@@ -380,7 +382,7 @@ Object.assign(ACTS, {
   },
   cssave: async v => {
     const l = document.getElementById('csLabel');
-    if (l) await FC.setDrive({ label: l.value.trim() || 'G:\\Shared drives' });
+    if (l) await FC.setDrive({ label: l.value.trim() || PP_OS.driveTop });
     state.csBusy = 'Reading the folders you ticked…'; render(true);
     try {
       const picks = await FC.setPicked([...(state.csPick || [])], [...(state.csUnpick || [])], [...(state.csForce || [])]);

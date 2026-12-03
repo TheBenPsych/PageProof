@@ -28,17 +28,20 @@ const dmenu = (items, hl) => `<span class="dmenu" aria-hidden="true">${items.map
 const pickErr = e => {
   if (!e || e.name === 'AbortError') return;
   if (['SharedDrive', 'PhotosFolder', 'InstallFolder', 'SameDisk', 'NoTeam', 'NoRead'].includes(e.name)) toast(e.message);
-  else toast('The browser refused that folder. Pick My Drive (inside Google Drive in File Explorer).');
+  else toast('The browser refused that folder. Pick My Drive (inside Google Drive in ' + PP_OS.files + ').');
 };
 
 // ---------------------------------------------------------------- the team guide (setup and Team lists)
-const TEAM_STEPS_TEXT = `How to get PageProof's team lists (2 minutes, once):
+const TEAM_STEPS_TEXT_WIN = `How to get PageProof's team lists (2 minutes, once):
 1. Go to drive.google.com and click "Shared with me" on the left.
    (If your trainer made a "PageProof Team" SHARED DRIVE instead, skip to step 4: it is already on your computer under Google Drive > Shared drives.)
 2. Right-click the "PageProof Team" folder and choose Organize > Add shortcut. Pick "My Drive", then "Add".
 3. Wait about a minute. The folder then shows up on your computer in File Explorer under Google Drive > My Drive > PageProof Team.
 4. In PageProof, open Settings > Backups and team, find Team lists and press "Change folder" (or "Set it up"). Click Google Drive, then My Drive (or Shared drives), then PageProof Team, then "Select Folder". If the browser asks, press "Allow".
 5. Press "Check it works". It should say the lists are shared.`;
+// 4.124: the trainer's team may be on Windows and Macs, so the copied steps cover both.
+const TEAM_STEPS_TEXT = TEAM_STEPS_TEXT_WIN + `
+On a Mac: use Finder instead of File Explorer (Google Drive is on the left under Locations), and the button in step 4 says "Select".`;
 function teamGuide(st) {
   const lead = state.teamWho === 'lead';
   const seg = `<div class="seg" role="group" aria-label="Who are you?"><button class="${lead ? 'on' : ''}" aria-pressed="${lead}" data-act="teamwho" data-v="lead">I'm the trainer (I make the folder)</button><button class="${lead ? '' : 'on'}" aria-pressed="${!lead}" data-act="teamwho" data-v="mate">A teammate shared it with me</button></div>`;

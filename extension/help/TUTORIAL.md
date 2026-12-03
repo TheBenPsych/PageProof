@@ -318,7 +318,7 @@ G:\Shared drives\Photos            the top folder you pick
 ```
 
 Instead of the number in the folder name, an Excel file named with the number in that folder works too. Skipped this part during setup? Home has a **Connect them** button, which opens **Connect your photos** with the same 4 steps:
-1. Install **Google Drive for desktop** (download page: https://support.google.com/a/users/answer/13022292?hl=en) and sign in with your work account. File Explorer then shows **Google Drive (G:)**.
+1. Install **Google Drive for desktop** (download page: https://support.google.com/a/users/answer/13022292?hl=en) and sign in with your work account. File Explorer then shows **Google Drive (G:)**. On a Mac, Finder shows **Google Drive** on the left under **Locations**, and the top folder is **Google Drive › Shared drives**.
 2. In Drive's ⚙ **Preferences › Google Drive**, choose **Stream files** (so your disk doesn't fill up).
 3. Press **Choose the top folder** and pick it (for example G: › Shared drives, or one shared drive). Click **▸** to open a folder and see the folders inside, then **tick only the folders you search**. Each ticked folder is one client and everything inside it is searched. Or press **＋ Add one folder** to go straight to a big folder in the folder window. Press ★ on the clients that matter most. PageProof reads the same text files as your other monitoring platform: a folder with **client_info.txt** (`client_id=…`) is named after that client ID, even deep inside a ticked folder, and a folder with **client_info_ignore.txt** (`ignore_client=true`) is marked **Skipped** and never searched, with everything inside it. Check the address in the box matches what File Explorer shows (it goes in the evidence report). Everything inside a ticked folder is searched, "No longer monitoring" folders too. To leave a folder out, open the ticked folder with ▸ and **untick** the folder inside it (it shows **Left out**); tick it again to put it back. A folder marked **Skipped** (it has client_info_ignore.txt) inside a ticked folder can be ticked too: it then shows **Searched anyway**, and the file itself is left as it is for your other tool.
 4. **Check your folders.** PageProof looks at each ticked client (folder names, newest 3 years, about 15 seconds each) and marks it ✓ Looks good, ! (no year folders, or quarters with no VA or 1- number) or ✕ (no photos found). Nothing is changed and a ! never stops the search; fix the folders in Drive and press **Check again**, or start anyway. Press **Start searching**. PageProof reads every folder once (this can take a while), then **Keep searching** starts.
@@ -375,8 +375,8 @@ Everything you find is kept in this browser and also in `Documents\PageProof\fou
 
 **Keyboard keys.** Press **?** anywhere in PageProof (or the **?** button at the top) for the full list. In Copies found: **↑ ↓** move between copies, **Enter** opens one, **Y / L / N / →** answer it, **U** undoes, **/** jumps to the search box, **Esc** closes.
 
-**Updating.** PageProof does not check for new versions by itself. Your team lead sends you each new PageProof.zip.
-1. Unzip it into `Documents\PageProof\Install` and say yes to replacing the files.
+**Updating.** PageProof does not check for new versions by itself. Your trainer sends you each new PageProof.zip.
+1. Unzip it into `Documents\PageProof\Install` and say yes to replacing the files. (Quicker: double-click **Update-PageProof.cmd** on Windows, or **Update-PageProof.command** on a Mac, kept in Documents › PageProof. Both are on the PageProof downloads page.)
 2. Open `edge://extensions` (or `chrome://extensions`) and press the reload arrow on PageProof. Your finds, settings and lists are kept.
 
 **The red "!" on the PageProof icon** means Google Drive is waiting for its one click on **Allow** after the browser restarted. Click the icon and press **Allow**.

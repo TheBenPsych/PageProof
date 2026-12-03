@@ -4,7 +4,7 @@
 // 7 open a client to see what's inside (switches, year chips), 8 Your clients on the right with
 // the folder check, 9 "Can't find this folder" with Find it, 11 find a client in every folder,
 // 12 nothing changes until Save changes (with Undo changes), 13 a drawing of the 3 clicks in the
-// Windows folder window.
+// Windows folder window (4.124: and in the Mac one, fdGuideMac).
 //
 // Google Drive rules kept here: only folder NAMES are listed (never a peek inside every folder,
 // which made Drive crawl in 4.0.8), every Drive question has a time limit (FC.subfolders / dirAt),
@@ -175,9 +175,9 @@ const fdStarSvg = on => on ? CLI.starf : CLI.star;
 async function fdStrip(d, st, root) {
   const s = fdS();
   const path = esc(d.label || (root ? root.name : ''));
-  const edit = s.edPath ? `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="fdLabel" value="${esc(d.label || '')}" placeholder="H:\\Shared drives" aria-label="Where the top folder is, as File Explorer shows it"><button class="fdbtn sm pri" data-act="fdpathsave">Save</button><span>Your browser can't see the full path, so it's typed once. It goes in the evidence report next to the photo.</span></span>` : '';
+  const edit = s.edPath ? `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="fdLabel" value="${esc(d.label || '')}" placeholder="${esc(PP_OS.mac ? PP_OS.driveTop : 'H:\\Shared drives')}" aria-label="Where the top folder is, as ${PP_OS.files} shows it"><button class="fdbtn sm pri" data-act="fdpathsave">Save</button><span>Your browser can't see the full path, so it's typed once. It goes in the evidence report next to the photo.</span></span>` : '';
   const change = `<button class="fdbtn" data-act="fdguide">${CLI.folder} ${root ? 'Change top folder' : 'Choose the top folder'}</button>`;
-  if (!root || st === 'none') return `<div class="fdstrip warn" id="fdStrip">${kSq(KC.amber, CLI.folder, 40)}<span class="t"><b>No top folder chosen</b><span>Choose the folder that holds your clients' folders, for example H: › Shared drives.</span></span><button class="fdbtn pri" data-act="fdguide">${CLI.folder} Choose the top folder</button></div>`;
+  if (!root || st === 'none') return `<div class="fdstrip warn" id="fdStrip">${kSq(KC.amber, CLI.folder, 40)}<span class="t"><b>No top folder chosen</b><span>Choose the folder that holds your clients' folders, for example ${PP_OS.mac ? 'Google Drive › Shared drives' : 'H: › Shared drives'}.</span></span><button class="fdbtn pri" data-act="fdguide">${CLI.folder} Choose the top folder</button></div>`;
   if (st === 'prompt') return `<div class="fdstrip warn" id="fdStrip">${kSq(KC.amber, CLI.folder, 40)}<span class="t"><b>Google Drive needs one click</b><span>The browser asks again for its OK to read ${esc(root.name)}. Press Allow, then pick <b>Allow on every visit</b> in the box at the top of the window, so it doesn't ask again.</span></span><button class="fdbtn pri" data-act="fdallow">Allow</button>${change}</div>`;
   if (st === 'offline') return `<div class="fdstrip bad" id="fdStrip">${kSq(KC.red, CLI.folder, 40)}<span class="t"><b>Google Drive is not answering</b><span>Is Google Drive for desktop running? The remembered folder list is shown below.</span></span><button class="fdbtn pri" data-act="fdretry">Try again</button>${change}</div>`;
   const kept = (await ppApi.storage.local.get('fcAllowKept')).fcAllowKept;
@@ -309,7 +309,21 @@ function fdSaveBar() {
   const chips = [add ? `<span class="a">+ ${plural(add, 'client')}</span>` : '', rem ? `<span class="m">− ${plural(rem, 'client')}</span>` : '', changedYears ? `<span class="l">${plural(changedYears, 'client')}: years changed</span>` : '', outD ? `<span class="l">${plural(outD, 'folder')} switched</span>` : '', starD ? `<span class="l">${plural(starD, 'priority change', 'priority changes')}</span>` : ''].join('');
   return `<div class="fdsave" id="fdSave" role="region" aria-label="Changes not saved yet"><b>Not saved yet</b><span class="chg">${chips}</span><button class="fdbtn" data-act="fdundo">Undo changes</button><button class="fdbtn pri" data-act="fdsave"${fdS().busy ? ' disabled' : ''}>${CLI.check} ${fdS().busy ? esc(fdS().busy) : 'Save changes'}</button></div>`;
 }
+// 4.124 Mac: the same 3 clicks, drawn as the Mac folder window (Google Drive sits under
+// Locations on the left; the blue button says Select).
+function fdGuideMac(d) {
+  const top = String(d.label || PP_OS.driveTop).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'Shared drives';
+  const isDrive = /shared drives|my drive/i.test(top);
+  return `<div class="fdmodal" id="fdGuide" role="dialog" aria-modal="true" aria-labelledby="fdGuideT"><div class="box"><h2 id="fdGuideT">Choose the top folder</h2><p class="muted" style="margin:0">A Mac folder window opens next. Do these 3 clicks in it. Picking the same top folder again keeps your ticked clients.</p>
+    <div class="fdwin" aria-hidden="true"><div class="tb"><span>●  ●  ●</span></div><div class="tb" style="background:#fff"><span>‹</span><span>›</span><div class="addr">Google Drive${isDrive ? '' : ' › Shared drives'}</div></div>
+      <div class="bd"><div class="lp"><div>Favorites</div><div>Desktop</div><div>Documents</div><div>Downloads</div><div>Locations</div><div class="hl"><span class="fdnum">1</span>Google Drive</div></div>
+      <div class="rp"><div class="hl" style="width:260px"><span class="fdnum">2</span>${esc(top)}</div>${/shared drives/i.test(top) ? '<div>My Drive</div>' : '<div>Other folders</div>'}<div>Other computers</div></div></div>
+      <div class="ft"><span style="margin-right:auto;border:0;background:none">New Folder</span><span>Cancel</span><span class="go"><span class="fdnum" style="margin-right:8px">3</span>Select</span></div></div>
+    <div class="fdsteps"><div><span class="fdnum">1</span><span>Click <b>Google Drive</b> on the left, under <b>Locations</b>. (Don't see it? Google Drive for desktop isn't running: open it from Applications.)</span></div><div><span class="fdnum">2</span><span>Click <b>${esc(top)}</b> once. Don't open it.</span></div><div><span class="fdnum">3</span><span>Click <b>Select</b>, then <b>View files</b> in the box that follows.</span></div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="fdbtn" data-act="fdguideclose">Cancel</button><button class="fdbtn pri" data-act="fdpickroot">Open the folder window</button></div></div></div>`;
+}
 function fdGuide(d) {
+  if (PP_OS.mac) return fdGuideMac(d);
   const lab = String(d.label || 'H:\\Shared drives'), letter = (/^([A-Z]):/i.exec(lab) || [0, 'H'])[1].toUpperCase(), top = lab.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'Shared drives';
   const other = letter === 'G' ? 'H:' : 'G:';
   const isDrive = /shared drives|my drive/i.test(top);
@@ -429,7 +443,7 @@ Object.assign(ACTS, {
   fdretry: async () => { await FC.driveState(true).catch(() => {}); render(true); },
   fdallow: async () => { if (await FC.allowDrive()) { state.csTree = new Map(); render(true); } },
   fdpath: () => { const s = fdS(); s.edPath = !s.edPath; render(true); },
-  fdpathsave: async () => { const l = document.getElementById('fdLabel'); if (l) await FC.setDrive({ label: l.value.trim() || 'G:\\Shared drives' }); fdS().edPath = false; toast('Saved. New evidence reports use this path.'); render(true); },
+  fdpathsave: async () => { const l = document.getElementById('fdLabel'); if (l) await FC.setDrive({ label: l.value.trim() || PP_OS.driveTop }); fdS().edPath = false; toast('Saved. New evidence reports use this path.'); render(true); },
   fdguide: () => { fdS().guide = true; render(true); },
   fdguideclose: () => { fdS().guide = false; render(true); },
   fdpickroot: async () => {
@@ -631,8 +645,9 @@ function fdcHtml(rel) {
     <button class="fdbtn sm${C && C.res ? ' pri' : ''}" data-act="fdccmp" data-v="${esc(rel)}"${C && C.busy ? ' disabled' : ''}>${C && C.res ? '✓ Compared with Google Drive ' + esc(new Date(C.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + ' · again' : '⇄ Count in Google Drive and compare'}</button>
     <button class="fdbtn sm" data-act="fdccopy" data-v="${esc(rel)}">${CLI.doc} Copy the list</button><button class="fdbtn sm" data-act="fdccsv" data-v="${esc(rel)}">Download CSV</button></div>`;
   const path = fdcPath(rel, T.tops[0].rel);
-  const tip = FDC.tip ? `<div class="fdctip"><b style="color:var(--strong)">Check it yourself in Windows</b><span>1. Open File Explorer and paste this in the address bar at the top: <code>${esc(path)}</code> <button class="fdbtn sm" data-act="fdcpath" data-v="${esc(path)}">Copy</button></span><span>2. Type <code>kind:picture</code> in the search box (top right) and press Enter. 3. The number of items shows in the bottom-left corner. It should be about ${total.toLocaleString()}${on ? ', plus the RAW files if Windows counts them as pictures' : ''}. Skipped folders are counted by Windows but not by PageProof.</span><button class="fdbtn ghost sm" style="align-self:flex-start" data-act="fdctip">Close</button></div>`
-    : '<div class="fdcline"><button class="fdbtn ghost sm" style="padding:0;color:var(--link)" data-act="fdctip">How to check this yourself in Windows ›</button></div>';
+  const tip = FDC.tip && PP_OS.mac ? `<div class="fdctip"><b style="color:var(--strong)">Check it yourself on the Mac</b><span>1. In Finder, choose <b>Go</b> › <b>Go to Folder…</b> (Shift+⌘G) and paste this: <code>${esc(path)}</code> <button class="fdbtn sm" data-act="fdcpath" data-v="${esc(path)}">Copy</button> (this works when the path above is the real one: see Change how the path is written).</span><span>2. Type <code>kind:image</code> in the search box (top right), press Enter and click the folder's name next to <b>Search:</b> (not This Mac). 3. Turn on <b>View</b> › <b>Show Status Bar</b>: the number of items shows at the bottom. It should be about ${total.toLocaleString()}. Skipped folders are counted by Finder but not by PageProof.</span><button class="fdbtn ghost sm" style="align-self:flex-start" data-act="fdctip">Close</button></div>`
+    : FDC.tip ? `<div class="fdctip"><b style="color:var(--strong)">Check it yourself in Windows</b><span>1. Open File Explorer and paste this in the address bar at the top: <code>${esc(path)}</code> <button class="fdbtn sm" data-act="fdcpath" data-v="${esc(path)}">Copy</button></span><span>2. Type <code>kind:picture</code> in the search box (top right) and press Enter. 3. The number of items shows in the bottom-left corner. It should be about ${total.toLocaleString()}${on ? ', plus the RAW files if Windows counts them as pictures' : ''}. Skipped folders are counted by Windows but not by PageProof.</span><button class="fdbtn ghost sm" style="align-self:flex-start" data-act="fdctip">Close</button></div>`
+    : '<div class="fdcline"><button class="fdbtn ghost sm" style="padding:0;color:var(--link)" data-act="fdctip">How to check this yourself in ' + (PP_OS.mac ? 'Finder' : 'Windows') + ' ›</button></div>';
   const old = !T.hasDirs ? '<div class="fdcline"><span class="fdwarn">!</span> Empty folders and other files show after the next full read. Press Read this client again to see them now.</div>' : '';
   const err = (C && C.err ? `<div class="fdcline"><span class="fdbad">✕</span> ${esc(C.err)}</div>` : '') + (FDC.readErr && FDC.readErr.rel === rel ? `<div class="fdcline"><span class="fdbad">✕</span> ${esc(FDC.readErr.text)}</div>` : '');
   const cmp = !!(C && C.res);
@@ -647,8 +662,8 @@ function fdcWhen(iso) {
   return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' at ' + t;
 }
 function fdcPath(rel, root) {
-  const lab = String((FD.label || 'H:\\Shared drives')).replace(/[\\/]+$/, '');
-  return lab + '\\' + String(root || rel).split('/').join('\\');
+  const lab = String((FD.label || (PP_OS.mac ? PP_OS.driveTop : 'H:\\Shared drives'))).replace(/[\\/]+$/, '');
+  return PP_OS.join(lab, String(root || rel));
 }
 // The list as rows (for Copy the list and Download CSV).
 function fdcFlat(rel) {
