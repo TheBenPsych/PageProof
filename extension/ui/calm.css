@@ -2437,3 +2437,17 @@ body.ppbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:30%;
 .factline .fchip.fmaybe{color:var(--warn);font-weight:600}
 #keysBtn{display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:13px}
 .sxfiles .ddm{min-width:240px;display:flex;flex-direction:column}.sxfiles .ddm .btn{width:100%;justify-content:flex-start;border:0;background:none;box-shadow:none}.sxfiles .ddm .btn:hover{background:var(--hover)}
+
+/* Set aside for you (Pixmole picks 1-4, 2026-12-03): the reason line on the Set aside tab,
+   the suggested answer (outlined button with a small "Suggested" above it, and a line). */
+.l4.asideline,.l4.sugline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:4px}
+.l4.sugline b{font-weight:600}
+.tag.sugtag{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent)}
+.btn.sugg,.rvn-ans button.sugg{position:relative;box-shadow:0 0 0 2px var(--accent);overflow:visible}
+.btn.sugg::before,.rvn-ans button.sugg::before{content:"Suggested";position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--accent);white-space:nowrap;pointer-events:none}
+.dans .btn.sugg::before,.rvn-ans button.sugg::before{top:-18px}
+.sugfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.sugfoot kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
+.asidebar .hchips{margin-top:6px}
+.dans .btn.sugg,.ansstrip .btn.sugg{box-shadow:inset 0 0 0 2px var(--accent)!important}
+.dans .btn.sugg::before,.ansstrip .btn.sugg::before{content:none}

@@ -80,7 +80,7 @@ const FC_RULES = (() => {
   const WEAK_PCT = 50, WEAK_DAYS = 30;
   function isWeak(c, stolenSites, now = Date.now()) {
     return c.status === 'new' && c.match === 'maybe' && c.pct != null && c.pct >= 0 && c.pct < WEAK_PCT && !c.skipped
-      && now - Date.parse(c.firstSeen || now) > WEAK_DAYS * DAY && !c.known && !c.repeat && !stolenSites.has(FC.baseOf(c.site));
+      && now - Date.parse(c.firstSeen || now) > WEAK_DAYS * DAY && !c.known && !c.repeat && !c.backIn && !stolenSites.has(FC.baseOf(c.site));
   }
   async function tidyWeak(now = Date.now()) {
     const all = await FC.allCopies();

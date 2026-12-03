@@ -2383,6 +2383,7 @@ const FC = (() => {
       subs.get(p.base).add(p.sub);
     }
     for (const c of copies) {
+      if (c.backIn) continue;      // Set aside (Pixmole picks): you brought it back, so it stays in New
       if (c.pageGone && c.status !== 'stolen') { out.set(c.id, [PAGE_GONE_WHY]); continue; }
       const p = parts(c);
       if (skip(c, p)) continue;
@@ -2491,7 +2492,7 @@ const FC = (() => {
     return fresh.filter(c => {
       if (spam.has(c.id) || hiddenCopy(c, hidden)) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
-      if (!st.ppShowReposts && c.rp && c.rp.state === 'repost') return false;
+      if (!st.ppShowReposts && c.rp && c.rp.state === 'repost' && !c.backIn) return false;
       const ct = c.country || countryOf(c.site);
       if (c.use !== 'social' && ct && !shown.includes(ct)) return false;
       if (!c.acct) return true;
