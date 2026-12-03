@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.124.0** (3 Dec 2026).
+Last updated: version **4.124.1** (3 Dec 2026).
 
 ---
 
@@ -384,6 +384,7 @@ Last updated: version **4.124.0** (3 Dec 2026).
 - **Signs and posters inside your photo don't count.** A small shared part that had to be stretched or slanted to line up is a flat thing in the photo, not the photo. (4.122.1)
 - **One row per post.** A page matched to several frames of one shoot shows once, with its best match. (4.122.1)
 - **Works on a Mac.** Same PageProof on Windows and Mac: Mac pages say Finder, show ⌘ keys, draw the Mac folder window for Google Drive and write photo paths with /; Update-PageProof.command installs and updates it with one double-click. (4.124)
+- **Real reason for every rest.** Search sites show whether a site asked "are you a robot?" (and in which search) or only sent blank pages; blank pages get a second look and a 20-minute first rest. (4.124.1)
 
 ---
 
@@ -628,3 +629,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.122.1 | 3 Dec | Fix: Whole library check matches need the real photo check; Sign artwork no longer matches; one row per post for a shoot's frames |
 | 4.123 | 3 Dec | Breaking News date range search (several days at once) |
 | 4.124 | 3 Dec | Works on a Mac: Mac words and keys, Mac Google Drive steps, Mac update file |
+| 4.124.1 | 3 Dec | Fix: Search sites say why they are resting |
