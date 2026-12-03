@@ -183,7 +183,7 @@ V.tools = async () => {
   return `${head('', 'Tools', '', '')}<div class="rvn kpn tn tn-hub">
     <section class="card tn-drop hub" id="tlDrop">${kSq('#0067C0', TLI.up, 64)}<div class="tn-dt"><b>Drop any file here to start</b><span>PageProof opens the right tool: a photo opens Inspect, two photos open Compare, an evidence pack (.zip) opens Verify, a capture PDF opens Mark up, and anything else opens Convert.</span></div><div class="tn-db"><button class="btn kbtn primary big" data-act="tlchoose">${TLI.folder}Choose a file</button></div></section>
     <div class="tn-hubg"><section class="tn-tiles" id="tlTiles">${PP_TOOL_LIST.map(tile).join('')}</section>
-      <div class="tn-side">${typeof trainToolCard === 'function' ? await trainToolCard() : ''}${pdToolCard()}
+      <div class="tn-side">${typeof trainToolCard === 'function' ? await trainToolCard() : ''}${typeof btToolCard === 'function' ? await btToolCard() : ''}${pdToolCard()}
       <section class="card tn-recent" id="tlRecent"><div class="kh2">Opened lately <span class="kfaint">only on this computer</span></div>${rows || '<p class="kmuted" id="tlNone">Files you open in a tool show here, so you can open them again with one click.</p>'}</section></div></div></div>`;
 };
 // 4.94 (pick 9): Post date finder. Paste a post link: LinkedIn, X and TikTok dates come out
