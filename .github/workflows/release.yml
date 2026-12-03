@@ -5,7 +5,7 @@
 # It does not run the long browser checks first: every pull request has already passed them
 # before it was merged (see checks.yml, which also runs once more on main as a safety net).
 #
-# Then it copies the zips and Update-PageProof.cmd to the public downloads page
+# Then it copies the zips, Update-PageProof.cmd and Update-PageProof-Mac.zip to the public downloads page
 # (github.com/happyfuntimeapps/downloads), so the team can update while this code stays private.
 # The team's download link never changes:
 #   https://github.com/happyfuntimeapps/downloads/raw/main/PageProof.zip
@@ -46,7 +46,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           LAST=$(git tag -l 'v*' --sort=-v:refname | head -1)
           NOTES=$(ls changes/*.md 2>/dev/null | grep -vi '/readme.md$' | wc -l)
-          if [ -n "$LAST" ] && [ "$NOTES" = 0 ] && git diff --quiet "$LAST" HEAD -- extension tools/windows; then
+          if [ -n "$LAST" ] && [ "$NOTES" = 0 ] && git diff --quiet "$LAST" HEAD -- extension tools/windows tools/mac; then
             # Nothing new. But if the last publish failed half way (GitHub hiccup), the "latest"
             # page is missing or still shows an older version: put $LAST back on it, no new version.
             SHOWN=$(gh release view latest --json name --jq .name 2>/dev/null || true)
@@ -84,6 +84,14 @@ jobs:
           rm -rf ff && cp -r extension ff
           python3 -c "import json;p='ff/manifest.json';m=json.load(open(p));m.pop('key',None);m['background']={'scripts':['pp-guard.js','db.js','rs-store.js','social.js','fc-store.js','tiktok.js','postdate.js','background.js']};m['permissions']=[x for x in m['permissions'] if x not in ('sidePanel','system.cpu','system.memory')];json.dump(m,open(p,'w'),indent=2)"
           cd ff && zip -qr ../PageProof-Firefox.zip . -x '.*'
+      # The Mac updater goes inside a zip: a .command file downloaded on its own loses its
+      # "can run" mark, and the Mac then refuses to open it. A zip keeps the mark.
+      - name: Pack the Mac updater
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          # Always the one on main (a republish may be on an older tag that had none).
+          rm -rf macupd && mkdir macupd && git show origin/main:tools/mac/Update-PageProof.command > macupd/Update-PageProof.command
+          chmod +x macupd/Update-PageProof.command && (cd macupd && zip -q ../Update-PageProof-Mac.zip Update-PageProof.command)
       - name: Publish the "latest" release
         if: steps.v.outputs.skip != 'true'
         env:
@@ -94,7 +102,7 @@ jobs:
           # So: try up to 5 times, waiting a little longer each time.
           for i in 1 2 3 4 5; do
             gh release delete latest --yes --cleanup-tag || true
-            if gh release create latest PageProof.zip PageProof-Firefox.zip tools/windows/Update-PageProof.cmd --target main --title "Latest build: $VERSION" --notes "Version $VERSION. Chrome and Edge: download PageProof.zip below. Firefox: download PageProof-Firefox.zip. Then unzip it into Documents › PageProof › Install and press Reload on PageProof's card in chrome://extensions (see the README). Windows, quicker: download Update-PageProof.cmd once, keep it in Documents › PageProof, and double-click it to install or update."; then
+            if gh release create latest PageProof.zip PageProof-Firefox.zip tools/windows/Update-PageProof.cmd Update-PageProof-Mac.zip --target main --title "Latest build: $VERSION" --notes "Version $VERSION. Chrome and Edge: download PageProof.zip below. Firefox: download PageProof-Firefox.zip. Then unzip it into Documents › PageProof › Install and press Reload on PageProof's card in chrome://extensions (see the README). Windows, quicker: download Update-PageProof.cmd once, keep it in Documents › PageProof, and double-click it to install or update. Mac, quicker: download Update-PageProof-Mac.zip, double-click it, keep Update-PageProof.command in Documents › PageProof and double-click it to install or update."; then
               echo "Published $VERSION."; exit 0
             fi
             echo "Publishing failed (try $i of 5), trying again in $((i * 15)) seconds."
@@ -121,6 +129,8 @@ jobs:
           cp PageProof.zip PageProof-Firefox.zip dl/
           # Always the Update file and page text from main (a republish may be on an older tag).
           git show origin/main:tools/windows/Update-PageProof.cmd > dl/Update-PageProof.cmd
+          # The Mac updater, zipped with its "can run" mark (see Pack the Mac updater).
+          cp Update-PageProof-Mac.zip dl/
           git show origin/main:tools/downloads/README.md > dl/README.md
           echo "$VERSION" > dl/version.txt
           sed -i "s/{{VERSION}}/$VERSION/g" dl/README.md

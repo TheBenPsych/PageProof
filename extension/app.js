@@ -463,7 +463,7 @@ async function homeFinds() {
   const reo = (await api.storage.local.get('fcReopened')).fcReopened;
   if (reo && reo.at && !reo.seen && Date.now() - reo.at < 3 * 3600000) jobs.push({ lvl: 'info', id: 'keepReopened', icon: 'check', title: 'The searching tab was closed, so PageProof opened it again', sub: `It's the small pinned tab at the far left, and it carried on where it was at ${new Date(reo.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Nothing was lost.`, btn: { act: 'reopenok', label: 'OK' }, btn2: { act: 'reopenpause', label: 'Pause searching' } });
   const clk = (await api.storage.local.get('ppClockOff')).ppClockOff;
-  if (clk && Math.abs(clk.off) > 120 && Date.now() - clk.at < 14 * 86400000) jobs.push({ lvl: 'bad', title: `This computer's clock is ${Math.round(Math.abs(clk.off) / 60)} minutes ${clk.off > 0 ? 'fast' : 'slow'}`, sub: 'Times written in your evidence won\'t match the trusted timestamp. Fix: Windows Settings › Time &amp; language › Date &amp; time › turn on "Set time automatically" and press "Sync now".', btn: { href: '#health', label: 'Details' } });
+  if (clk && Math.abs(clk.off) > 120 && Date.now() - clk.at < 14 * 86400000) jobs.push({ lvl: 'bad', title: `This computer's clock is ${Math.round(Math.abs(clk.off) / 60)} minutes ${clk.off > 0 ? 'fast' : 'slow'}`, sub: 'Times written in your evidence won\'t match the trusted timestamp. ' + (PP_OS.mac ? 'Fix: Apple menu › System Settings › General › Date &amp; Time › turn on "Set time and date automatically".' : 'Fix: Windows Settings › Time &amp; language › Date &amp; time › turn on "Set time automatically" and press "Sync now".'), btn: { href: '#health', label: 'Details' } });
   // 2. copies that need you
   // 4.45 (pick): the strongest claims first, one click from Home.
   if (S.strong) {
@@ -1140,7 +1140,7 @@ const SETUP = [
     ${(await csBody(0, () => '')).replace(/<h2>1\. Install Google Drive for desktop<\/h2>\s*<p[^]*?<\/p>/, '<b>1. Install it</b>').replace(/<div class="banner info"[^]*?<\/div>/, '')}
     ${(await csBody(1, () => '')).replace(/<h2>2\. Set Drive to stream files<\/h2>/, '<b style="margin-top:6px">2. Set it to stream files</b>')}
     <div class="ppchk" id="suDrive"><div class="row"><b>3. Check that Drive is installed</b>${ok ? `<span class="tag ok" style="margin-left:auto">${ic('check', 13, 3)} Google Drive found${ok.label ? ' (' + esc(ok.label) + ')' : ''}</span>` : ''}</div>
-      ${ok ? '<span class="muted" style="font-size:13.5px">All set. Click Next.</span>' : `<span class="muted" style="font-size:13.5px">Press the button. In the window that opens, click <b>Google Drive</b> on the left (it has a drive letter, usually <b>G:</b> or <b>H:</b>), then <b>Select Folder</b>. PageProof only looks at the folder names, nothing is read or changed. If the browser asks, press <b>View files</b> (or Allow).</span>
+      ${ok ? '<span class="muted" style="font-size:13.5px">All set. Click Next.</span>' : `<span class="muted" style="font-size:13.5px">Press the button. In the window that opens, click <b>Google Drive</b> on the left (${PP_OS.mac ? 'under <b>Locations</b>' : 'it has a drive letter, usually <b>G:</b> or <b>H:</b>'}), then <b>${PP_OS.select}</b>. PageProof only looks at the folder names, nothing is read or changed. If the browser asks, press <b>View files</b> (or Allow).</span>
       <div class="row" style="gap:8px"><button class="btn primary" data-act="sudrive">${ic('files', 16)} Check that Drive is installed</button></div>`}
       ${state.suDriveErr ? `<div class="banner bad" role="alert" style="padding:10px 12px;margin:0;font-size:14px"><span>${state.suDriveErr}</span></div>` : ''}</div>`;
   }, { wide: true, drive: true, extra: '<button class="btn ghost" data-act="setup" data-v="skipdrive" title="Backups and your clients\' photos need Google Drive. You can connect them later from Home.">Skip Google Drive for now</button>', next: async () => {
@@ -1213,7 +1213,7 @@ ACTS.sudrive = async () => {
   catch (e) { if (e && e.name === 'AbortError') { state.suDriveErr = 'No folder picked. Don\'t see <b>Google Drive</b> on the left of the folder window? Then it isn\'t installed yet: <b>install Google Drive first</b> (step 1), sign in, and try again.'; return render(true); } state.suDriveErr = 'The browser didn\'t open that folder (' + esc(e && e.message || e) + '). Pick <b>Google Drive</b> itself, the drive with My Drive and Shared drives inside.'; return render(true); }
   if (await suLooksLikeDrive(dir)) {
     state.suDriveErr = '';
-    await api.storage.local.set({ ppDriveSeen: { at: Date.now(), label: /^google drive$/i.test(dir.name) ? '' : dir.name } });
+    await api.storage.local.set({ ppDriveSeen: { at: Date.now(), label: /^google ?drive($|-)/i.test(dir.name) ? '' : dir.name } });
     toast('Google Drive for desktop is installed');
   } else {
     state.suDriveErr = `<b>Install Google Drive first.</b> "${esc(dir.name)}" isn't Google Drive: it has no My Drive or Shared drives inside. If there is no <b>Google Drive</b> in the folder window, Drive for desktop isn't installed or signed in yet (steps 1 and 2).`;

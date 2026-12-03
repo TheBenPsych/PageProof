@@ -58,7 +58,7 @@ For a step-by-step guide to using PageProof day to day, see **[TUTORIAL.md](exte
 
 1. Open the [PageProof downloads](https://github.com/happyfuntimeapps/downloads) page.
 2. Click **PageProof.zip** to download it.
-3. Unzip it into **Documents › PageProof › Install**: on Windows, right-click the file, choose **Extract All**, press **Browse**, go to Documents, make a folder called **PageProof** (if it isn't there yet), open it, make a folder called **Install** inside it, pick that, and press **Extract**. On a Mac, double-click it and move the folder to the same place.
+3. Unzip it into **Documents › PageProof › Install**: on Windows, right-click the file, choose **Extract All**, press **Browse**, go to Documents, make a folder called **PageProof** (if it isn't there yet), open it, make a folder called **Install** inside it, pick that, and press **Extract**. On a Mac, double-click it in Downloads, rename the **PageProof** folder it makes to **Install**, and move it into **Documents › PageProof** (make that folder in Finder with **File › New Folder** if it isn't there yet).
 
 One folder holds everything: **Documents › PageProof** keeps your saved work (copies found, settings, site lists), and the **Install** folder inside it holds the program. PageProof never writes anything inside **Install**, so updates and virus checkers leave your work alone.
 
@@ -69,7 +69,23 @@ One folder holds everything: **Documents › PageProof** keeps your saved work (
 3. Click **Load unpacked** and choose **Documents › PageProof › Install** (the folder with `manifest.json` in it).
 4. Click the puzzle-piece icon in the toolbar, then the pin next to PageProof so its icon is always visible.
 
-Chrome keeps it installed after a restart. To update later, download the new zip, unzip it into the same **Install** folder (say yes to replacing the files), and click the circular arrow on PageProof's card in `chrome://extensions`. **Quicker (Windows):** download [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd) once, keep it in Documents › PageProof, and double-click it whenever you want the newest version, then click that arrow (see [tools/windows](tools/windows/README.md)). It also does a first install.
+Chrome keeps it installed after a restart. To update later, download the new zip, unzip it into the same **Install** folder (say yes to replacing the files), and click the circular arrow on PageProof's card in `chrome://extensions`. **Quicker (Windows):** download [Update-PageProof.cmd](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof.cmd) once, keep it in Documents › PageProof, and double-click it whenever you want the newest version, then click that arrow (see [tools/windows](tools/windows/README.md)). It also does a first install. **Quicker (Mac):** download [Update-PageProof-Mac.zip](https://github.com/happyfuntimeapps/downloads/raw/main/Update-PageProof-Mac.zip), double-click it, keep **Update-PageProof.command** in Documents › PageProof and double-click it the same way (see [tools/mac](tools/mac/README.md) for the one-time Mac security step).
+
+### On a Mac
+
+PageProof works the same on a Mac, in Chrome, Edge or Brave. The differences:
+
+- **Google Drive for desktop:** pick the **macOS** download. Once it is signed in, Finder shows
+  **Google Drive** on the left under **Locations**, with **My Drive** and **Shared drives** inside.
+  When PageProof opens the folder window, click **Google Drive** there (there are no drive letters
+  like G: on a Mac). Your browser allows these folders (they live in
+  `~/Library/CloudStorage/GoogleDrive-…`).
+- **Folder path for evidence reports:** the box "Where the top folder is" can say
+  `Google Drive/Shared drives`. For the exact path, right-click the folder in Finder, hold
+  **Option** and choose **Copy "…" as Pathname**, then paste it in.
+- **Keys:** ⌘ (Command) instead of Ctrl, and Option+Shift+P to capture straight away. PageProof's
+  own pages show the Mac keys by themselves.
+- **Updating:** use **Update-PageProof.command** ([tools/mac](tools/mac/README.md)).
 
 ### Step 2b: Firefox
 

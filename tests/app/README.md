@@ -10,6 +10,7 @@ pretend Google Drive folder, pretend copies found). No real photos, clients or w
 
 | File | What it checks |
 | --- | --- |
+| `checks-mac.js` | PageProof on a Mac: Google Drive steps say Finder, Locations and Select (no drive letters), photo paths use / (a typed Windows path keeps its \), the Mac folder-window drawing, ⌘ keys; the same pages on Windows are unchanged |
 | `checks-folders.js` | Clients › Client folders: the connection line, folders left and middle, what gets searched, a client's own view (only Registered images, years left out), Can't find this folder with Find it, the find box, nothing saved until Save changes and Undo changes, the folder-window drawing |
 | `checks-setup.js` | Connect your photos step 3: the folder list shows, the same top folder keeps your ticks, and every click shows its result at once |
 | `checks-restore.js` | After a reinstall, Copies found rebuilds missing preview pictures (from Drive, the picture address, or the matching picture on their page) and found-copies.txt keeps the picture address |

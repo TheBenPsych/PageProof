@@ -346,9 +346,9 @@ function regBox(p, reg) {
 }
 function pathBox(path) {
   if (!path) return '';
-  const parts = path.split('\\').filter(Boolean);
+  const parts = PP_OS.split(path);
   return `<div class="dpath"><div class="mono">${parts.map((x, i) => i === parts.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span>`).join('<i>›</i>')}</div>
-    <div class="row" style="gap:6px"><button class="btn sm" data-act="copytext" data-v="${esc(path)}">Copy path</button><span class="faint" style="font-size:12.5px">Paste it into File Explorer's address bar to open the folder.</span></div></div>`;
+    <div class="row" style="gap:6px"><button class="btn sm" data-act="copytext" data-v="${esc(path)}">Copy path</button><span class="faint" style="font-size:12.5px">${PP_OS.mac ? 'In Finder, choose Go › Go to Folder… (Shift+⌘G) and paste it to open the folder.' : 'Paste it into File Explorer\'s address bar to open the folder.'}</span></div></div>`;
 }
 function hideChoices(c) {
   if (isSoc(c)) return socHideChoices(c);

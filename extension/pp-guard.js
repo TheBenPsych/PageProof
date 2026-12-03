@@ -1,3 +1,29 @@
+// Which computer this is (4.124, Mac support). Loaded first by every page and the background, so
+// any file can ask PP_OS.mac. Only words, folder examples and path separators change on a Mac;
+// what PageProof does is the same everywhere.
+const PP_OS = (() => {
+  const nav = globalThis.navigator || {};
+  const ua = String(nav.userAgent || ''), plat = String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || '');
+  const mac = /mac/i.test(plat) || (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua));
+  const win = !mac && /win/i.test(plat + ' ' + ua);
+  // Where the photos usually are, as the computer's own file window shows it. On a Mac the real
+  // path is ~/Library/CloudStorage/GoogleDrive-<email>/Shared drives (Chrome allows that folder).
+  const driveTop = mac ? 'Google Drive/Shared drives' : 'G:\\Shared drives';
+  // A path written with / (Mac) or \ (Windows): keep whichever the typed label already uses.
+  const sepOf = label => (/\\/.test(String(label || '')) ? '\\' : /\//.test(String(label || '')) ? '/' : (mac ? '/' : '\\'));
+  const join = (label, rel) => { const s = sepOf(label); return String(label || '').replace(/[\\/]+$/, '') + s + String(rel || '').split(/[\\/]/).filter(Boolean).join(s); };
+  return {
+    mac, win,
+    name: mac ? 'Mac' : win ? 'Windows' : 'computer',
+    files: mac ? 'Finder' : 'File Explorer',        // the computer's own file window
+    select: mac ? 'Select' : 'Select Folder',      // the button in the browser's folder window
+    key: k => (mac ? '⌘' : 'Ctrl+') + k,             // PP_OS.key('V') = ⌘V on a Mac, Ctrl+V on Windows
+    driveTop, drivePhotos: mac ? 'Google Drive/Shared drives/Photos' : 'G:\\Shared drives\\Photos',
+    sepOf, join,
+    split: path => String(path || '').split(/[\\/]/).filter(Boolean)
+  };
+})();
+
 // Safety nets that every PageProof page (and the background) loads first (4.39, the chosen picks):
 //  1. Room to grow: asks the browser to keep PageProof's data ("persist"), and notices when a
 //     save to the browser's storage fails. Most saves ignore their errors, so before this a full

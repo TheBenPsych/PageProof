@@ -26,7 +26,7 @@ async function healthLights() {
   // 4.15: this computer's clock, compared with the trusted timestamp at the last capture.
   const ck = st.ppClockOff;
   if (!ck) L.push(['grey', 'Computer clock', 'Checked at your next capture (against the trusted timestamp).']);
-  else if (Math.abs(ck.off) > 120) L.push(['bad', 'Computer clock', `${Math.round(Math.abs(ck.off) / 60)} minutes ${ck.off > 0 ? 'fast' : 'slow'} at your last capture (${agoText(ck.at)}). Times written in evidence won't match the trusted timestamp. Fix: Windows Settings › Time & language › Date & time › turn on "Set time automatically", then press "Sync now".`]);
+  else if (Math.abs(ck.off) > 120) L.push(['bad', 'Computer clock', `${Math.round(Math.abs(ck.off) / 60)} minutes ${ck.off > 0 ? 'fast' : 'slow'} at your last capture (${agoText(ck.at)}). Times written in evidence won't match the trusted timestamp. ${PP_OS.mac ? 'Fix: Apple menu › System Settings › General › Date & Time › turn on "Set time and date automatically".' : 'Fix: Windows Settings › Time & language › Date & time › turn on "Set time automatically", then press "Sync now".'}`]);
   else L.push(['ok', 'Computer clock', 'Right to within ' + Math.max(1, Math.abs(ck.off)) + ' seconds at your last capture (' + agoText(ck.at) + ').']);
   // Keep searching
   const s = st.fcStatus, alive = s && now - s.beat < 90000;

@@ -468,7 +468,9 @@ const FC = (() => {
     return { done: false, gap, onTrack: want >= fast, never, perDay: Math.ceil(never / days), eta, goal: k.goal, left: Math.round(left) };
   }
   async function setKeep(ch) { const k = { ...(await keep()), ...ch }; await api.storage.local.set({ fcKeep: k }); backupSoon(); return k; }
-  async function drive() { return { label: 'G:\\Shared drives\\Photos', done: false, ...((await api.storage.local.get('fcDrive')).fcDrive || {}) }; }
+  // 4.124: the example photos folder for this computer (G:\\… on Windows, Google Drive/… on a Mac).
+  const OS_PHOTOS = () => (typeof PP_OS !== 'undefined' ? PP_OS.drivePhotos : 'G:\\Shared drives\\Photos');
+  async function drive() { return { label: OS_PHOTOS(), done: false, ...((await api.storage.local.get('fcDrive')).fcDrive || {}) }; }
   async function setDrive(ch) { const d = { ...(await drive()), ...ch }; await api.storage.local.set({ fcDrive: d }); backupSoon(); return d; }
 
   // ---------------------------------------------------------------- the Drive folder
@@ -3526,12 +3528,14 @@ const FC = (() => {
     if (!name && !clues.length) return null;
     return { name, kind: g ? 'Media group' : '', how: g ? [g.how] : [], clues };
   }
-  // The full place of a photo in Drive, as you'd type it in File Explorer.
+  // The full place of a photo in Drive, as you'd type it in File Explorer (or Finder on a Mac:
+  // the path keeps the / or \\ the typed top folder uses).
   async function pathOf(p) {
     if (!p || !p.rel) return '';
-    if (p.extra) return '(folder you added for ' + p.client + ') \\ ' + p.rel.split('/').slice(1).join(' \\ ');
-    const d = await drive();
-    return (d.label || 'G:\\Shared drives\\Photos').replace(/[\\/]+$/, '') + '\\' + p.rel.replace(/\//g, '\\');
+    const sep = (typeof PP_OS !== 'undefined' && PP_OS.mac) ? ' / ' : ' \\ ';
+    if (p.extra) return '(folder you added for ' + p.client + ')' + sep + p.rel.split('/').slice(1).join(sep);
+    const d = await drive(), lab = d.label || OS_PHOTOS();
+    return typeof PP_OS !== 'undefined' ? PP_OS.join(lab, p.rel) : lab.replace(/[\\/]+$/, '') + '\\' + p.rel.replace(/\//g, '\\');
   }
   // Evidence reports made, for the Evidence library.
   // Big batch #15: who signed a report's timestamps (and the zip they are in).
@@ -3647,7 +3651,7 @@ const FC = (() => {
         weekdays: k.weekdays !== false, fiftyTime: /^\d\d:\d\d$/.test(k.fiftyTime || '') ? k.fiftyTime : KEEP_DEFAULT.fiftyTime, fiftyAuto: k.fiftyAuto === true, perDay: [10, 25, 50, 75, 100].includes(k.perDay) ? k.perDay : 50,
         firstShare: [2, 3, 4].includes(k.firstShare) ? k.firstShare : 3, fiftyWhich: k.fiftyWhich === 'first' ? 'first' : 'next', goal: /^\d{4}-\d{2}-\d{2}$/.test(k.goal || '') ? k.goal : '' };
     }
-    if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || 'G:\\Shared drives\\Photos', done: false };
+    if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || OS_PHOTOS(), done: false };
     if (Array.isArray(j.shownCountries)) set.fcShownCountries = j.shownCountries.map(str).filter(Boolean);
     if (Array.isArray(j.pursueSites)) set.fcPursueSites = [...new Set(j.pursueSites.map(str).map(pursueKey).filter(Boolean))];
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
