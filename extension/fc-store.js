@@ -2406,7 +2406,49 @@ const FC = (() => {
     if (why === 'robotNews') return 'Asked "are you a robot?"' + when + ' in the Breaking News search';
     return 'Asked "are you a robot?"' + when;
   }
-  // Sites resting because they look broken: { google: untilTime }.
+  // 4.126 (Ben's picks 1-5, 2026-12-03): catching up after a rest. A photo searched while a
+  // search site rested (robot check, blank pages, or "looks broken") without that site OWES it a
+  // search: { photoId: { e: ['google'], at } } in storage fcOwed (newest 5,000). Keep searching
+  // gives owed photos every other turn on that site once the rest is over (runner.js).
+  let oweChain = Promise.resolve();
+  function oweUpdate(p, done, quick) {
+    const run = async () => {
+      const st = await api.storage.local.get(['rsSettings', 'fcRest', 'fcOwed']);
+      const on = { google: true, yandex: true, bing: true, ...(((st.rsSettings || {}).engines) || {}) };
+      const rest = st.fcRest || {}, broken = await brokenEngines(), now = Date.now();
+      const owe = new Set((p.owe || []).filter(e => on[e]));
+      for (const e of done) owe.delete(e);
+      for (const e of OWE_ENGINES) if (on[e] && !done.includes(e) && !(quick && e === 'google') && ((rest[e] || 0) > now || broken[e])) owe.add(e);
+      const ix = st.fcOwed || {}, had = ix[p.id];
+      if (owe.size) { p.owe = [...owe]; ix[p.id] = { e: p.owe, at: (had && had.at) || now }; } else { delete p.owe; delete ix[p.id]; }
+      if (!had && !owe.size) return;
+      const ids = Object.keys(ix);
+      if (ids.length > 5000) for (const id of ids.sort((a, b) => ix[a].at - ix[b].at).slice(0, ids.length - 5000)) delete ix[id];
+      await api.storage.local.set({ fcOwed: ix });
+    };
+    return (oweChain = oweChain.then(run, run).catch(e => console.warn('PageProof catch-up list:', e)));
+  }
+  const OWE_ENGINES = ['google', 'yandex', 'bing'];
+  // How many photos each site owes: { google: 12, yandex: 0, bing: 3 }.
+  async function owedCounts() {
+    const ix = (await api.storage.local.get('fcOwed')).fcOwed || {}, n = { google: 0, yandex: 0, bing: 0 };
+    for (const v of Object.values(ix)) for (const e of v.e || []) if (e in n) n[e]++;
+    return n;
+  }
+  // The oldest owed photo for any of these sites (not in skip): { p, engines } or null.
+  async function owedNext(engines, skip = new Set()) {
+    const ix = (await api.storage.local.get('fcOwed')).fcOwed || {};
+    const ids = Object.keys(ix).filter(id => !skip.has(id) && (ix[id].e || []).some(e => engines.includes(e))).sort((a, b) => ix[a].at - ix[b].at);
+    let gone = false;
+    for (const id of ids.slice(0, 20)) {
+      const p = await DB.get('photos', id).catch(() => null);
+      if (!p || p.gone || p.movedTo || p.unreadable || p.stopped) { delete ix[id]; gone = true; continue; }
+      if (gone) await api.storage.local.set({ fcOwed: ix });
+      return { p, engines: ix[id].e.filter(e => engines.includes(e)) };
+    }
+    if (gone) await api.storage.local.set({ fcOwed: ix });
+    return null;
+  }
   async function brokenEngines() {
     const now = Date.now();
     return Object.fromEntries(Object.entries(await engines()).filter(([, h]) => h.until > now).map(([e, h]) => [e, h.until]));
@@ -3020,6 +3062,7 @@ const FC = (() => {
       // 4.42 bursts: this frame found copies, so the frames that waited behind it go now.
       if (fresh > 0) await wakeBurst(p).catch(() => {});
     }
+    if (opts.engines && !opts.shared) await oweUpdate(p, opts.engines, quick);
     if (opts.crop) { p.cropAt = now; if (typeof PP_STATS !== 'undefined' && opts.crop.found) PP_STATS.add('keep.crop.found'); }
     // Smart big shoots: found on a site where this client sells (their paper, agency, own site):
     // the frame is Published, searched every 7 days and never rests.
@@ -3968,7 +4011,7 @@ const FC = (() => {
     }
   }
 
-  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

@@ -563,6 +563,7 @@ async function onCaptcha(t) {
     PP_STATS.pause(t.engine, 'robot', { ms: 3600000, job: job.kind });
     await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy, fcRestAt: rat });
     t.captcha = true;
+    rememberRestRetry(t.engine);
     giveUp(t.engine);
     return;
   }
@@ -614,6 +615,7 @@ async function onLimited(t) {
   } catch (e) { /* the rest is only a courtesy */ }
   const name = ENGINES[t.engine].short;
   finishTask(t, 'skip', name + ' sent a blank page: it is limiting searches from this internet connection for now. Not counted as "nothing found".');
+  rememberRestRetry(t.engine);
   giveUp(t.engine);
   if (fresh && api.notifications) {
     try {
@@ -634,6 +636,17 @@ function captchaCleared(t) {
   saveJob(); renderSoon();
 }
 
+// 4.126 (Ben's pick 2): a big search (daily batch or one you started) whose search site was rested
+// is remembered, so the pinned searching tab finishes that site's photos by itself once the rest
+// is over (runner.js restRetryDue). At most 3 times for one search.
+function rememberRestRetry(engine) {
+  if (!job || job.kind === 'keep' || job.selftest) return;
+  api.storage.local.get('fcRestRetry').then(st => {
+    const list = (st.fcRestRetry || []).filter(r => !(r.job === job.id && r.engine === engine));
+    list.push({ job: job.id, engine, at: Date.now() });
+    return api.storage.local.set({ fcRestRetry: list.slice(-20) });
+  }).catch(() => {});
+}
 function giveUp(engine) {
   R.gaveUp[engine] = true;
   for (const p of R.queues[engine] || []) { p.runs[engine].state = 'skip'; p.runs[engine].why = ENGINES[engine].short + ' was skipped. Use "Search the rest" later.'; }
@@ -2096,7 +2109,8 @@ function renderResults() {
     R.stop = true; job.stoppedAt = new Date().toISOString(); for (const t of [...R.tasks.values()]) finishTask(t, 'skip', STOPPED);
   };
   const rest = () => {
-    for (const p of job.pics) if (!p.skipped) for (const e of job.engines) if (['skip', 'fail'].includes(p.runs[e].state)) p.runs[e].state = 'wait';
+    // 4.126: a photo whose copies were already added gets its new finds added too.
+    for (const p of job.pics) if (!p.skipped) for (const e of job.engines) if (['skip', 'fail'].includes(p.runs[e].state)) { p.runs[e].state = 'wait'; p.ingested = false; delete p.healthNoted; }
     // A pinned-tab search: back into the pinned tab's line, and this page watches it again.
     if (job.bg && !BG) { delete job.finished; saveJob(true).then(() => bgQueue(job.id)).then(() => watch()); return; }
     runJob();

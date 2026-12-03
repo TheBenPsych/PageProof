@@ -52,6 +52,12 @@ async function healthLights() {
     else if (h.ok) L.push(['ok', name, 'Last gave results ' + agoText(h.ok) + '.' + (h.zeros >= 3 ? ' Nothing for the last ' + h.zeros + ' photos.' : '')]);
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried).' : 'Not used yet.']);
   }
+  // 4.126 (Ben's pick 4): photos searched while a site rested, still owed a search on that site.
+  {
+    const ow = await FC.owedCounts().catch(() => ({}));
+    const parts = RS_JOB.ENGINES.filter(e => rs.engines[e] && ow[e]).map(e => FC.ENGINE_NAME[e] + ' ' + ow[e].toLocaleString());
+    L.push([parts.length ? 'ok' : 'grey', 'Catching up after rests', parts.length ? parts.join(', ') + ' photos were searched while that site rested. Keep searching gives them every other turn on it until they are done.' : 'Nothing to catch up on: no photo missed a search site while it rested.']);
+  }
   // 4.111 (pick 3): the daily check with a test photo (the Earth from space, on thousands of pages).
   {
     const t = st.ppSelfTest || {}, res = t.res || {};
