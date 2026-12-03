@@ -28,6 +28,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     Object.assign(k, { status: 'new', match: 'maybe', pct: 75 });                           // no suggestion
     await FC.DB.putMany('copies', all); FC.touch('copies');
     await chrome.storage.local.remove(['ppAsideSum', 'ppSpot', 'ppHomeSum']);
+    // 2026-12-03: only the web address ending hides a copy, so every country is shown here.
+    await chrome.storage.local.set({ fcShownCountries: [...new Set(Object.values(FC.COUNTRY))] });
     return { a: a.id, b: b.id, d: d.id, e: e.id, f: f.id, g: g.id, h: h.id, k: k.id };
   });
 

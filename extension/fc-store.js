@@ -647,6 +647,17 @@ const FC = (() => {
   // ---------------------------------------------------------------- folder names
   const IMAGE = /\.(jpe?g|png|webp|gif|bmp|avif|tiff?|heic|heif)$/i;
   const SHEET = /\.(xlsx|xlsm|xls|csv|ods|pdf|docx?)$/i;
+  // 2026-12-03: what kind of file a non-photo is, for the folder counts. Spreadsheets (registration
+  // lists), shortcuts and Windows/Drive housekeeping files are not counted.
+  const RAW = /\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|orf|rw2|raf|pef|srw|3fr|iiq|erf|kdc|mrw|x3f)$/i;
+  const VIDEO = /\.(mp4|mov|m4v|avi|mkv|wmv|mts|m2ts|webm|3gp|mpg|mpeg)$/i;
+  function otherKind(name) {
+    if (/^(desktop\.ini|thumbs\.db|icon\r?)$/i.test(name) || /\.(xlsx|xlsm|xls|csv|ods|ini|lnk|url|tmp|db|gdoc|gsheet|gslides|gform|gdraw|gmap|gsite|txt)$/i.test(name)) return '';
+    if (RAW.test(name)) return 'raw';
+    if (VIDEO.test(name)) return 'video';
+    const m = /\.([a-z0-9]{1,6})$/i.exec(name);
+    return m ? m[1].toLowerCase() : 'no type';
+  }
   const yearOf = s => { const m = /(?:^|[^\d])((?:19|20)\d{2})(?:[^\d]|$)/.exec(s); return m ? +m[1] : 0; };
   const quarterOf = s => { const m = /(?:^|[^a-z0-9])q([1-4])(?:[^a-z0-9]|$)/i.exec(s) || /(?:^|\s)([1-4])(?:st|nd|rd|th)\s+quarter/i.exec(s); return m ? +m[1] : 0; };
   // "6.18.22", "11.18.26_Farrington", "2024-05-03", "May 3": a day, as a sortable number (month*40+day).
@@ -946,7 +957,7 @@ const FC = (() => {
     const regs = {};
     const walk = async (dir, rel, depth, ctx) => {
       if (cf.check) await cf.check();
-      let files = [], dirs = [], txt = [];
+      let files = [], dirs = [], txt = [], other = {};
       // 4.47.1: one folder Google Drive can't list (a hiccup) no longer stops the whole read.
       // It is tried twice, then left out and counted, so the photos already in the list stay.
       for (let tries = 0; ; tries++) {
@@ -955,17 +966,22 @@ const FC = (() => {
           // Listed into its own lists first, then used: a listing Drive gives up on (time limit)
           // can't add half a folder later on.
           const got = await driveLate((async () => {
-            const g = { files: [], dirs: [], txt: [], sheets: [] };
+            const g = { files: [], dirs: [], txt: [], sheets: [], other: {} };
             for await (const [name, h] of dir.entries()) {
               if (/^[.$~]/.test(name)) continue;
               if (h.kind === 'directory') g.dirs.push([name, h]);
               else if (IMAGE.test(name)) g.files.push(name);
               else if (/^client_info(_ignore)?\.txt$/i.test(name)) g.txt.push(name);
-              else if (SHEET.test(name)) g.sheets.push(name);
+              else {
+                if (SHEET.test(name)) g.sheets.push(name);
+                // 2026-12-03 (Ben's folder counts): files that aren't photos PageProof can search
+                // (RAW, .psd, video, PDF) are counted by kind, so the folder list can say so.
+                const k = otherKind(name); if (k) g.other[k] = (g.other[k] || 0) + 1;
+              }
             }
             return g;
           })(), DRIVE_LIST_MS, 'listing a folder');
-          ({ files, dirs, txt } = got);
+          ({ files, dirs, txt } = got); other = got.other;
           for (const name of got.sheets) { const r = regIn(name); if (r) regs[rel] = { ...(regs[rel] || {}), ...r, from: 'File name in this folder: ' + name }; }
           break;
         } catch (e) {
@@ -988,24 +1004,24 @@ const FC = (() => {
       }
       if (txt.length) {
         const info = await readInfo(dir, txt);
-        if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, true); return; }
+        if (info.ignore && !(cf.force || []).includes(rel)) { if (onDir) onDir(rel, 0, 'ignore'); return; }
         if (info.id) ctx = { ...ctx, client: info.id };
       }
       // 2026-12-01: also the top folder that was read (a ticked folder named with its number).
       const own = regIn(dir.name);
       if (own) regs[rel] = { ...own, ...(regs[rel] || {}), from: regs[rel] ? regs[rel].from : 'Folder name: ' + dir.name };
-      if (onDir) onDir(rel, files.length);
+      if (onDir) onDir(rel, files.length, '', other);
       for (const f of files) {
         onFile({ rel: rel + '/' + f, name: f, folder: rel, year: ctx.year || yearOf(f), quarter: ctx.quarter || 0, day: dayOf(f) || ctx.day || 0, client: ctx.client || '' });
       }
       if (depth >= 8) return;
       for (const [name, h] of dirs) {
         // 4.47.3: a folder you unticked in setup is left out, with everything inside it.
-        if (cf.skip && cf.skip.includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
+        if (cf.skip && cf.skip.includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'left'); continue; }
         // 4.51.1: set-aside folders ("Image not to use", "recycled") are left
         // out unless ticked by hand in setup.
-        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
-        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, true); continue; }
+        if (SET_ASIDE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'aside'); continue; }
+        if (cf.noReg && depth === 0 && EVIDENCE.test(name) && !(cf.force || []).includes(rel + '/' + name)) { if (onDir) onDir(rel + '/' + name, 0, 'evidence'); continue; }
         const c2 = { ...ctx };
         const y = yearOf(name), q = quarterOf(name), d = dayOf(name);
         // A folder that is clearly a year ("2024", "2024 Q1", "Year 2024"), at any depth. Right
@@ -1046,13 +1062,48 @@ const FC = (() => {
     const y = d.getFullYear(), q = Math.floor(d.getMonth() / 3) + 1;
     return [{ year: y, quarter: q }, q === 1 ? { year: y - 1, quarter: 4 } : { year: y, quarter: q - 1 }];
   }
+  // 2026-12-03 (Ben's folder counts, "Count in Google Drive and compare"): counts the files in ONE
+  // client's folders straight from Google Drive, every folder (the skipped ones too, so you can see
+  // what is left out), one folder at a time, each with a time limit. Nothing is written or saved
+  // in Drive. onStep({ folder, n }) as it goes; stopIf() true stops it. Returns { dirs: { rel:
+  // { n, o } }, bad: [rel], roots: [rel] }.
+  async function countDrive(name, { onStep, stopIf } = {}) {
+    const cf = (await clientFolders()).find(c => c.name === name && !c.extra);
+    if (!cf) throw new Error('This client folder could not be found in Google Drive');
+    const out = { dirs: {}, bad: [], roots: [] };
+    let n = 0;
+    const walk = async (dir, rel, depth) => {
+      if (stopIf && stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
+      let got;
+      try {
+        got = await driveLate((async () => {
+          const g = { n: 0, o: {}, dirs: [] };
+          for await (const [nm, h] of dir.entries()) {
+            if (/^[.$~]/.test(nm)) continue;
+            if (h.kind === 'directory') g.dirs.push([nm, h]);
+            else if (IMAGE.test(nm)) g.n++;
+            else if (!/^client_info(_ignore)?\.txt$/i.test(nm)) { const k = otherKind(nm); if (k) g.o[k] = (g.o[k] || 0) + 1; }
+          }
+          return g;
+        })(), DRIVE_LIST_MS, 'counting a folder');
+      } catch (e) { if (e && e.name === 'AbortError') throw e; out.bad.push(rel); return; }
+      n += got.n;
+      out.dirs[rel] = Object.keys(got.o).length ? { n: got.n, o: got.o } : { n: got.n };
+      if (onStep) onStep({ folder: rel, n });
+      if (depth >= 8) return;
+      for (const [nm, h] of got.dirs) await walk(h, rel + '/' + nm, depth + 1);
+    };
+    if (cf.roots) for (const r of cf.roots) { out.roots.push(r.rel); await walk(r.base, r.rel, 1); }
+    else { out.roots.push(cf.rel); await walk(cf.base, cf.rel, 0); }
+    return out;
+  }
   // Look through the folders and update the photo list. full = every folder (the weekly check, or
   // "Look for new photos"); otherwise only this and last quarter's folders.
   // Returns { clients, photos, added, removed }. progress(text) is called as it goes.
   // background = the automatic checks of Keep searching. They wait (and stop part-way) while the
   // folder setup page is open, so Google Drive is free to list folders quickly.
   const setupOpen = async () => { try { return Date.now() - ((await api.storage.local.get('fcSetupAt')).fcSetupAt || 0) < 90000; } catch (e) { return false; } };
-  async function scan({ full = true, clients: onlyClients = null, progress, background = false, since = 0 } = {}) {
+  async function scan({ full = true, clients: onlyClients = null, progress, background = false, since = 0, stopIf = null } = {}) {
     // A read that has been "busy" for 3 hours is stuck (every Drive question now has a time
     // limit, so this is only a safety net): a new read may start.
     if (SCAN.busy && Date.now() - SCAN.since < 3 * 3600000) return { busy: true };
@@ -1060,7 +1111,8 @@ const FC = (() => {
     SCAN.busy = true; SCAN.since = Date.now();
     const scanT0 = SCAN.since;
     let lastCheck = Date.now();
-    const check = !background ? null : async () => {
+    const check = !background ? (stopIf ? async () => { if (stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; } } : null) : async () => {
+      if (stopIf && stopIf()) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
       if (Date.now() - lastCheck < 3000) return;
       lastCheck = Date.now();
       if (await setupOpen()) throw new Error('Paused: folder setup is open');
@@ -1089,7 +1141,7 @@ const FC = (() => {
           photos: old ? old.photos : 0, licensed: old ? old.licensed || [] : [], scanned: old && old.scanned, lastSearched: old && old.lastSearched,
           // Full check (2026-11-30): accounts approved for this client (4.9) and the folders Drive
           // couldn't open were dropped by every read of the folders, so an approved account came back.
-          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [] };
+          licensedAcc: old ? old.licensedAcc || [] : [], badDirs: old ? old.badDirs || [] : [], dirs: old ? old.dirs : undefined };
         if (onlyClients && !onlyClients.includes(cf.name)) { await DB.put('clients', client); continue; }
         // The hourly look skips clients nobody searches. A ticked folder that holds several
         // clients (each named by its client_info.txt) is still read if any of those is searched.
@@ -1108,7 +1160,18 @@ const FC = (() => {
         const seen = new Set(), batch = [], subs = {}, subsNew = {}, found = [], newOnes = [];
         let n = 0, skipped = 0, mineNew = 0;
         if (progress) progress('Reading ' + cf.name + '…');
-        const r = await walkClient(cf, f => { found.push(f); }, fullC ? null : only, (rel, k, ignored) => { if (ignored) skipped++; });
+        // 2026-12-03 (Ben's folder counts): every folder read is written down with its number of
+        // photos, its other files and, for folders left out, why. Client folders shows it.
+        const dirs = {};
+        let lastP = 0;
+        const r = await walkClient(cf, f => { found.push(f); }, fullC ? null : only, (rel, k, why, other) => {
+          if (why) skipped++;
+          const d = { n: k };
+          if (why) d.s = why;
+          if (other && Object.keys(other).length) d.o = other;
+          dirs[rel] = d;
+          if (progress && Date.now() - lastP > 400) { lastP = Date.now(); progress('Reading ' + cf.name + '…', { client: cf.name, folder: rel, n: found.length, about: old ? old.photos || 0 : 0 }); }
+        });
         // What's already known about these photos, so flags and search history stay. The weekly
         // check reads all of this client's photos (to spot the ones that are gone); the hourly
         // look only reads the few it found, not the whole library.
@@ -1159,6 +1222,8 @@ const FC = (() => {
         } else client.photos = (old ? old.photos : 0) + mineNew;
         if (fullC) client.scanned = new Date().toISOString();
         client.readErrors = cf.errors || 0;
+        client.dirs = fullC ? dirs : { ...(client.dirs || {}), ...dirs };
+        if (Object.keys(client.dirs).length > 4000) client.dirs = Object.fromEntries(Object.entries(client.dirs).slice(0, 4000));
         // The hourly look only opens the newest folders, so it keeps what the last full read found.
         client.badDirs = (fullC ? cf.badDirs : [...cf.badDirs, ...client.badDirs]).filter((d, i, a) => a.findIndex(x => x.rel === d.rel) === i).slice(0, 20);
         total += client.photos;
@@ -2173,6 +2238,26 @@ const FC = (() => {
     return b;
   };
   function countryOf(site) { const end = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '').split('.').pop(); return COUNTRY[end] || ''; }
+  // 2026-12-03 (Ben): only the web address ending (.au, .co.uk, .de ...) hides a website copy.
+  // A country read from the site's own page (its language or address) is shown as a fact but
+  // never hides a copy. Sites on the "We can pursue" list (a foreign site with a US company you can
+  // go after, like dailymail.co.uk) always show, whatever their ending.
+  function pursueKey(v) {
+    let s = String(v || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#\s]/)[0].replace(/:\d+$/, '').replace(/\.$/, '').replace(/^www\d*\./, '');
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s)) return '';
+    return baseOf(s);
+  }
+  function canPursue(site, list) {
+    if (!list || !list.length) return false;
+    const s = String(site || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, ''), b = pursueKey(s);
+    return list.some(x => x && (x === b || s === x || s.endsWith('.' + x)));
+  }
+  // The country (from the ending) that keeps this site's copies out of view, or '' if they show.
+  function countryHides(site, shown, pursue) {
+    const ct = countryOf(site);
+    if (!ct || (shown || SHOWN_START).includes(ct) || canPursue(site, pursue)) return '';
+    return ct;
+  }
   // 4.56.1: most copies are on .com / .net / odd endings that don't say a country, so Country said
   // "Not known" for nearly everything. The site's own page usually says it: its address in the
   // site's data, its locale (og:locale "tr_TR", <html lang="bg-BG">), or a language spoken in just
@@ -2456,9 +2541,9 @@ const FC = (() => {
   // "To capture" is now counted the same way as Home's "waiting for a capture" (a page whose pack
   // was saved from another capture of it is left out); it used to count more than Home.
   async function popNums() {
-    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
+    const got = await api.storage.local.get(['fcChanged', 'rsHidden', 'log', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson', 'fcSpam', 'ppPopNums']);
     const log = got.log || [], hid = got.rsHidden || [];
-    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
+    const key = JSON.stringify(['p1', (got.fcChanged && got.fcChanged.at) || 0, hid.length, log.length, log.reduce((n, e) => n + ((e.saves || []).length), 0), got.fcShownCountries || '', got.fcPursueSites || '', !!got.ppShowGov, !!got.ppShowReposts, !!got.ppShowPerson, got.fcSpam || '', new Date().toDateString()]);
     const c = got.ppPopNums;
     if (c && c.key === key && Date.now() - c.at < 30 * 60000) return c;
     let nNew = 0, nStolen = 0;
@@ -2475,9 +2560,9 @@ const FC = (() => {
   async function countNew() { return (await newShown()).length; }
   // Check-up fix 2 (2026-11-29): the new copies Copies found shows, as a list, so Home counts the very same ones.
   async function newShown() {
-    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
+    const st = await api.storage.local.get(HID ? ['fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson'] : ['rsHidden', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowReposts', 'ppShowPerson']);
     if (!HID) HID = st.rsHidden || [];
-    const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START;
+    const hidden = HID, shown = Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursue = Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [];
     const every = await allCopies(), fresh = every.filter(c => c.status === 'new');
     // 4.24: spam blog copies are hidden on Copies found until you show them, so they don't count here.
     await goneLoad();
@@ -2493,8 +2578,7 @@ const FC = (() => {
       if (spam.has(c.id) || hiddenCopy(c, hidden)) return false;
       // 4.32: reposts and shares of someone else's post are hidden until you show them.
       if (!st.ppShowReposts && c.rp && c.rp.state === 'repost' && !c.backIn) return false;
-      const ct = c.country || countryOf(c.site);
-      if (c.use !== 'social' && ct && !shown.includes(ct)) return false;
+      if (c.use !== 'social' && countryHides(c.site, shown, pursue)) return false;
       if (!c.acct) return true;
       const i = info[c.acct.key];
       // 4.35: government and personal accounts, worked out the same way as Copies found. Details
@@ -3156,6 +3240,15 @@ const FC = (() => {
     backupSoon();
   }
 
+  // 2026-12-03: sites you can pursue even though their ending is a country you don't show.
+  async function pursueSites() { const v = (await api.storage.local.get('fcPursueSites')).fcPursueSites; return Array.isArray(v) ? v : []; }
+  async function setPursueSites(list) {
+    list = [...new Set(list.map(pursueKey).filter(Boolean))].sort();
+    await api.storage.local.set({ fcPursueSites: list });
+    backupSoon();
+    return list;
+  }
+
   // ---------------------------------------------------------------- site facts and owners
   // Built-in groups: only the company names and sites PageProof is sure of. Anything else is
   // grouped only from facts read off the sites themselves.
@@ -3454,12 +3547,12 @@ const FC = (() => {
     return list;
   }
   async function settingsSnapshot() {
-    const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
+    const st = await api.storage.local.get(['lastCase', 'ppTheme', 'rsSettings', 'fcKeep', 'fcDrive', 'fcShownCountries', 'fcPursueSites', 'ppShowGov', 'ppShowPerson', 'ppHw', 'ppSocialSites']);
     const clients = await DB.all('clients');
     const flags = await flagList();
     const regs = Object.fromEntries(Object.entries((await meta.get('regs')) || {}).filter(([, v]) => v.manual));
     return { app: 'PageProof', version: api.runtime.getManifest().version, saved: new Date().toISOString(), name: (st.lastCase || {}).collector || '', theme: st.ppTheme || 'light',
-      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
+      search: st.rsSettings || null, keep: st.fcKeep || null, drive: st.fcDrive || null, shownCountries: Array.isArray(st.fcShownCountries) ? st.fcShownCountries : SHOWN_START, pursueSites: Array.isArray(st.fcPursueSites) ? st.fcPursueSites : [], showGov: !!st.ppShowGov, showPerson: !!st.ppShowPerson, hardware: st.ppHw ? { ...st.ppHw, threads: (globalThis.navigator || {}).hardwareConcurrency || 0 } : null,
       clients: clients.map(c => ({ name: c.name, searching: c.searching, priority: !!c.priority, licensed: c.licensed || [], licensedAcc: c.licensedAcc || [] })), flags, regs, picked: await picked(), unpicked: await unpicked(), forced: await forced(), hist: await histList(), alias: (await meta.get('photoAlias')) || {},
       socialSites: st.ppSocialSites || {}, accounts: (await meta.get('acctKept')) || {}, acctLinks: (await meta.get('acctLinks')) || [], acctType: (await meta.get('acctType')) || {},
       // New tools (picks): the company cards, credit search wordings and the watch list you set.
@@ -3490,6 +3583,7 @@ const FC = (() => {
     }
     if (j.drive && typeof j.drive === 'object') set.fcDrive = { label: str(j.drive.label) || 'G:\\Shared drives\\Photos', done: false };
     if (Array.isArray(j.shownCountries)) set.fcShownCountries = j.shownCountries.map(str).filter(Boolean);
+    if (Array.isArray(j.pursueSites)) set.fcPursueSites = [...new Set(j.pursueSites.map(str).map(pursueKey).filter(Boolean))];
     if (typeof j.showGov === 'boolean') set.ppShowGov = j.showGov;
     if (typeof j.showPerson === 'boolean') set.ppShowPerson = j.showPerson;
     if (j.socialSites && typeof j.socialSites === 'object') set.ppSocialSites = Object.fromEntries(Object.entries(j.socialSites).filter(([k, v]) => typeof k === 'string' && (v === 'social' || v === 'web')).map(([k, v]) => [k.slice(0, 200), v]));
@@ -3558,6 +3652,6 @@ const FC = (() => {
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,
-    isPool, shownCountries, setShownCountries, SHOWN_START, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
-    backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
+    isPool, shownCountries, setShownCountries, SHOWN_START, pursueSites, setPursueSites, pursueKey, canPursue, countryHides, ownerFor, pathOf, logReport, USE, useOf, riskOf, riskShort, spamMarks, goneLoad, checkGone, GONE_WHY, PAGE_GONE_WHY, randomLabel, countryOf, COUNTRY, countryFromDoc, siteCountry, fillCountries, baseOf, groupOf, facts, lookup, owners,
+    countDrive, otherKind, backupSoon, backupCopiesSoon, writeSettings, writeCopies, readBackup, restore, restoreCopies, settingsSnapshot, monthsOld, newness, yearOf, quarterOf, dayOf };
 })();

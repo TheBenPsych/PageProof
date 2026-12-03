@@ -1196,7 +1196,7 @@ api.storage.onChanged.addListener(ch => {
   if (ch.bnRetry) bnRetrySchedule();
   if (ch.fcKeep) { fiftySchedule(); driveNudge(false); }
   if (ch.fcNeedsAllow) newBadge();
-  if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
+  if (ch.fcChanged || ch.rsHidden || ch.fcShownCountries || ch.fcPursueSites || ch.ppShowGov) { clearTimeout(badgeT); badgeT = setTimeout(newBadge, 2000); }
 });
 let badgeT = null;
 api.runtime.onStartup.addListener(() => { api.storage.local.set({ ppStartedAt: Date.now() }).catch(() => {}); forgetSearchTabs(); fiftySchedule(); bnSchedule(); bnRetrySchedule().catch(() => {}); swCloseRestored().then(() => keepAlive(false, true)); newBadge(); driveNudge(true); });
