@@ -67,12 +67,12 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   });
   ok(e.gone, 'switching to pinned tabs closes the searching window');
   ok(e.pinned && e.here && e.none, 'pinned tabs: search tabs open pinned in your own window as before');
-  // The setting row on Keep searching.
+  // The setting lives in Settings › Searching only (Keep searching's copy went in 4.115).
   await page.evaluate(() => chrome.storage.local.set({ ppSearchPlace: 'window', fcDrive: { label: 'G:\\Shared drives\\Photos', done: true } }));
-  await page.goto(url('app.html#keep?tab=settings')); await page.waitForTimeout(2500);
+  await page.goto(url('app.html#ssearch')); await page.waitForTimeout(2500);
   const txt = await page.evaluate(() => document.body.innerText);
-  ok(/Where searches run/.test(txt) && /Separate minimized window/.test(txt) && /Pinned tabs/.test(txt), 'Keep searching shows the Where searches run setting');
-  const f = await page.evaluate(async () => { const b = [...document.querySelectorAll('[data-act="searchplace"]')].find(x => /Pinned/.test(x.textContent)); if (!b) return 'none'; b.click(); await new Promise(r => setTimeout(r, 500)); return (await chrome.storage.local.get('ppSearchPlace')).ppSearchPlace; });
+  ok(/Where searches run/.test(txt) && /Separate minimized window/.test(txt) && /Pinned tabs/.test(txt), 'Settings shows the Where searches run setting');
+  const f = await page.evaluate(async () => { const b = [...document.querySelectorAll('#sxPlace [data-act="searchplace"]')].find(x => /Pinned/.test(x.textContent)); if (!b) return 'none'; b.click(); await new Promise(r => setTimeout(r, 500)); return (await chrome.storage.local.get('ppSearchPlace')).ppSearchPlace; });
   ok(f === 'pinned', 'clicking Pinned tabs saves the choice (' + f + ')');
   await page.goto(url('app.html#ssearch')); await page.waitForTimeout(2000);
   const sset = await page.evaluate(async () => { const b = [...document.querySelectorAll('#sxPlace [data-act="searchplace"]')]; const w = b.find(x => /Separate/.test(x.textContent)); if (!w) return 'none'; w.click(); await new Promise(r => setTimeout(r, 500)); return (await chrome.storage.local.get('ppSearchPlace')).ppSearchPlace; });

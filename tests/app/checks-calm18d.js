@@ -57,7 +57,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       ring: q('#ssTest .ss-ring b').textContent, ringCls: q('#ssTest .ss-ring').className, chips: qa('#ssTest .ss-chip').map(x => x.className.replace('ss-chip ', '')), runBtn: q('#ssTest [data-act="sttest"]').textContent.trim(),
       heatRows: qa('#ssKeep .ss-hr:not(.hd)').length, heatCells: qa('#ssKeep .ss-hr:not(.hd) i').length, heatKinds: [...new Set(qa('#ssKeep .ss-hr:not(.hd) i').map(i => i.className))].sort().join(','),
       drive: qa('#ssDrive .ss-li').map(x => q('.ss-st', x).textContent), helpers: qa('#ssHelpers .ss-li').map(x => q('.ss-dot', x).className.replace('ss-dot ', '')), extra: qa('#ssExtra .ss-li').length,
-      cover: !!q('#ssCover .ss-ring') || !!q('#ssCover .ss-none'), whats: qa('.ss-card').every(c => !!q('.ss-what', c) || c.id === 'ssCover'), tables: qa('.ss table').length,
+      cover: !q('#ssCover'),   // 4.115: the searched-once card went (Home and Keep searching › Progress have it)
+ whats: qa('.ss-card').every(c => !!q('.ss-what', c) || c.id === 'ssCover'), tables: qa('.ss table').length,
       weekly: !!q('#ssWeekly input[data-act="stweekly"]'), weeklyOn: (q('#ssWeekly input') || {}).checked, copy: !!q('#ssCopy [data-act="stcopy"]'), saveCard: /One file: a plain summary on top/.test(q('.ss').textContent),
       wide: qa('.ss-card.ss-wide').map(c => c.id).join(','),
     };
@@ -72,7 +73,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(/^70\/72$/.test(s.ring) && /warn/.test(s.ringCls) && s.chips.join(',') === 'ok,warn' && s.runBtn === 'Run the test again', 'Checker test: a ring (' + s.ring + '), a chip per kind of copy, Run the test again');
   ok(s.heatRows === 7 && s.heatCells === 77 && /big/.test(s.heatKinds) && /stop/.test(s.heatKinds) && /work/.test(s.heatKinds), 'Keep searching: a week grid, a square per hour (' + s.heatKinds + ')');
   ok(s.drive.includes('Slow') && s.drive.includes('Fine') && s.helpers.join(',') === 'ok,warn' && s.extra === 3, 'Tables became status rows: Drive ' + s.drive.join('/') + ', helpers ' + s.helpers.join('/'));
-  ok(s.whats && s.tables === 0 && s.cover, 'Every card has a "What is this?" fold and there is no table left');
+  ok(s.whats && s.tables === 0 && s.cover, 'Every card has a "What is this?" fold, there is no table left, and no searched-once card');
   ok(s.weekly && s.weeklyOn && s.copy && !s.saveCard, 'The Save card is gone: the weekly file is a switch row, with Copy beside it');
   ok(s.wide === 'ssFound,ssEngines,ssPauses,ssKeep', 'The four wide cards span both columns (' + s.wide + ')');
 

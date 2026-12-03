@@ -31,16 +31,18 @@ const grab = async (page, click) => {
     const all = await FC.allCopies();
     return { stolen: all.filter(c => c.status === 'stolen').length, client: cl.name, sent: st[0].url };
   });
+  // 4.115: the file buttons sit in one Files menu on Site lists.
+  const filesMenu = async act => { await page.evaluate(() => { const d = document.querySelector('.sxfiles'); if (d) d.open = true; }); await page.click(`.sxfiles [data-act="${act}"]`); };
   // 6. Download list gives each tab's own list.
   await page.goto(url('app.html#hidden')); await page.waitForTimeout(1000);
   const tabs = { hidden: ['hidden-sites.txt', 'hidden-example.com'], allowed: ['allowed-sites.txt', 'approved-example.com'], client: ['approved-for-one-client.txt', 'one-client-example.com | '], rejected: ['rejected-links.txt', 'rejected-example.com'] };
   for (const [t, [name, has]] of Object.entries(tabs)) {
     await page.click(`[data-act="hidtab"][data-v="${t}"]`); await page.waitForTimeout(400);
-    const d = await grab(page, () => page.click('[data-act="hidsave"]'));
+    const d = await grab(page, () => filesMenu('hidsave'));
     ok(d.name === name && d.text.includes(has), `Download list on the ${t} tab gives ${name} with its own sites (got ${d.name})`);
   }
   // 1. Export all lists.
-  const L = await grab(page, () => page.click('[data-act="exportlists"]'));
+  const L = await grab(page, () => filesMenu('exportlists'));
   const lines = L.text.replace(/^﻿/, '').trim().split(/\r\n/);
   ok(/^PageProof_all_lists_\d{4}-\d\d-\d\d\.csv$/.test(L.name), 'Export all lists saves PageProof_all_lists_<date>.csv');
   ok(lines[0] === '"List","Site or account","Type","Client","Copies","Added by","First date","Last date"', 'One header row with a List column');

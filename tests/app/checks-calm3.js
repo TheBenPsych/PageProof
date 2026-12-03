@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const head = q('#view .head'), ctl = box('.rvn-ctl'), main = box('.rvn-main'), side = box('.rvn-side'), ans = box('.rvn-ans'), cmd = box('.rvn-cmd');
     return {
       title: head.querySelector('h1').textContent.replace(/\s+/g, ' ').trim(), lede: !!head.querySelector('.lede'), allBtn: !!head.querySelector('a.btn[href="#found"]'),
-      ctlKids: ['.utabs', '.rvkind', '.rvprog', '[data-act="undo"]', '.vseg'].map(s => { const b = box('.rvn-ctl ' + s); return b ? Math.round(b.top + b.height / 2) : -1; }), ctlH: ctl ? Math.round(ctl.height) : 0,
+      ctlKids: ['.utabs', '.rvkind', '.rvprog', '.vseg'].map(s => { const b = box('.rvn-ctl ' + s); return b ? Math.round(b.top + b.height / 2) : -1; }), ctlH: ctl ? Math.round(ctl.height) : 0,
       tags: [...document.querySelectorAll('.rvn-pics .ptag')].map(t => t.textContent.replace(/\d.*$/, '').trim()), zoom: document.querySelectorAll('.rvn-pics .zoom').length,
       ans: [...document.querySelectorAll('.rvn-ans button')].map(b => b.querySelector('span').textContent), ansH: Math.round(q('.rvn-ans button').getBoundingClientRect().height), ansIcons: document.querySelectorAll('.rvn-ans button svg').length,
       stolenBg: getComputedStyle(q('.rvn-ans .a-st')).backgroundColor, licBg: getComputedStyle(q('.rvn-ans .a-li')).backgroundColor,
@@ -32,7 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     };
   });
   ok(/Copies found ?› ?One at a time$/.test(r.title) && !r.lede && !r.allBtn, 'The title is "Copies found › One at a time" with no sentence or button beside it (' + r.title + ')');
-  ok(r.ctlKids.every(y => y > 0) && Math.max(...r.ctlKids) - Math.min(...r.ctlKids) <= 12 && r.ctlH < 70, 'One control line: the two tabs, All / Websites / Social media, the progress, Undo and the view switch (' + r.ctlKids.join(', ') + ')');
+  ok(r.ctlKids.every(y => y > 0) && Math.max(...r.ctlKids) - Math.min(...r.ctlKids) <= 12 && r.ctlH < 70, 'One control line: the two tabs, All / Websites / Social media, the progress and the view switch (Undo is on the note and the U key since 4.115) (' + r.ctlKids.join(', ') + ')');
   ok(r.tags.join('|') === "Your client's photo|Their copy" && r.zoom === 2, 'Each picture has its name on its corner and a See it bigger button');
   ok(r.ans.join() === 'Stolen,Licensed,Remove,Check later,Skip' && r.ansH === 60 && r.ansIcons === 5, `Five answer buttons, 60 px tall, each with an icon (${r.ansH})`);
   ok(r.stolenBg === 'rgb(196, 43, 28)' && r.licBg === 'rgb(15, 123, 15)', `Stolen is solid red and Licensed solid green (${r.stolenBg}, ${r.licBg})`);

@@ -72,24 +72,28 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(f.store && f.store.done === 13 && f.store.never === 7, 'A small count is saved for Home');
 
   // Keep searching page.
-  // Calm look: the page has four tabs (Progress, Clients and Settings are used here).
-  await page.goto(url('app.html#keep?tab=clients')); await page.waitForTimeout(1500);
-  const k = { rows: await page.evaluate(() => [...document.querySelectorAll('#firstClients .kcr')].map(t => t.querySelector('.kcn').textContent.replace(/\s+/g, ' ').trim() + ' ' + t.textContent.replace(/\s+/g, ' ').trim())) };
+  // Calm look: Keep searching has Now, Progress and Settings.
+  // 4.115: the client table lives only in Clients and photos (Searched once + Done by columns).
+  await page.goto(url('app.html#clients')); await page.waitForTimeout(2000);
+  const k = { rows: await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#clientList .clr2')].map(t => [t.dataset.name, t.textContent.replace(/\s+/g, ' ').trim()]))) };
   await page.goto(url('app.html#keep?tab=settings')); await page.waitForTimeout(1200);
   k.which = await page.evaluate(() => document.querySelectorAll('[data-act="fiftywhich"]').length === 2);
+  k.share = await page.evaluate(() => (document.querySelector('[data-act="firstshare"].on') || {}).textContent || null);   // 4.115: the switch lives in Settings only
   await page.click('[data-act="fiftywhich"][data-v="first"]'); await page.waitForTimeout(500);
   k.whichSaved = await page.evaluate(async () => (await FC.keep()).fiftyWhich);
   await page.goto(url('app.html#keep?tab=progress')); await page.waitForTimeout(1200);
   Object.assign(k, await page.evaluate(() => ({
     box: document.getElementById('firstBox') && document.getElementById('firstBox').textContent.replace(/\s+/g, ' '),
-    share: document.querySelector('[data-act="firstshare"].on') && document.querySelector('[data-act="firstshare"].on').textContent,
+    shareLine: /Share for never-searched photos: 1 in 3/.test(document.body.textContent),
   })));
   console.log(JSON.stringify(k));
   ok(k.box && /13\s*of 20 photos searched at least once/.test(k.box) && k.box.includes("can't be searched"), 'Keep searching: big first-search block');
-  ok(k.rows.length === 3 && k.rows[0].startsWith('B') && k.rows[1].startsWith('★A') && /^C.*All searched once/.test(k.rows[2]), 'Keep searching: client table, lowest first, finished client marked');
-  ok(k.share === '1 in 3' && k.which, 'Keep searching: share switch and Today\'s 50 choice');
+  ok(k.rows.A && k.rows.B && k.rows.C && /Done/.test(k.rows.C) && !/Done/.test(k.rows.B), 'Clients and photos: each client with searched once and done by, finished client marked Done (' + JSON.stringify(k.rows) + ')');
+  ok(k.share === '1 in 3' && k.shareLine && k.which, 'Keep searching: share switch and Today\'s 50 choice');
+  await page.goto(url('app.html#keep?tab=settings')); await page.waitForTimeout(1200);
   await page.click('[data-act="firstshare"][data-v="2"]'); await page.waitForTimeout(700);
-  ok(await page.evaluate(async () => (await FC.keep()).firstShare) === 2 && /1 in 2/.test(await page.textContent('.sharebar')), 'Share switch saves 1 in 2');
+  await page.goto(url('app.html#keep?tab=progress')); await page.waitForTimeout(1200);
+  ok(await page.evaluate(async () => (await FC.keep()).firstShare) === 2 && /1 in 2/.test(await page.textContent('main')), 'Share switch saves 1 in 2 and Progress says so');
   ok(k.whichSaved === 'first', 'Today\'s 50 choice saved');
 
   // Home: card + client finished note.

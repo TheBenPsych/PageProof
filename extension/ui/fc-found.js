@@ -1303,12 +1303,12 @@ V.found = async () => {
       ${!social && spamN ? qf('Spam blogs', spamN, state.fSpam === 'only', 'qtoggle', 'spam', 'faint') : ''}
       ${!social && (RS_STOLEN.items.length || newL.some(stolenBefore)) ? qf('Stolen before', qn({ fKnown: 'any' }), state.fKnown === 'any', 'qtoggle', 'known', 'bad') : ''}
 
-      ${social ? '' : qf2('Repeat offenders', live.filter(c => c.repeat && c.status === 'new').length, state.fRepeat, 'qtoggle', 'repeat', 'bad')}
-      ${RS_STOLEN.items.length ? qf2('On my stolen before list', live.filter(c => c.known).length, state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', live.filter(c => c.known).length, state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
-      ${qf2('Selling something', live.filter(c => c.use === 'shop').length, state.fShop, 'qtoggle', 'shop', 'ok')}
-      ${qf2('Credit removed', live.filter(c => c.credit === 'removed').length, state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
-      ${qf2('Copied onto their site', live.filter(c => c.use === 'copied').length, state.fUse === 'copied', 'qtoggle', 'copied')}
-      ${qf2('Shown from another site', live.filter(c => c.use === 'embedded').length, state.fUse === 'embedded', 'qtoggle', 'embedded')}
+      ${social ? '' : qf2('Repeat offenders', qn({ fRepeat: true, fFilter: 'New' }), state.fRepeat, 'qtoggle', 'repeat', 'bad')}
+      ${RS_STOLEN.items.length ? qf2('On my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'only', 'qtoggle', 'knownonly', 'bad') + qf2('Hide ones on my stolen before list', qn({ fKnown: 'only' }), state.fKnown === 'hide', 'qtoggle', 'knownhide') : ''}
+      ${qf2('Selling something', qn({ fShop: true }), state.fShop, 'qtoggle', 'shop', 'ok')}
+      ${qf2('Credit removed', qn({ fCredit: 'removed' }), state.fCredit === 'removed', 'qtoggle', 'credit', 'copy')}
+      ${qf2('Copied onto their site', qn({ fUse: 'copied' }), state.fUse === 'copied', 'qtoggle', 'copied')}
+      ${qf2('Shown from another site', qn({ fUse: 'embedded' }), state.fUse === 'embedded', 'qtoggle', 'embedded')}
     </div>
     ${!social ? spamLine(spamCs) : ''}
     ${social ? platChips(all.filter(c => passMore(c) && passStatus(c) && passMainNoPlat(c))) : ''}
