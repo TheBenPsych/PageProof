@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.129.0** (3 Dec 2026).
+Last updated: version **4.130.0** (3 Dec 2026).
 
 ---
 
@@ -258,6 +258,7 @@ Last updated: version **4.129.0** (3 Dec 2026).
 - **Countries by web address ending only.** Only a country ending (.co.uk, .com.au, .de ...) hides a website copy; a country read from the page is shown but never hides. (4.120)
 - **We can pursue this site.** Foreign sites with a US company (like dailymail.co.uk) always show; add one from a copy's details, the Hidden by country list or by typing it under Filters. Kept in your settings backup. (4.120)
 - **Pages already pursued stay out of New.** A copy on an exact page from your Stolen before links list (tracking tags, http/https, www and the end slash ignored) is left out of New, One at a time and the new-copies number; the Stolen before quick filter shows them. (4.129)
+- **Sister sites together.** In All copies, copies of one client on sites with the same owner sit one under the other, under a "Sister sites · owned by …" line. (4.130)
 
 ## 6. Social media accounts
 
@@ -650,3 +651,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.128.1 | 3 Dec | Fix: Big shoots test says Step 1 of 2 and Step 2 of 2 |
 | 4.128.2 | 3 Dec | Fix: Evidence reports print cleanly on US Letter, nothing left out |
 | 4.129 | 3 Dec | Stolen before pages stay out of New |
+| 4.130 | 3 Dec | Sister-site copies sit together in All copies |

@@ -723,6 +723,7 @@ document.getElementById('hidUnload').addEventListener('change', async e => {
 // What's new, help
 // =====================================================================================
 const NEWS = [
+  ['Sister sites sit together in All copies', 'Copies of the same client on sister sites (websites with one owner) now sit one under the other in All copies, under a quiet "Sister sites" line naming the owner and saying when it is the same photo. Sure copies still come before Maybes.'],
   ['Pages on your Stolen before list stay out of New', 'A copy found on an exact page from your Stolen before links list is matched even when Yandex, Google or Bing add tracking tags, or the link differs by http/https, www or the end slash. You already pursued those pages, so they no longer show in New, One at a time or the new-copies number. Press the Stolen before quick filter to see them.'],
   ['Evidence reports print cleanly', 'The Evidence report is now US Letter size and printed at 300 dots per inch, so text and photos are sharp on paper. Nothing is left out any more: when a report is long, the rest (like the SHA-256 fingerprints) goes onto a follow-on page instead of being dropped. No more empty grey bands around the photos, and the page number sits safely inside the printable area.'],
   ['Big shoots test says Step 1 of 2 and Step 2 of 2', 'The Big shoots test now says which step it is on: step 1 reads each photo\'s small preview, step 2 downloads each full photo to get it ready to search. Before, step 2 looked like the test had started over.'],
