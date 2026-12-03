@@ -202,7 +202,10 @@ const PP_NEWS = (() => {
       stat('bn.google');
       if (!res) return { why: 'Google could not be read', links };
       if (res.robot) {
-        rest.google = Date.now() + 3600000; await api.storage.local.set({ fcRest: rest }); stat('bn.google.robot');
+        rest.google = Date.now() + 3600000; stat('bn.google.robot'); stat('bn.google.robot.' + (res.how || 'page'));
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: 3600000, job: 'news-' + (res.how || 'page') }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top }); }
+        const w = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
+        await api.storage.local.set({ fcRest: rest, fcRestWhy: { ...(w.fcRestWhy || {}), google: 'robotNews' }, fcRestAt: { ...(w.fcRestAt || {}), google: Date.now() } });
         return { robot: true, links };
       }
       const got = (res.links || []).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));

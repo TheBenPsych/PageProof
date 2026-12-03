@@ -137,6 +137,7 @@ const PP_REPORT = (() => {
     };
     if (!opts.light) { m.copies = await copiesNow(); m.cover = await coverNow(); }
     m.pz = pauses(st, keys);
+    m.rests = await api.storage.local.get('ppRestLog').then(x => x.ppRestLog || []).catch(() => []);
     m.realtest = st.realtest || null;
     try { m.realPairs = typeof PP_CTESTS !== 'undefined' ? await PP_CTESTS.count() : 0; } catch (e) { m.realPairs = 0; }
     // 4.39: the error diary, saves that failed and how much is stored (pp-guard.js).
@@ -280,6 +281,11 @@ const PP_REPORT = (() => {
         for (const e of z.ev.slice(-60).reverse()) L.push('    ' + at(e.at) + ' · ' + pzSrc(e.src) + (e.site ? ' (' + e.site + ')' : '') + ' · ' + pzKind(e.kind) + (e.ms ? ' ' + (e.ms < 3600000 ? Math.round(e.ms / 60000) + ' min' : (e.ms / 3600000).toFixed(1) + ' h') : '') + (e.n != null ? ' (' + (e.kind === 'dayCap' ? e.n + ' pages' : e.kind === 'zeros' || e.kind === 'noAnswer' ? e.n + ' in a row' : 'time ' + e.n + ' today') + ')' : '') + (e.from ? ' (' + e.from + ' s -> ' + e.to + ' s)' : '') + (e.since != null ? ' · after ' + num(e.since) + (e.src === 'keep' ? ' photos' : ' searches') : '') + ' · ' + pzSpeed(e) + (e.job ? ' · ' + e.job : ''));
       }
     }
+    // 4.125: what PageProof saw each time it rested a search site (address path and first words).
+    L.push('', 'Why search sites rested (last 20, newest first)');
+    const restLine = PP_STATS.restLine;
+    if (!(m.rests || []).length) L.push('  None logged yet.');
+    for (const r of (m.rests || []).slice().reverse()) L.push('  ' + restLine(r));
     const km = keepMinutes(D);
     L.push('', 'Keep searching (hours)');
     L.push('  Working ' + (km.work / 60).toFixed(1) + ' · stopped ' + (km.stop / 60).toFixed(1) + ' · off or outside hours ' + (km.off / 60).toFixed(1));
@@ -325,7 +331,7 @@ const PP_REPORT = (() => {
   function json(m) {
     const days = {}; for (const k of m.keys) if (m.days[k]) days[k] = m.days[k];
     return { pageproof: m.version, browser: m.browser, made: new Date().toISOString(), range: m.range, computer: m.hw ? { level: m.hw.level, cores: m.hw.cores, memGB: m.hw.memGB, limits: m.hw.limits } : null,
-      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, pauses: m.pz ? { run: m.pz.run, ev: m.pz.ev } : null, copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
+      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, pauses: m.pz ? { run: m.pz.run, ev: m.pz.ev } : null, rests: m.rests || [], copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
   }
   // Blanks anything that looks like one of your client names (and your own name), just in case.
   async function scrub(text) {

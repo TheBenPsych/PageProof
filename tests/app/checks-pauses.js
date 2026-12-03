@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     PP_STATS.pause('bing', 'robotAsk', { job: 'fifty' });
     await PP_PACE.rest('instagram.com', '429');
     await PP_PACE.rest('https://news.example.com/a', 'robot check');
-    // Google sends a blank page (limiting this connection): one pause, rested an hour.
+    // Google sends a blank page (limiting this connection): one pause, rested 20 minutes the first time (4.125).
     job = { id: 'tb', kind: 'keep', auto: true, engines: ['yandex'], pics: [] };
     const t = { engine: 'yandex', p: { runs: { yandex: {} } }, done() {} };
     try { await onLimited(t); } catch (e) { /* the page has no tasks: only the stats matter here */ }
@@ -48,7 +48,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(r.c['pz.google.robot'] === 1 && r.c['pz.google.zeros'] === 1 && r.c['pz.google.min'] === 420, 'The day counts pauses and minutes resting per site');
   ok(r.pz.run.google === 0 && r.pz.run.bing === 0, 'The count of searches starts again after each pause');
   const bl = ev.find(e => e.src === 'yandex');
-  ok(bl && bl.kind === 'blank' && bl.ms === 3600000 && bl.since === 1, 'A blank results page (limiting) is kept as a pause ' + JSON.stringify(bl));
+  ok(bl && bl.kind === 'blank' && bl.ms === 1200000 && bl.since === 1, 'A blank results page (limiting) is kept as a pause ' + JSON.stringify(bl));
   await rs.close();
 
   // ---- the page and the file

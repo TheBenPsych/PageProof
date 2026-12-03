@@ -14,7 +14,7 @@ const msText = ms => ms == null ? '' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFi
 // ---------------------------------------------------------------- the lights
 // Each light: [colour, title, what it says, optional button html]
 async function healthLights() {
-  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
+  const st = await api.storage.local.get(['fcStatus', 'fcPause', 'fcPauseUntil', 'fcRest', 'fcRestWhy', 'fcRestAt', 'fcLastSearch', 'ppBackupAt', 'fcPerf', 'ppClockOff', 'ppSelfTest']);
   const [k, d, ds, docs, eng, rs, skipped, moved] = [await FC.keep(), await FC.drive(), await FC.driveStateSoft(true), await RS_DOCS.state(), await FC.engines(), await RS_JOB.settings(), await FC.skipped(), await FC.meta.get('picsMoved')];
   const perf = st.fcPerf || {}, now = Date.now(), L = [];
   // Google Drive
@@ -48,7 +48,7 @@ async function healthLights() {
     if (!rs.engines[e]) L.push(['grey', name, 'Switched off in New search.']);
     else if (h.until > now && h.why === 'unread') L.push(['bad', name, 'Changed its page: it showed results that PageProof could not read. Resting until ' + clock(h.until) + '. A copy of the page is in Documents › PageProof › problems: tell Claude, who can fix it from that.', `<button class="btn sm" data-act="engretry" data-v="${e}">Try it now</button>`]);
     else if (h.until > now) L.push(['bad', name, (h.why === 'fails' ? 'Gave no answer for several photos in a row' : 'Found nothing at all for several photos in a row') + ', so it may have changed its page. Resting until ' + clock(h.until) + '. Those empty results were not counted against your photos.', `<button class="btn sm" data-act="engretry" data-v="${e}">Try it now</button>`]);
-    else if ((st.fcRest || {})[e] > now) L.push(['warn', name, 'Resting until ' + clock(st.fcRest[e]) + ((st.fcRestWhy || {})[e] === 'blank' ? '. It sent blank pages, which means it is limiting searches from your internet connection for now. Not counted as "nothing found".' : ' after an "are you a robot" check.')]);
+    else if ((st.fcRest || {})[e] > now) L.push(['warn', name, 'Resting until ' + clock(st.fcRest[e]) + ((st.fcRestWhy || {})[e] === 'blank' ? '. It sent blank pages, which means it is limiting searches from your internet connection for now (not a robot check). The next photo after the rest is the test. Not counted as "nothing found".' : '. ' + FC.restWords(e, st.fcRest[e], st) + '.')]);
     else if (h.ok) L.push(['ok', name, 'Last gave results ' + agoText(h.ok) + '.' + (h.zeros >= 3 ? ' Nothing for the last ' + h.zeros + ' photos.' : '')]);
     else L.push(['grey', name, h.last ? 'Has not given any results yet (' + (h.zeros || 0) + ' photos tried).' : 'Not used yet.']);
   }
@@ -85,7 +85,7 @@ async function healthLights() {
 // Numbers and settings only. Never a photo's name, a client's name, a site or a folder path.
 async function supportDetails() {
   const t = async f => { const t0 = performance.now(); const r = await f(); return [Math.round(performance.now() - t0), r]; };
-  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag']);
+  const st = await api.storage.local.get(['fcPerf', 'fcToday', 'fcStatus', 'rsHidden', 'rsAllowed', 'fcEngineDiag', 'ppRestLog']);
   const hw = await ppHardware(), k = await FC.keep();
   const [msPhotos, nPhotos] = await t(() => FC.DB.count('photos'));
   const [msCopies, copies] = await t(() => FC.allCopies());
@@ -124,6 +124,8 @@ async function supportDetails() {
     'Search sites: ' + RS_JOB.ENGINES.map(e => e + ' ' + JSON.stringify({ lastGood: eng[e] && eng[e].ok ? agoText(eng[e].ok) : 'never', emptyInARow: (eng[e] || {}).zeros || 0, noAnswerInARow: (eng[e] || {}).fails || 0, resting: !!(eng[e] && eng[e].until > Date.now()) })).join('; '), '',
     'Google pages with no links read off them (last few)',
     ...((st.fcEngineDiag || []).length ? st.fcEngineDiag.map(d => '  ' + new Date(d.at).toLocaleString() + ' ' + d.kind + ': ' + JSON.stringify({ path: d.path, udm: d.udm, params: d.params, rsoText: d.rso, searchText: d.search, links: d.links, outside: d.outside, viaUrl: d.viaUrl, coded: d.coded, solved: d.solved, inRso: d.inRso, pics: d.pics, clicky: d.clicky, frames: d.frames, cont: d.cont, top: d.top })) : ['  None.']), '',
+    'Why search sites rested (last few, newest first)',
+    ...((st.ppRestLog || []).length && typeof PP_STATS !== 'undefined' ? st.ppRestLog.slice(-8).reverse().map(r => '  ' + PP_STATS.restLine(r)) : ['  None logged yet.']), '',
     'Where the time goes (last 7 days, average each)',
     ...(await (async () => { const t = await timeSums(); if (!t) return ['  Nothing measured yet.']; return [
       '  Fast checker (WebAssembly): ' + (t.fast == null ? 'not known' : t.fast ? 'on' : 'off'),
