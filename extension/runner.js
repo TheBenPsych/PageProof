@@ -322,9 +322,26 @@ async function step() {
   // The Google lane takes the next photo in line. The Yandex and Bing lane (Speed-ups, the team lead's
   // pick) gives never-searched photos a quick look, in the same order, then re-searches.
   const skip = new Set([...S.skip, ...S.bgSkip, ...S.jobs.map(j => j.photoId)]);
-  let lane = null, p = null;
-  if (gReady) { [p] = await FC.next(1, skip); if (p) lane = 'google'; }
-  if (!lane && fReady && (most > 1 || !S.jobs.length)) { [p] = await FC.next(1, skip, { quick: true, high: !g }); if (p) lane = 'fast'; }
+  let lane = null, p = null, owed = null;
+  // 4.126 (Ben's picks 1, 3, 5): photos searched while a site rested owe that site a search. They
+  // get every other turn on that site (new photos keep moving), and every turn when nothing else is due.
+  const catchUp = async es => {
+    if (!es.length) return null;
+    const o = await FC.owedNext(es, skip).catch(() => null);
+    return o && o.engines.length ? o : null;
+  };
+  if (gReady) {
+    if (!S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
+    if (!lane) { [p] = await FC.next(1, skip); if (p) lane = 'google'; }
+    if (!lane && S.lastCatchG) { owed = await catchUp(['google']); if (owed) { p = owed.p; lane = 'google'; } }
+    if (lane) S.lastCatchG = !!owed;
+  }
+  if (!lane && fReady && (most > 1 || !S.jobs.length)) {
+    if (!S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
+    if (!lane) { [p] = await FC.next(1, skip, { quick: true, high: !g }); if (p) lane = 'fast'; }
+    if (!lane && S.lastCatchF) { owed = await catchUp(fastE); if (owed) { p = owed.p; lane = 'fast'; } }
+    if (lane) S.lastCatchF = !!owed;
+  }
   if (!lane) {
     if (S.jobs.length) return status('running', runningText(tally), { current: firstCurrent(), ...ladExtra });
     if ((gReady || !g) && (fReady || !fastE.length)) return status('idle', 'Every photo is up to date. PageProof looks again every hour. ' + tally + '.', ladExtra);
@@ -334,7 +351,7 @@ async function step() {
     return status('waiting', 'Next photo at ' + time(at) + ' (' + why + '). ' + tally + '.' + (restText ? ' ' + restText + '.' : ''), { nextAt: at, ...ladExtra });
   }
   S.skip.add(p.id);
-  const pic = await FC.readPhoto(p, { burst: true });
+  const pic = await FC.readPhoto(p, { burst: !owed });
   if (pic.error) {
     // Could not be opened: it goes on the Skipped photos list (with the reason) and the line moves on.
     // A burst frame that waits behind its twin goes straight on to the next photo.
@@ -347,11 +364,11 @@ async function step() {
   // free, unless they gave this never-searched photo a quick look in the last 60 days.
   const firstTime = !FC.searchedOnce(p);
   const looked = firstTime && p.quickAt && Date.now() - Date.parse(p.quickAt) < 60 * 864e5;
-  const engines = lane === 'fast' ? fastE : ['google', ...(fReady && !looked ? fastE : [])];
+  const engines = owed ? owed.engines : lane === 'fast' ? fastE : ['google', ...(fReady && !looked ? fastE : [])];
   // Look-alike frames (Speed-ups, the chosen pick): frames from the same shoot that look almost the
   // same come along, and every link found is checked against them too.
   let alike = [];
-  if (firstTime) {
+  if (firstTime && !owed) {
     try { p.look = p.look || await FC.lookHash(pic.blob); alike = await FC.alikeFrames(p, p.look); } catch (e) { console.warn('PageProof look-alike frames:', e); }
   }
   // Next round pick 1: a full search that finds nothing tries once more with a close crop, at
@@ -360,11 +377,12 @@ async function step() {
   const job = await RS_JOB.create([pic], { kind: 'keep', auto: true, engines, alike });
   if (!job) return status('resting', restText || 'No search sites are switched on. Tick them in Find copies › New search.');
   const j = { id: job.id, tab: null, started: Date.now(), photoId: p.id, engines: job.engines,
-    current: { id: p.id, name: p.name, sub: (p.client || 'Client unknown') + ' · ' + (lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
+    current: { id: p.id, name: p.name, sub: (p.client || 'Client unknown') + ' · ' + (owed ? 'catching up on ' : lane === 'fast' && firstTime ? 'quick look on ' : 'on ') + job.engines.map(e => NAMES[e]).join(', ') + (alike.length ? ' · with ' + alike.length + ' look-alike frame' + (alike.length > 1 ? 's' : '') : ''), thumb: pic.thumb } };
   S.jobs.push(j);
   if (job.engines.includes('google')) S.lastG = Date.now();
   if (job.engines.some(e => e !== 'google')) S.lastF = Date.now();
   if (typeof PP_STATS !== 'undefined') PP_STATS.ran('keep');
+  if (owed && typeof PP_STATS !== 'undefined') for (const e of owed.engines) PP_STATS.add('keep.catch.' + e);
   if (typeof PP_STATS !== 'undefined') PP_STATS.add('keep.lane.' + (lane === 'fast' ? (firstTime ? 'quick' : 'fast') : job.engines.length > 1 ? 'all' : 'google'));
   // Pinned: a small icon at the left of the tab bar instead of a full tab.
   try { S.win = (await api.tabs.getCurrent()).windowId; } catch (e) { /* not in a tab */ }   // the tab may have been dragged to another window
@@ -431,6 +449,33 @@ function bgDone() {
   FC.backupCopiesSoon();
   bgDrop(id).then(() => RCLOCK.after(2000, () => { bgNext(); tick(); }));
 }
+// 4.126 (Ben's pick 2): a big search that skipped a search site because it rested goes back in
+// the line once the rest is over (2 minutes after), and searches only that site's skipped photos.
+// Their new finds are added like any others. At most 3 times for one search; never after Stop.
+async function restRetryDue() {
+  const st = await api.storage.local.get(['fcRestRetry', 'fcRest']);
+  const list = st.fcRestRetry || [], rest = st.fcRest || {}, now = Date.now();
+  if (!list.length) return;
+  const keep = [];
+  for (const r of list) {
+    if ((rest[r.engine] || 0) + 2 * 60000 > now || (r.at || 0) + 2 * 60000 > now) { keep.push(r); continue; }
+    const job = await RS_DB.get('jobs', r.job).catch(() => null);
+    if (!job || job.stoppedAt || (job.restRetry || 0) >= 3 || !(job.engines || []).includes(r.engine)) continue;
+    let n = 0;
+    for (const p of job.pics) {
+      const run = p.runs && p.runs[r.engine];
+      if (p.skipped || !run || run.state !== 'skip') continue;
+      run.state = 'wait'; delete run.why; p.ingested = false; delete p.healthNoted; n++;
+    }
+    if (!n) continue;
+    delete job.finished; job.started = false; job.restRetry = (job.restRetry || 0) + 1;
+    await RS_DB.put('jobs', job.id, job);
+    const q = await bgList();
+    if (!q.includes(job.id)) await api.storage.local.set({ fcBgJobs: [...q, job.id] });
+    if (typeof PP_STATS !== 'undefined') PP_STATS.add('big.restRetry', n);
+  }
+  await api.storage.local.set({ fcRestRetry: keep });
+}
 let bgBusy = false;
 async function bgNext() {
   if (bgBusy || reloading) return;
@@ -439,6 +484,7 @@ async function bgNext() {
   try {
     await fiftyWanted();
     if (BG.id) return;
+    await restRetryDue().catch(e => console.warn('PageProof big search catch-up:', e));
     for (const id of await bgList()) {
       const job = await RS_DB.get('jobs', id).catch(() => null);
       // Deleted, or already finished (its frame said so just before a reload): off the list.

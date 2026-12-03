@@ -138,6 +138,7 @@ const PP_REPORT = (() => {
     if (!opts.light) { m.copies = await copiesNow(); m.cover = await coverNow(); }
     m.pz = pauses(st, keys);
     m.rests = await api.storage.local.get('ppRestLog').then(x => x.ppRestLog || []).catch(() => []);
+    m.owed = typeof FC !== 'undefined' && FC.owedCounts ? await FC.owedCounts().catch(() => null) : null;
     m.realtest = st.realtest || null;
     try { m.realPairs = typeof PP_CTESTS !== 'undefined' ? await PP_CTESTS.count() : 0; } catch (e) { m.realPairs = 0; }
     // 4.39: the error diary, saves that failed and how much is stored (pp-guard.js).
@@ -286,6 +287,10 @@ const PP_REPORT = (() => {
     const restLine = PP_STATS.restLine;
     if (!(m.rests || []).length) L.push('  None logged yet.');
     for (const r of (m.rests || []).slice().reverse()) L.push('  ' + restLine(r));
+    // 4.126: catching up after rests (owed now, and what was caught up in this period).
+    L.push('', 'Catching up after rests');
+    L.push('  Owed right now: ' + (m.owed ? ENG.map(e => ENGN[e] + ' ' + num(m.owed[e] || 0)).join(', ') : 'not known'));
+    L.push('  Caught up by Keep searching: ' + ENG.map(e => ENGN[e] + ' ' + num(c(D, 'keep.catch.' + e))).join(', ') + ' · big searches sent back after a rest: ' + num(c(D, 'big.restRetry')) + ' photos');
     const km = keepMinutes(D);
     L.push('', 'Keep searching (hours)');
     L.push('  Working ' + (km.work / 60).toFixed(1) + ' · stopped ' + (km.stop / 60).toFixed(1) + ' · off or outside hours ' + (km.off / 60).toFixed(1));
@@ -331,7 +336,7 @@ const PP_REPORT = (() => {
   function json(m) {
     const days = {}; for (const k of m.keys) if (m.days[k]) days[k] = m.days[k];
     return { pageproof: m.version, browser: m.browser, made: new Date().toISOString(), range: m.range, computer: m.hw ? { level: m.hw.level, cores: m.hw.cores, memGB: m.hw.memGB, limits: m.hw.limits } : null,
-      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, pauses: m.pz ? { run: m.pz.run, ev: m.pz.ev } : null, rests: m.rests || [], copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
+      keep: m.keep, fast: m.fast, gpu: m.gpu, test: m.test, pauses: m.pz ? { run: m.pz.run, ev: m.pz.ev } : null, rests: m.rests || [], owed: m.owed || null, copies: m.copies, cover: m.cover, alerts: m.alerts, errors: m.errors || null, usage: m.usage || null, saveFail: m.saveFail || null, days };
   }
   // Blanks anything that looks like one of your client names (and your own name), just in case.
   async function scrub(text) {

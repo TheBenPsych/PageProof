@@ -182,10 +182,12 @@ V.keep = async () => {
     // Search sites: a light, today's count and when a resting site comes back.
     const broken = await FC.brokenEngines(), rest = Object.fromEntries(Object.entries(store.fcRest || {}).filter(([, t]) => t > Date.now()));
     const engOn = ((store.rsSettings || {}).engines) || {}, engN = today.eng || {};
+    const owedN = await FC.owedCounts().catch(() => ({}));   // 4.126 (pick 4): photos to catch up on each site
     const engRows = ['google', 'yandex', 'bing'].map(e => {
       const off = engOn[e] === false;
       const [c, t] = off ? ['off', 'Off'] : broken[e] ? ['bad', 'May have stopped'] : rest[e] ? ['warn', 'Rests until ' + kClock(rest[e])] : ['ok', 'Working'];
-      const sub = off ? 'Switched off in Settings' : broken[e] ? 'Found nothing for a while. Tried again at ' + kClock(broken[e]) : rest[e] ? FC.restWords(e, rest[e], store) : e === 'google' ? 'Full search of every photo' : 'Quick look at every photo';
+      const owe = !off && owedN[e] ? owedN[e].toLocaleString() + (owedN[e] === 1 ? ' photo' : ' photos') : '';
+      const sub = off ? 'Switched off in Settings' : broken[e] ? 'Found nothing for a while. Tried again at ' + kClock(broken[e]) + (owe ? ' · ' + owe + ' to catch up' : '') : rest[e] ? FC.restWords(e, rest[e], store) + (owe ? ' · ' + owe + ' to catch up after' : '') : owe ? 'Catching up: ' + owe + ' missed while it rested' : e === 'google' ? 'Full search of every photo' : 'Quick look at every photo';
       return `<div class="ksr e" data-e="${e}"><span class="keng big ${KENG[e][0]}" aria-hidden="true">${KENG[e][1]}</span><span class="kn1"><b>${esc(FC.ENGINE_NAME[e])}</b><span>${esc(sub)}</span></span><span class="kst ${c}"><i></i>${esc(t)}</span><span class="kcnt num">${(engN[e] || 0).toLocaleString()} today</span></div>`;
     }).join('');
     let socRows = '', socMore = 0;
