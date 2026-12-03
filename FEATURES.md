@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.117.0** (2 Dec 2026).
+Last updated: version **4.117.1** (3 Dec 2026).
 
 ---
 
@@ -369,6 +369,7 @@ Last updated: version **4.117.0** (2 Dec 2026).
 - **A page that answers "not found" is not a copy.** A 404 or 410 page found during a search is thrown out instead of kept as a Maybe. (4.111)
 - **Saved searches in Space used.** Settings › Space used shows how much room saved searches take. (4.112)
 - **Internet Archive copy.** Settings › General › Capturing can ask archive.org to save every page you mark Stolen, with your archive.org sign-in when you have one (off unless turned on; the saved page is public). (4.117)
+- **Problem pages saved without code.** Copies of changed search pages kept for checking have their code removed, and the Windows update file no longer skips the script safety setting. (4.117.1)
 
 ---
 
@@ -603,3 +604,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.115 | 2 Dec | Stolen without steps, calmer copy panel |
 | 4.116 | 2 Dec | Fewer buttons and doubled ways |
 | 4.117 | 2 Dec | Close-crop search, Edge cut off, camera date check, N more on this site, Uploaded date, photo boxed in red, Internet Archive copy |
+| 4.117.1 | 3 Dec | Fix: Problem pages saved without code, update file asks Windows for less |
