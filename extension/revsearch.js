@@ -549,19 +549,26 @@ function updatePause(engine) {
   if (![...R.tasks.values()].some(x => x.captcha)) banner(null);
 }
 
+const ROBOT_REST = [30 * 60000, 3600000, 2 * 3600000, 4 * 3600000];
 async function onCaptcha(t) {
   if (t.captcha) return;
   PP_STATS.add('eng.' + t.engine + '.robot');
   // The speed ladder (Keep searching) steps down after any robot check on this site.
   try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; ra[t.engine] = Date.now(); await api.storage.local.set({ fcRobotAt: ra }); } catch (e) { /* only for the ladder */ }
   if (job.auto) {
-    // Nobody is watching: that site rests for an hour and the others carry on.
-    const st = await api.storage.local.get(['fcRest', 'fcRestWhy', 'fcRestAt']);
-    const rest = st.fcRest || {}, rwhy = st.fcRestWhy || {}, rat = st.fcRestAt || {};
-    rest[t.engine] = Date.now() + 3600000; rwhy[t.engine] = 'robot'; rat[t.engine] = Date.now();
-    PP_STATS.add('eng.' + t.engine + '.restMin', 60);
-    PP_STATS.pause(t.engine, 'robot', { ms: 3600000, job: job.kind });
-    await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy, fcRestAt: rat });
+    // Nobody is watching: that site rests and the others carry on.
+    // 4.127 (Ben, 2026-12-03): his own Lens searches still worked a few minutes after a robot
+    // check, so the first rest is 30 minutes, then the next photo is the test. Another robot
+    // check the same day rests longer each time: 1 h, 2 h, 4 h. Never tries to get past one.
+    const st = await api.storage.local.get(['fcRest', 'fcRestWhy', 'fcRestAt', 'fcRobotN']);
+    const rest = st.fcRest || {}, rwhy = st.fcRestWhy || {}, rat = st.fcRestAt || {}, rn = st.fcRobotN || {};
+    const old = rn[t.engine] || {}, n = old.at && Date.now() - old.at < 24 * 3600000 ? (old.n || 0) + 1 : 1;
+    const ms = ROBOT_REST[Math.min(n, ROBOT_REST.length) - 1];
+    rn[t.engine] = { n, at: Date.now() };
+    rest[t.engine] = Date.now() + ms; rwhy[t.engine] = 'robot'; rat[t.engine] = Date.now();
+    PP_STATS.add('eng.' + t.engine + '.restMin', ms / 60000);
+    PP_STATS.pause(t.engine, 'robot', { ms, n, job: job.kind });
+    await api.storage.local.set({ fcRest: rest, fcRestWhy: rwhy, fcRestAt: rat, fcRobotN: rn });
     t.captcha = true;
     rememberRestRetry(t.engine);
     giveUp(t.engine);

@@ -54,10 +54,10 @@ function crRunCard(r) {
       <p class="kfoot cfootl">You can use other pages while this runs. Keep this PageProof tab open.</p></section>`;
   }
   const mins = Math.max(1, Math.round(((r.end || Date.now()) - r.start) / 60000));
-  const note = r.why === 'robot' ? 'Google and Bing both asked for a robot check, so this stopped. They rest for an hour. PageProof never tries to get past one.'
+  const note = r.why === 'robot' ? 'Google and Bing both asked for a robot check, so this stopped. Their text searches rest (an hour, longer if it happens again today). PageProof never tries to get past one.'
     : r.why === 'stopped' ? 'You stopped this search.' + (r.left ? ' ' + plural(r.left, 'page') + ' it had listed ' + (r.left === 1 ? 'is' : 'are') + ' read later, with the weekly searches.' : '')
     : r.why ? 'Something went wrong: ' + r.why + '.'
-    : r.robotOne ? 'One search site asked for a robot check and rests for an hour. The other carried on.' : '';
+    : r.robotOne ? 'One search site asked for a robot check, so its text searches rest. The other carried on.' : '';
   const stopped = r.why === 'stopped';
   return `<section class="card crun done" id="creditLive" aria-label="Search finished">
     <div class="crl">${kRing2(1, 150, 12, stopped ? '■' : '✓', stopped ? 'Stopped' : 'Finished')}</div>
@@ -96,7 +96,9 @@ V.credit = async () => {
   const TAB = state.creditTab = CREDIT_TABS.includes(routeArg('tab')) ? routeArg('tab') : 'overview';
   const [cfg, S] = [await PP_WATCH.creditCfg(), await PP_WATCH.creditState()];
   const clients = (await FC.DB.all('clients')).filter(c => c.searching !== false).sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.name.localeCompare(b.name));
-  const RS = await api.storage.local.get(['fcRest', 'fcRestWhy', 'fcRestAt']).catch(() => ({})), R = RS.fcRest || {};
+  // 4.127: Credit search uses Google and Bing TEXT searches, which rest on their own (FC.textResting).
+  const R = {}, RW = {};
+  for (const e of PP_WATCH.ENGINES) { R[e] = await FC.textResting(e); RW[e] = await FC.textRestWords(e); }
   const isOn = cl => (cfg.clients[cl.name] || {}).on !== false, ownOf = cl => ((cfg.clients[cl.name] || {}).words || []).length;
   const onCount = clients.filter(isOn).length, ownCount = clients.filter(ownOf).length;
   const nm = S.nomatch.slice().reverse();
@@ -132,7 +134,7 @@ V.credit = async () => {
     // Search sites: a light each, and when the next weekly search is due
     const site = e => {
       const rest = (R[e] || 0) > Date.now();
-      return `<div class="ksr"><span class="keng big ${e[0]}">${e[0].toUpperCase()}</span><span class="kn1"><b>${PP_WATCH.ENG_NAME[e]}</b><span>${rest ? FC.restWords(e, R[e], RS) : 'Text search for the credit wordings'}</span></span><span class="cst ${rest ? 'warn' : 'ok'}">${rest ? 'Rests until ' + kClock(R[e]) : 'Working'}</span></div>`;
+      return `<div class="ksr"><span class="keng big ${e[0]}">${e[0].toUpperCase()}</span><span class="kn1"><b>${PP_WATCH.ENG_NAME[e]}</b><span>${rest ? (RW[e] || 'Resting while Google Lens rests') : 'Text search for the credit wordings'}</span></span><span class="cst ${rest ? 'warn' : 'ok'}">${rest ? 'Rests until ' + kClock(R[e]) : 'Working'}</span></div>`;
     };
     let next = 'Off';
     if (cfg.on) { let q = { ok: true }; try { q = await FC.quietOK(); } catch (e) { /* assume fine */ }

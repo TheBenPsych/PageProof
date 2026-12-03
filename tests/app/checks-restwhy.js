@@ -20,7 +20,7 @@ ok(/^Sent blank pages at .*not a robot check/.test(box.restWords('google', until
 ok(/Breaking News/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotNews' } })), 'a Breaking News robot check says where it happened');
 ok(/Credit search/.test(box.restWords('google', until, { fcRestWhy: { google: 'robotCredit' } })), 'a Credit search robot check says where it happened');
 ok(/retryEngine, restWords,/.test(STORE), 'FC.restWords is shared');
-for (const f of ['ui/fc-keep.js', 'ui/pp-home.js', 'ui/fc-health.js', 'ui/pp-credit.js']) {
+for (const f of ['ui/fc-keep.js', 'ui/pp-home.js', 'ui/fc-health.js']) {
   const s = X(f);
   ok(/FC\.restWords\(/.test(s) && /fcRestAt/.test(s) && !/- 3600000\)/.test(s), f + ' words the rest from its real reason and start time');
 }
@@ -29,8 +29,8 @@ for (const f of ['ui/fc-keep.js', 'ui/pp-home.js', 'ui/fc-health.js', 'ui/pp-cre
 const on = RV.slice(RV.indexOf('async function onCaptcha'), RV.indexOf('function captchaCleared'));
 ok(/rwhy\[t\.engine\] = 'robot'; rat\[t\.engine\] = Date\.now\(\)/.test(on), 'a Lens robot check keeps its reason and time');
 ok(/LIMIT_TEST = 20 \* 60000/.test(on) && /ms = Date\.now\(\) - \(ba\[t\.engine\] \|\| 0\) < LIMIT_AGAIN \? LIMIT_REST : LIMIT_TEST/.test(on), 'a first blank page rests 20 minutes, a second within 2 hours rests an hour');
-ok(/why\[eng\] = 'robotCredit'/.test(W), 'Credit search keeps its reason');
-ok(/google: 'robotNews'/.test(NEWS) && /PP_STATS\.pause\('google', 'robot'/.test(NEWS), 'Breaking News keeps its reason and logs the pause');
+ok(/FC\.restText\(eng, 'credit'\)/.test(W), 'Credit search keeps its reason (its own text-search rest, 4.127)');
+ok(/FC\.restText\('google', 'news'\)/.test(NEWS) && /PP_STATS\.pause\('google', 'robot'/.test(NEWS), 'Breaking News keeps its reason and logs the pause');
 
 // Google robot check in the Lens tab: only Google's real /sorry page or captcha box.
 ok(/form\[action\*="\/sorry\/"\]/.test(RS) && !/form\[action\*="sorry"\]/.test(RS), 'Lens robot check needs the real /sorry/ form');

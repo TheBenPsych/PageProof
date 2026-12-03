@@ -2406,6 +2406,38 @@ const FC = (() => {
     if (why === 'robotNews') return 'Asked "are you a robot?"' + when + ' in the Breaking News search';
     return 'Asked "are you a robot?"' + when;
   }
+  // 4.127 (Ben, 2026-12-03): Google TEXT searches (Breaking News, Credit search: "name" site:...
+  // with a date) get Google's robot page much sooner than Google Lens does, and a robot page on a
+  // text search used to rest Google Lens for an hour too, though Lens kept working. Now a text
+  // search's robot check only rests text searches (fcTextRest), longer each time it happens again
+  // the same day (1 h, 2 h, 4 h, at most 8 h). A robot check on a Lens page still rests both.
+  // PageProof never tries to get past a robot check either way.
+  const TEXT_REST = [3600000, 2 * 3600000, 4 * 3600000, 8 * 3600000];
+  async function textResting(eng) {
+    const st = await api.storage.local.get(['fcTextRest', 'fcRest']).catch(() => ({}));
+    const t = ((st.fcTextRest || {})[eng] || {}).until || 0, l = (st.fcRest || {})[eng] || 0;
+    const until = Math.max(t, l);
+    return until > Date.now() ? until : 0;
+  }
+  async function restText(eng, where) {
+    const st = await api.storage.local.get('fcTextRest').catch(() => ({}));
+    const all = st.fcTextRest || {}, old = all[eng] || {}, now = Date.now();
+    if ((old.until || 0) > now) return old.until;                       // already resting: one strike
+    const strikes = old.at && now - old.at < 24 * 3600000 ? (old.n || 0) + 1 : 1;
+    const ms = TEXT_REST[Math.min(strikes, TEXT_REST.length) - 1];
+    all[eng] = { until: now + ms, at: now, n: strikes, where };
+    await api.storage.local.set({ fcTextRest: all });
+    return all[eng].until;
+  }
+  // The words for a text-search rest: "Google text searches rest until 2:31 PM (robot check in Breaking News, 2nd today)".
+  async function textRestWords(eng) {
+    const all = ((await api.storage.local.get('fcTextRest').catch(() => ({}))).fcTextRest || {}), v = all[eng];
+    if (!v || !(v.until > Date.now())) return '';
+    const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const W = { news: 'Breaking News', credit: 'Credit search' };
+    return 'Asked "are you a robot?" at ' + clock(v.at) + (W[v.where] ? ' in the ' + W[v.where] + ' search' : '') + '. ' + (ENGINE_NAME[eng] === 'Google Lens' ? 'Google' : ENGINE_NAME[eng] || eng) + ' text searches rest until ' + clock(v.until) + (v.n > 1 ? ' (robot check number ' + v.n + ' today, so a longer rest)' : '');
+  }
+
   // 4.126 (Ben's picks 1-5, 2026-12-03): catching up after a rest. A photo searched while a
   // search site rested (robot check, blank pages, or "looks broken") without that site OWES it a
   // search: { photoId: { e: ['google'], at } } in storage fcOwed (newest 5,000). Keep searching
@@ -4011,7 +4043,7 @@ const FC = (() => {
     }
   }
 
-  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regsAlong, regFor, setReg, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

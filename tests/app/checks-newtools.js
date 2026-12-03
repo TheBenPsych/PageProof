@@ -73,11 +73,11 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(cr.words.join('|') === '"Photo: Harbor Times"|"Photo by Harbor Times"|"Credit: Harbor Times"', 'the usual wordings are made from the client name: ' + cr.words.join(' · '));
   ok(cr.found.length === 1 && cr.found[0] === '/credited-1 a.jpg', 'a credited page showing the client\'s photo goes to New, tagged credit: ' + cr.found.join(', '));
   ok(cr.nomatch.includes('/credited-2') && cr.queue === 0 && cr.log >= 1, 'a credited page with none of their photos is listed to look at by hand; Google\'s own links are skipped: ' + JSON.stringify(cr));
-  const rb = await page.evaluate(async () => { await PP_WATCH.creditStep({ force: true, client: 'Harbor Times', words: 'robot' }); const r = (await chrome.storage.local.get('fcRest')).fcRest || {}; const again = await PP_WATCH.creditStep({ client: 'Harbor Times', words: 'x' }); return { rest: (r.google || 0) > Date.now(), again }; });
-  const bingRest = await page.evaluate(async () => ((await chrome.storage.local.get('fcRest')).fcRest || {}).bing > Date.now());
-  ok(bingRest, 'Bing\'s robot check rests Bing for an hour too');
-  ok(rb.rest && rb.again === false, 'a robot check makes Google rest for an hour, and no more credit searches run meanwhile');
-  await page.evaluate(() => chrome.storage.local.set({ fcRest: {} }));
+  const rb = await page.evaluate(async () => { await PP_WATCH.creditStep({ force: true, client: 'Harbor Times', words: 'robot' }); const r = (await chrome.storage.local.get('fcTextRest')).fcTextRest || {}; const lens = ((await chrome.storage.local.get('fcRest')).fcRest || {}).google || 0; const again = await PP_WATCH.creditStep({ client: 'Harbor Times', words: 'x' }); return { rest: ((r.google || {}).until || 0) > Date.now(), lens: lens > Date.now(), again }; });
+  const bingRest = await page.evaluate(async () => (((await chrome.storage.local.get('fcTextRest')).fcTextRest || {}).bing || {}).until > Date.now());
+  ok(bingRest, 'Bing\'s robot check rests Bing text searches for an hour too');
+  ok(rb.rest && !rb.lens && rb.again === false, 'a robot check makes Google text searches rest for an hour (not Google Lens, 4.127), and no more credit searches run meanwhile');
+  await page.evaluate(() => chrome.storage.local.set({ fcRest: {}, fcTextRest: {} }));
   await page.goto(url('app.html#credit')); await page.waitForTimeout(1500);
   const cp = await page.evaluate(() => document.body.innerText);
   ok(/Credit search/.test(cp) && /Harbor Times/.test(cp) && /Credit but no photo/.test(cp) && /Another story/.test(cp) && /Last searches/.test(cp), 'the Credit search page shows what it did and the pages with no match' + '');

@@ -185,13 +185,22 @@ const PP_NEWS = (() => {
     const x = dayOf(d), md = (x.getMonth() + 1) + '/' + x.getDate() + '/' + x.getFullYear();
     return 'https://www.google.com/search?q=' + encodeURIComponent(q2) + '&tbs=' + encodeURIComponent('cdr:1,cd_min:' + md + ',cd_max:' + md) + (s ? '&start=' + s : '');
   }))(q, day, start);
+  let lastText = 0;
+  const textGap = async () => {
+    if (globalThis.PP_NEWS_URL) return;                               // tests: a local page, no wait
+    const wait = lastText + 20000 + Math.random() * 20000 - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastText = Date.now();
+  };
   async function googleDay(cl, site, day) {
     if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.openQuiet || !api.scripting) return { why: 'no tabs here', links: [] };
-    const rest = (await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {};
-    if ((rest.google || 0) > Date.now()) return { resting: true, links: [] };
+    if (await FC.textResting('google')) return { resting: true, links: [] };
     const links = [];
     for (let p = 0; p < GOOGLE_PAGES; p++) {
       let tab, res = null;
+      // 4.127 (Ben, 2026-12-03): a calm pace for Google text searches, like a person: 20 to 40
+      // seconds between pages (was 1 second). Google asked "are you a robot?" after 2 quick ones.
+      await textGap();
       try {
         tab = await PP_SOCIAL.openQuiet(googleUrl('"' + cl.name + '" site:' + site, day, p * 10));
         await new Promise(r => setTimeout(r, 1200));
@@ -202,10 +211,8 @@ const PP_NEWS = (() => {
       stat('bn.google');
       if (!res) return { why: 'Google could not be read', links };
       if (res.robot) {
-        rest.google = Date.now() + 3600000; stat('bn.google.robot'); stat('bn.google.robot.' + (res.how || 'page'));
-        if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: 3600000, job: 'news-' + (res.how || 'page') }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top }); }
-        const w = await api.storage.local.get(['fcRestWhy', 'fcRestAt']).catch(() => ({}));
-        await api.storage.local.set({ fcRest: rest, fcRestWhy: { ...(w.fcRestWhy || {}), google: 'robotNews' }, fcRestAt: { ...(w.fcRestAt || {}), google: Date.now() } });
+        const until = await FC.restText('google', 'news'); stat('bn.google.robot'); stat('bn.google.robot.' + (res.how || 'page'));
+        if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: until - Date.now(), job: 'news-text' }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top, text: true }); }
         return { robot: true, links };
       }
       const got = (res.links || []).filter(l => onSite(l.url, site) || (globalThis.PP_NEWS_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(l.url)));
@@ -420,7 +427,7 @@ const PP_NEWS = (() => {
           d.gTries = (old.gTries || 0) + 1;
           if (d.gTries < 3) {
             d.done = false;
-            const until = ((await api.storage.local.get('fcRest').catch(() => ({}))).fcRest || {}).google || 0;
+            const until = await FC.textResting('google');
             d.retryAt = Math.max(until, Date.now()) + 2 * 60000;
             await api.storage.local.set({ bnRetry: { at: d.retryAt, day } }).catch(() => {});
           } else { d.retryAt = 0; d.gGaveUp = true; }
