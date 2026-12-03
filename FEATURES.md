@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.116.0** (2 Dec 2026).
+Last updated: version **4.117.0** (2 Dec 2026).
 
 ---
 
@@ -36,6 +36,7 @@ Last updated: version **4.116.0** (2 Dec 2026).
 - **Post date on the capture banner.** When the page holds its post's date (even one Facebook or LinkedIn hides), the banner gets a line saying when it was posted and where the date was read. (4.94)
 - **Capture them one by one.** Tick the Stolen copies waiting for a capture, add case numbers, press Start: each page is captured and its pack saved by itself. It stops and asks when a page looks wrong (log-in wall, page gone, your photo not on it). Only runs when you press Start. (4.95)
 - **Quick PDF.** A small button inside the pop-up's Capture this page card saves the whole page (with the banner and scroll boxes) as a plain PDF in Downloads › PageProof › Quick PDFs. No evidence pack, fingerprints, timestamps or capture log line, and nothing is kept in the browser after. (4.101)
+- **Where the photo is.** Capture packs from Copies found get where-the-photo-is.pdf: the screen with your client's photo boxed in red. The capture itself is never drawn on. (4.117)
 
 ## 2. Prove it (the evidence pack)
 
@@ -169,6 +170,7 @@ Last updated: version **4.116.0** (2 Dec 2026).
 - **Their page must show the photo.** When the picture lives on another website, the copy's page is read once and kept only if the photo is on it; "Page not found" pages are thrown out (Page gone tag for older copies). (4.111)
 - **Breaking News tries again.** A day Google skipped after a robot check stays "to do" and runs again by itself after Google's rest (at most 3 tries). (4.112)
 - **Skip photos in a big search.** Skip on a photo's square (or tick several and press Skip ticked) leaves it out of that search only; the photo being searched has its tabs closed and the search moves on. (4.114)
+- **Close-crop second search.** When Google, Yandex and Bing all find nothing, Keep searching tries once more with the middle of the photo (at most every 6 months per photo). (4.117)
 
 ## 5. Review the copies found
 
@@ -236,6 +238,10 @@ Last updated: version **4.116.0** (2 Dec 2026).
 - **Stolen without steps.** Stolen moves on to the next copy; a Stolen copy has Portal lines and Mark sent to legal, nothing forced. (4.115)
 - **Calmer copy panel.** 2 tabs, the yellow box only for real problems, one Undo, small links in one line. (4.115)
 - **Fewer buttons.** Doubled ways in, empty filters and explaining buttons removed across every page. (4.116)
+- **Edge cut off.** A copy that leaves out an edge of your client's photo gets a tag, and the panel shows the strip they cut off (names and watermarks often sit there). (4.117)
+- **Posted before your client took it.** Their post or upload date before the photo's camera date shows a red warning, and Stolen asks "Are you sure?" first. (4.117)
+- **N more on this site.** After you answer a copy, a bar offers the same answer for the other new copies on that site (or from that account) for the same client. (4.117)
+- **Uploaded date.** The month in their picture's address (like /uploads/2025/03/) and their server's file date show as an Uploaded row and in the Evidence report. (4.117)
 
 ## 6. Social media accounts
 
@@ -362,6 +368,7 @@ Last updated: version **4.116.0** (2 Dec 2026).
 - **Search site changes spotted early.** A daily check with a famous test photo, results pages that can't be read flagged after 2 photos, and a copy of the page saved in Documents › PageProof › problems. (4.110)
 - **A page that answers "not found" is not a copy.** A 404 or 410 page found during a search is thrown out instead of kept as a Maybe. (4.111)
 - **Saved searches in Space used.** Settings › Space used shows how much room saved searches take. (4.112)
+- **Internet Archive copy.** Settings › General › Capturing can ask archive.org to save every page you mark Stolen, with your archive.org sign-in when you have one (off unless turned on; the saved page is public). (4.117)
 
 ---
 
@@ -595,3 +602,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.114.2 | 2 Dec | Fix: Faster, steadier All copies and One at a time (only what changed is redrawn) |
 | 4.115 | 2 Dec | Stolen without steps, calmer copy panel |
 | 4.116 | 2 Dec | Fewer buttons and doubled ways |
+| 4.117 | 2 Dec | Close-crop search, Edge cut off, camera date check, N more on this site, Uploaded date, photo boxed in red, Internet Archive copy |
