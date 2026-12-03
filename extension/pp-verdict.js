@@ -2,6 +2,7 @@
 // Checker test (Settings › How PageProof is doing), so the test gives exactly the answers a real
 // search would. Nothing here downloads or reads anything.
 const FEW_SAME = 40;
+const COV_SMALL = 0.2, SKEW_BIG = 0.06;
 const PP_VERDICT = {
   // A line-up result (align.js, or the photo-check worker's answer) turned into the numbers kept
   // for each found picture.
@@ -17,6 +18,9 @@ const PP_VERDICT = {
       // Share of the middle of your picture (where the subject usually is) that lines up.
       mid: best && best.sc.midTex >= 8 ? +(best.sc.midMatched / best.sc.midTex).toFixed(2) : null,
       n: best ? best.sc.inside || 0 : 0,                   // small squares compared at all (the shared area)
+      // 4.121: share of YOUR photo the copy covers, and how much it had to be stretched or slanted.
+      cov: best && typeof best.sc.overlapA === 'number' ? +best.sc.overlapA.toFixed(3) : undefined,
+      skew: best ? +(typeof best.skew === 'number' ? best.skew : PP_VERDICT.skew(best)).toFixed(3) : undefined,
       // Only a repeating press wall (the same logos printed over and over) lines up.
       wall: best && best.backdrop ? 1 : 0,
       logos: best && best.logos ? 1 : 0,                    // only printed logos / lettering line up
@@ -27,7 +31,8 @@ const PP_VERDICT = {
     };
   },
   // The worker's answer (score-worker.js) as a line-up result for fields().
-  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut } : null; },
+  skew: T => Math.max(Math.abs((T.w || 1) / (T.h || 1) - 1), Math.abs(T.k || 0)),
+  fromWorker(w) { return w && !w.none ? { inliers: w.inliers, sc: w, skew: w.skew, backdrop: w.backdrop, logos: w.logos, place: w.place, spot: w.spot, photo: w.photo, cut: w.cut } : null; },
   // 4.47 (pick): a Same photo with a thin margin (few matching details, under 85%, or the
   // middle only just lining up) gets a second, slower look at full size before it reaches
   // Copies found. About 1 in 4 Same answers were removed by hand, and they were mostly these.
@@ -63,6 +68,11 @@ const PP_VERDICT = {
     if (l.wall) return 'no';                     // only the repeating logos behind the people line up
     if (l.logos || l.place) return 'no';         // only logos / lettering, or another shot of the same place
     if (l.spot) return 'no';                     // only a seal or crest, a small slice of both, or a fence / tiled floor
+    // 4.121 (Ben, 2026-12-03): a poster's artwork posted on its own matched the protest sign in
+    // the photo (52%): it covered 9% of the photo and had to be stretched 16% and slanted 11% to
+    // line up. A copy cut from your photo is only resized, so a small shared part that needs
+    // stretching or slanting is a flat thing IN your photo (sign, poster, screen), not your photo.
+    if (l.cov != null && l.cov < COV_SMALL && l.skew >= SKEW_BIG) return 'no';
     if (l.mid !== null && l.mid !== undefined && l.mid < 0.35) return 'no';
     const midOk = l.mid === null || l.mid === undefined || l.mid >= 0.42;
     // Most of the shared area must line up. Copies with a big headline over them (about 55%)
