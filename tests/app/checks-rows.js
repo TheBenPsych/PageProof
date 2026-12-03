@@ -38,9 +38,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const fresh = (n, not = []) => page.evaluate(({ n, not }) => [...document.querySelectorAll('.frow[data-act="openrow"]')].map(r => r.dataset.v).filter(v => !not.includes(v) && FCD.copies.find(c => c.id === v && c.status === 'new' && c.site !== 'cluster.com' && c.site !== 'threads.com')).slice(0, n), { n, not });
   const used = [];
   // A redraw can swap the row under the mouse; like a person, try again on the row now on screen.
+  // Rows are scrolled to the middle: the sticky column header covers a row scrolled to the very top.
   const click = async s => {
     for (let t = 0; ; t++) {
-      try { await page.locator(s).first().scrollIntoViewIfNeeded({ timeout: 3000 }); await page.locator(s).first().click({ force: true, timeout: 3000 }); return; }
+      try { await page.locator(s).first().evaluate(e => e.scrollIntoView({ block: 'center' }), null, { timeout: 3000 }); await page.locator(s).first().click({ force: true, timeout: 3000 }); return; }
       catch (e) { if (t >= 3) throw e; await page.waitForTimeout(100); }
     }
   };
