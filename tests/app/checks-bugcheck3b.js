@@ -59,15 +59,20 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(b.alarm && b.alarm >= b.until, 'the background sets a reminder for that time');
   await page.goto(url('app.html#bn?day=' + b.day)); await page.waitForTimeout(1500);
   const card = await page.evaluate(() => document.body.innerText);
-  ok(/was partly searched/.test(card) && /searches it again by itself after/.test(card), 'the day says it was partly searched and will run again by itself');
-  const b2 = await page.evaluate(async day => {
+  ok(/was partly searched/.test(card) && /by itself at/.test(card), 'the day says it was partly searched and will run again by itself');
+  // A pretend Google answering with no results (4.133: an unreadable page no longer counts as searched).
+  const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<html><body><div id="search"></div></body></html>'); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const gBase = 'http://127.0.0.1:' + srv.address().port;
+  const b2 = await page.evaluate(async ({ day, gBase }) => {
     // Google back: the day finishes
     await chrome.storage.local.set({ fcRest: {} });
-    globalThis.PP_NEWS_URL = () => 'about:blank';
+    globalThis.PP_NEWS_URL = () => gBase + '/search';
     await PP_NEWS.runDay(day, { by: 'auto' });
     const d2 = await PP_NEWS.getDay(day);
     return { done2: d2.done, retry2: d2.retryAt };
-  }, b.day);
+  }, { day: b.day, gBase });
+  srv.close();
   ok(b2.done2 === true && !b2.retry2, 'once Google answers, the day is done ' + JSON.stringify(b2));
 
   await ctx.close();
