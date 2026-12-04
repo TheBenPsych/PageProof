@@ -34,6 +34,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     await PP_BIGTEST.put(t); BT.open = t.id; history.replaceState(null, '', '#bigtest?id=' + t.id);
     const photosBefore = (await FC.DB.all('photos')).length;
     await btRun(t, handles);
+    const ts = await PP_BIGTEST.get('btcheck');
+    const planned = { state: ts.state, jobs: ts.jobs[1].length + ts.jobs[2].length, opened: opened.length };
+    render(true); await new Promise(r => setTimeout(r, 900));
+    planned.card = !!document.querySelector('#btPlan [data-act="btgo"]') && document.querySelectorAll('#btPlan input[name="btMode"]').length === 2;
+    planned.plan = await PP_BIGTEST.plan(ts);
+    window.__planned = planned;
+    ts.mode = 'full'; ts.auto = 1;
+    await btRun(ts, handles);
     const t2 = await PP_BIGTEST.get('btcheck');
     const j1 = await Promise.all(t2.jobs[1].map(id => RS_DB.get('jobs', id))), j2 = await Promise.all(t2.jobs[2].map(id => RS_DB.get('jobs', id)));
     return { state: t2.state, sort: t2.sort, n1: j1.reduce((a, j) => a + j.pics.length, 0), n2: j2.reduce((a, j) => a + j.pics.length, 0), jobs2: j2.length, opened: opened.length,
@@ -41,6 +49,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
       leads: t2.frames.filter(f => f.lead).length, photosAfter: (await FC.DB.all('photos')).length, photosBefore, fcIds: [...j1, ...j2].some(j => j.pics.some(p => p.fcId)) };
   });
   console.log(JSON.stringify(r));
+  const planned = await page.evaluate(() => window.__planned);
+  console.log(JSON.stringify(planned));
+  ok(planned.state === 'sorted' && planned.jobs === 0 && planned.opened === 0 && planned.card, 'After sorting, the plan waits for Start: nothing searched yet');
+  ok(planned.plan.photos === 150 && planned.plan.smart + planned.plan.other === 150 && planned.plan.sample === Math.ceil(planned.plan.other / 5), 'The plan counts Smart searches, other frames and the 1-in-5 sample');
   ok(r.state === 'running' && r.sort && r.sort.big === 1 || r.sort.big === 2, 'The folder is read and sorted the Smart way (' + JSON.stringify(r.sort) + ')');
   ok(r.leads >= 4 && r.leads <= 12, 'Look-alike sets get one lead frame each (' + r.leads + ' leads)');
   ok(r.likely.includes('Selects/DSC_4067.jpg'), 'A frame in a Selects folder is a likely frame');
@@ -87,6 +99,93 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(pv.side === 'none' && pv.top === 'none' && pv.rep !== 'none' && pv.btn === 'none', 'Printing shows only the report');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'bigtest-print.png'), fullPage: true }).catch(() => {});
   await page.emulateMedia({ media: 'screen' }); await page.evaluate(() => document.body.classList.remove('btprinting'));
+  // ---- 2026-12-04 improvements (Ben's picks 1-14)
+  await page.evaluate(() => render(true)); await page.waitForTimeout(1000);
+  ok(/\$/.test(await page.textContent('#btCost')), 'Pick 8: the report shows the cost of a paid search tool');
+  await page.fill('#btPrice', '5'); await page.dispatchEvent('#btPrice', 'change'); await page.waitForTimeout(900);
+  ok(await page.evaluate(async () => (await FC.meta.get('bigTestPrice')) === 5) && /\$5\.00 per 1,000/.test(await page.textContent('#btCost')), 'Pick 8: the price per 1,000 searches can be changed');
+  await page.fill('#btYearN', '40000'); await page.dispatchEvent('#btYearN', 'change'); await page.waitForTimeout(900);
+  ok(/40,000/.test(await page.textContent('#btYear')) && (await page.$$('#btYear .btyear tbody tr')).length === 3, 'Pick 9: shoot photos per year turn into a year of searches, time and cost');
+  const gal = await page.evaluate(() => ({ sets: document.querySelectorAll('#btSets .btset').length, lead: document.querySelectorAll('#btSets .btfr.lead').length, rested: [...document.querySelectorAll('#btSets .btfr span')].some(x => x.textContent === 'Rested') }));
+  ok(gal.sets >= 1 && gal.lead >= gal.sets && gal.rested, 'Pick 11: the report shows real look-alike sets with the lead marked (' + JSON.stringify(gal) + ')');
+  await page.click('tr.btclick'); await page.waitForTimeout(900);
+  const why = await page.textContent('tr.btwhy').catch(() => '');
+  ok(/Why Smart skipped it/.test(why) && /look-alike set of \d+ frames/.test(why) && /looks \d+% like the lead/.test(why), 'Pick 13: a missed page says why Smart skipped it');
+  const wi = await page.evaluate(async () => { const t = await PP_BIGTEST.get('btcheck'), r = await PP_BIGTEST.report(t); const w1 = PP_BIGTEST.whatIf(t, r, 1), w3 = PP_BIGTEST.whatIf(t, r, 3); return { same: w1.caught === r.caught && w1.searches === r.smartN, w3, w1 }; });
+  console.log(JSON.stringify(wi));
+  ok(wi.same && wi.w3.searches > wi.w1.searches && wi.w3.caught >= wi.w1.caught, 'Pick 14: replaying with 1 lead gives the test\'s own numbers; 3 leads searches more');
+  await page.click('#btWhat button[data-v="3"]'); await page.waitForTimeout(900);
+  ok(/With 3 leads per set/.test(await page.textContent('#btWhatV')) && await page.isVisible('#btWhat [data-act="btuse"]'), 'Pick 14: the what-if switch updates the numbers and offers to use the setting');
+  const pl = await page.evaluate(async () => {
+    const fr = Array.from({ length: 9 }, (_, i) => ({ id: 'f' + i, name: 'IMG_' + (100 + i) + '.jpg', sharp: i === 7 ? 50 : 10 }));
+    const ids = FC.pickLeads(fr, fr[1], 3);
+    await ACTS.btuse('2'); const k2 = (await FC.keep()).bigLeads;
+    await ACTS.btuse('1');
+    return { ids, k2, rest: FC.resting({ id: 'x', bigSet: 'y', lead2: 1 }, null, {}), rest0: FC.resting({ id: 'x', bigSet: 'y' }, null, {}) };
+  });
+  ok(pl.ids.length === 3 && pl.ids[0] === 'f1' && pl.ids.includes('f7') && pl.k2 === 2 && pl.rest === false && pl.rest0 === true, 'Pick 14: extra lead frames per set are picked and searched in real searching (' + JSON.stringify(pl) + ')');
+  // 12: downloads
+  const dl = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.evaluate(() => ACTS.btcsv('nums'))]);
+  const dl2 = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.evaluate(() => ACTS.btcsv('copies'))]);
+  const csv1 = dl[0] ? require('fs').readFileSync(await dl[0].path(), 'utf8') : '', csv2 = dl2[0] ? require('fs').readFileSync(await dl2[0].path(), 'utf8') : '';
+  ok(/Searches with Smart/.test(csv1) && csv1.trim().split('\n').length === 2 && /shop-c\.example/.test(csv2) && /Missed by Smart/.test(csv2), 'Pick 12: the numbers and the copies list download as CSV files');
+  // 10: one-page summary
+  await page.evaluate(() => document.body.classList.add('btprinting', 'btsummary')); await page.emulateMedia({ media: 'print' });
+  const sv = await page.evaluate(() => ({ sets: getComputedStyle(document.querySelector('#btSets')).display, tab: getComputedStyle(document.querySelector('.bttab').closest('.btsec')).display, verdict: getComputedStyle(document.querySelector('#btVerdict')).display, what: getComputedStyle(document.querySelector('#btWhat')).display }));
+  ok(sv.sets === 'none' && sv.tab === 'none' && sv.what === 'none' && sv.verdict !== 'none', 'Pick 10: the summary print leaves out the sets, the copies list and the what-if');
+  await page.emulateMedia({ media: 'screen' }); await page.evaluate(() => document.body.classList.remove('btprinting', 'btsummary'));
+  // 1: Quick check takes exactly 1 in 5 of the other frames, and the report estimates
+  const qk = await page.evaluate(async () => {
+    const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck')));
+    t.id = 'btquick'; t.mode = 'quick'; t.sampled = 0;
+    const rest = t.frames.filter(f => f.ph === 2).length;
+    PP_BIGTEST.sample(t);
+    for (const f of t.frames) if (f.ph === 3) { delete f.job; delete f.ji; }      // not sampled: never searched
+    const r = { rest, ph2: t.frames.filter(f => f.ph === 2).length, ph3: t.frames.filter(f => f.ph === 3).length };
+    t.state = 'running'; await PP_BIGTEST.put(t);
+    const rp = await PP_BIGTEST.report(t);
+    r.all = rp.all; r.frames = rp.frames; r.quick = rp.quick; r.head = PP_BIGTEST.headline(rp);
+    await PP_BIGTEST.drop('btquick');
+    return r;
+  });
+  console.log(JSON.stringify(qk));
+  ok(qk.ph2 === Math.ceil(qk.rest / 5) && qk.ph2 + qk.ph3 === qk.rest && qk.quick && qk.frames === 150 && qk.all === 150 && /Estimated for the whole folder/.test(qk.head), 'Pick 1: a Quick check searches 1 in 5 of the other frames, picked at random');
+  // 5 and 6: Test goes first, and the notice when a test is done
+  const fn = await page.evaluate(async () => {
+    await PP_BIGTEST.setFirst('btcheck', true); const on = await PP_BIGTEST.isFirst('btcheck');
+    const t = await PP_BIGTEST.get('btcheck'); t.state = 'running'; delete t.told; await PP_BIGTEST.put(t);
+    const x = await PP_BIGTEST.finishCheck('btcheck'), again = await PP_BIGTEST.finishCheck('btcheck');
+    return { on, done: !!x, head: x ? PP_BIGTEST.headline(x.r) : '', again: !!again, off: !(await PP_BIGTEST.isFirst('btcheck')), state: (await PP_BIGTEST.get('btcheck')).state };
+  });
+  ok(fn.on && fn.done && /Smart caught 2 of 3 pages/.test(fn.head) && !fn.again && fn.off && fn.state === 'done', 'Picks 5 and 6: Test goes first is kept, and a finished test is reported once (then Keep searching carries on)');
+  const rjs = require('fs').readFileSync(path.join(__dirname, '..', '..', 'extension', 'runner.js'), 'utf8'), rhtml = require('fs').readFileSync(path.join(__dirname, '..', '..', 'extension', 'runner.html'), 'utf8');
+  ok(/fcTestFirst/.test(rjs) && /btTold\(id\)/.test(rjs) && /btDone:/.test(rjs) && /pp-bigtest-core\.js/.test(rhtml), 'Picks 5 and 6: the search tab waits for a test that goes first and sends the done notice');
+  // 4: a stopped test offers Carry on when its folder is remembered
+  const cr = await page.evaluate(async () => {
+    const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btstopped'; t.state = 'preparing'; t.frames.forEach((f, i) => { if (i > 100) delete f.job; });
+    await PP_BIGTEST.put(t);
+    await RS_DB.put('handles', 'bt:btstopped', { kind: 'directory', name: 'Red carpet' });
+    BT.open = 'btstopped'; location.hash = 'bigtest?id=btstopped'; await new Promise(r => setTimeout(r, 1200));
+    const o = { carry: !!document.querySelector('#btCarry'), txt: (document.querySelector('#btRun') || {}).textContent || '' };
+    await PP_BIGTEST.drop('btstopped');
+    return o;
+  });
+  ok(cr.carry && /stopped at photo/.test(cr.txt) && /remembered/.test(cr.txt), 'Pick 4: a stopped test carries on with one click (the folder is remembered)');
+  // 7 and 3: the list ticks tests for one combined report
+  const cb = await page.evaluate(async () => {
+    const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btcheck2'; t.name = 'Premiere test B'; t.hide = false; await PP_BIGTEST.put(t);
+    BT.open = ''; location.hash = 'bigtest'; await new Promise(r => setTimeout(r, 1500));
+    const boxes = document.querySelectorAll('#btList input.btsel').length;
+    BT.sel = new Set(['btcheck', 'btcheck2']); render(true); await new Promise(r => setTimeout(r, 900));
+    const enabled = !document.querySelector('#btAll').disabled;
+    location.hash = 'bigtest?all=btcheck,btcheck2'; await new Promise(r => setTimeout(r, 1500));
+    const o = { boxes, enabled, rows: document.querySelectorAll('#btAllTab tbody tr').length, verdict: (document.querySelector('#btVerdict') || {}).textContent || '', tot: (document.querySelector('#btAllTab tr.tot') || {}).textContent || '' };
+    await PP_BIGTEST.drop('btcheck2'); BT.sel = new Set();
+    return o;
+  });
+  console.log(JSON.stringify(cb));
+  ok(cb.boxes === 2 && cb.enabled && cb.rows === 3 && /Across 2 tests, Smart caught 4 of 6 pages/.test(cb.verdict) && /All both/.test(cb.tot), 'Pick 7: tick tests and get one combined report with totals');
+  await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'bigtest-combined.png'), fullPage: true }).catch(() => {});
   // the list and the Tools card
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
   ok(await page.isVisible('#btTool a[href="#bigtest"]'), 'Tools shows a Big shoots test card');
