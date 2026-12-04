@@ -555,8 +555,9 @@ async function onCaptcha(t) {
   PP_STATS.add('eng.' + t.engine + '.robot');
   // The speed ladder (Keep searching) steps down after any robot check on this site.
   try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; ra[t.engine] = Date.now(); await api.storage.local.set({ fcRobotAt: ra }); } catch (e) { /* only for the ladder */ }
-  if (job.auto) {
-    // Nobody is watching: that site rests and the others carry on.
+  if (job.auto || job.bigTest) {
+    // Nobody is watching: that site rests and the others carry on. A Big shoots test runs
+    // unwatched too: its skipped photos are searched again with that site after the rest.
     // 4.127 (Ben, 2026-12-03): his own Lens searches still worked a few minutes after a robot
     // check, so the first rest is 30 minutes, then the next photo is the test. Another robot
     // check the same day rests longer each time: 1 h, 2 h, 4 h. Never tries to get past one.
@@ -651,7 +652,7 @@ function rememberRestRetry(engine) {
   api.storage.local.get('fcRestRetry').then(st => {
     const list = (st.fcRestRetry || []).filter(r => !(r.job === job.id && r.engine === engine));
     list.push({ job: job.id, engine, at: Date.now() });
-    return api.storage.local.set({ fcRestRetry: list.slice(-20) });
+    return api.storage.local.set({ fcRestRetry: list.slice(-60) });   // a Big shoots test can have 60 searches
   }).catch(() => {});
 }
 function giveUp(engine) {

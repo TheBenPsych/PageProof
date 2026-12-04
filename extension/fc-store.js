@@ -2067,6 +2067,13 @@ const FC = (() => {
   const EDIT_NAME = /[-_ ](?:edit|edited|final|retouch(?:ed)?)(?:[-_ ]?\d+)?\.jpe?g$/i;
   // What the photographer did to a photo, from the start of its file (EXIF, XMP and IPTC):
   // { app, cap, rate, w, h, model }. Missing parts are left out.
+  // "2026:11:22 14:03:11" -> milliseconds (camera clock, read as local time); 0 when unreadable.
+  function exifTime(x) {
+    const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(String(x || ''));
+    if (!m || +m[1] < 1990) return 0;
+    const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+    return isNaN(d) ? 0 : d;
+  }
   function fileInfo(buf) {
     const out = {};
     try {
@@ -2091,8 +2098,10 @@ const FC = (() => {
             else if (tag === 0x010E) { const d = ascii(e); if (d && d.length > 3 && !/^(OLYMPUS DIGITAL CAMERA|SONY DSC|DCIM|default|untitled)/i.test(d)) out.cap = 1; }
             else if (tag === 0x4746) { const r = u16(e + 8); if (r > 0 && r <= 5) out.rate = r; }
             else if (tag === 0x8769) exif = t + u32(e + 8);
+            else if (tag === 0x0132 && !out.at) out.at = exifTime(ascii(e));
           });
-          if (exif) ifd(exif, (tag, e) => { if (tag === 0xA002) out.w = num(e); else if (tag === 0xA003) out.h = num(e); });
+          // 2026-12-04: the second the camera took it (DateTimeOriginal), for look-alike sets by moment.
+          if (exif) ifd(exif, (tag, e) => { if (tag === 0xA002) out.w = num(e); else if (tag === 0xA003) out.h = num(e); else if (tag === 0x9003) { const a = exifTime(ascii(e)); if (a) out.at = a; } });
         }
         o += 2 + len;
       }
@@ -2173,7 +2182,38 @@ const FC = (() => {
     }
     return out;
   }
-  function sortShoot(ps, bigFrom, wl, wr, leads = 1) {
+  // Look-alike sets (2026-12-04, Ben's speed pick 1). In name (shooting) order, a frame joins the set
+  // of the frame before when it looks almost the same as that frame AND not too far from the set's
+  // first frame. strict: the 4.125 rule (Ben's 750-photo test made 511 sets, mostly 1 or 2 frames).
+  // moment (default): looser looks, and frames the camera took within a minute of the one before
+  // (when the file says when) join while they still look like the set. loose: looser still, 2 minutes.
+  // A set never grows past 40 frames.
+  // (Bits of 64 that may differ; ALIKE below is 14.)
+  const SET_MODES = { strict: { last: 14, first: 20, secs: 0 }, moment: { last: 18, first: 26, secs: 60, near: 22 }, loose: { last: 22, first: 30, secs: 120, near: 26 } };
+  const SET_MAX = 40;
+  function groupSets(order, mode = 'moment') {
+    const R = SET_MODES[mode] || SET_MODES.moment, sets = [];
+    let cur = null;
+    for (const p of order) {
+      let ok = false;
+      if (cur && p.look && cur.last.look && cur.ps.length < SET_MAX) {
+        const dl = hamming(p.look, cur.last.look), df = hamming(p.look, cur.first.look);
+        const at = p.info && p.info.at, bt = cur.last.info && cur.last.info.at;
+        const soon = R.secs && at && bt && Math.abs(at - bt) <= R.secs * 1000;
+        ok = (dl <= R.last && df <= R.first) || (soon && dl <= R.near && df <= R.first + 4);
+      }
+      if (ok) { cur.ps.push(p); cur.last = p; } else { cur = p.look ? { ps: [p], first: p, last: p } : null; sets.push(cur ? cur : { ps: [p] }); }
+    }
+    return sets;
+  }
+  // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest frame that
+  // isn't blurry, then the middle frame.
+  function pickLead(ps) {
+    const mid = ps[ps.length >> 1];
+    return ps.find(p => p.leadHand) || ps.find(p => p.copies > 0) || ps.find(p => likelyOf(p).length) ||
+      ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
+  }
+  function sortShoot(ps, bigFrom, wl, wr, leads = 1, setMode = 'moment') {
     const big = ps.length >= bigFrom;
     // Signs that only mean something when few frames of the shoot have them.
     const few = f => { const c = ps.filter(f).length; return c > 0 && c < ps.length / 2; };
@@ -2204,17 +2244,9 @@ const FC = (() => {
       // Look-alike sets: in name (shooting) order, a frame joins the set when it looks almost
       // the same as the frame before AND not too far from the set's first frame.
       const order = ps.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
-      let cur = null;
-      for (const p of order) {
-        const ok = cur && p.look && cur.last.look && hamming(p.look, cur.last.look) <= ALIKE && hamming(p.look, cur.first.look) <= ALIKE + 6;
-        if (ok) { cur.ps.push(p); cur.last = p; } else { cur = p.look ? { ps: [p], first: p, last: p } : null; sets.push(cur ? cur : { ps: [p] }); }
-      }
+      sets.push(...groupSets(order, setMode));
       for (const s of sets) {
-        // The lead: a frame you picked, a frame with copies, a likely frame, then the sharpest
-        // frame that isn't blurry, then the middle frame.
-        const mid = s.ps[s.ps.length >> 1];
-        const lead = s.ps.find(p => p.leadHand) || s.ps.find(p => p.copies > 0) || s.ps.find(p => likelyOf(p).length) ||
-          s.ps.filter(p => !p.soft && p.sharp > 0).sort((a, b) => b.sharp - a.sharp)[0] || mid;
+        const lead = pickLead(s.ps);
         const more = leads > 1 ? new Set(pickLeads(s.ps, lead, leads).slice(1)) : null;
         for (const p of s.ps) { p.bigSet = lead.id; if (p === lead) p.setN = s.ps.length; else delete p.setN; if (more && more.has(p.id)) p.lead2 = 1; else delete p.lead2; }
       }
@@ -2233,9 +2265,10 @@ const FC = (() => {
     const put = [], summary = [];
     const sig = p => JSON.stringify([p.bigSet || '', p.setN || 0, p.likelyWhy || [], p.soft || 0, p.restWord || '', p.lead2 || 0]);
     const nLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1;
+    const setMode = SET_MODES[k.bigSets] ? k.bigSets : 'moment';
     for (const [key, ps] of shoots) {
       const before = new Map(ps.map(p => [p.id, sig(p)]));
-      const { big, sets } = sortShoot(ps, bigFrom, wl, wr, nLeads);
+      const { big, sets } = sortShoot(ps, bigFrom, wl, wr, nLeads, setMode);
       if (big) {
         let leads = 0, likely = 0, rest = 0;
         const cl = clients.get(ps[0].client);
@@ -2246,7 +2279,7 @@ const FC = (() => {
     }
     if (put.length) { await DB.putMany('photos', put); queueDirty(); }
     summary.sort((a, b) => b.rest - a.rest);
-    const v = { at: Date.now(), bigFrom, bigLeads: nLeads, shoots: summary, rest: summary.reduce((a, s) => a + s.rest, 0), leads: summary.reduce((a, s) => a + s.leads, 0), likely: summary.reduce((a, s) => a + s.likely, 0) };
+    const v = { at: Date.now(), bigFrom, bigLeads: nLeads, bigSets: setMode, shoots: summary, rest: summary.reduce((a, s) => a + s.rest, 0), leads: summary.reduce((a, s) => a + s.leads, 0), likely: summary.reduce((a, s) => a + s.likely, 0) };
     await meta.set('bigShoots', v);
     if (put.length) touch('photos');
     perf('sortShoots', Date.now() - t0, photos.length);
@@ -4218,7 +4251,7 @@ const FC = (() => {
     }
   }
 
-  return { sortShoot, pickLeads, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
+  return { sortShoot, pickLeads, groupSets, pickLead, SET_MODES, exifTime, previewRead, previewCanvas, bigWords, ALIKE, hamming, fileInfo, previewQuality, resting, likelyOf, sortShoots, setBig, wakeShoot, setBigMode, shootName, BIG_WORDS_LIKELY, BIG_WORDS_REST, INFO_V, CAMERA_NAME, stampReport, SELL_KINDS, sellsAdd, sellsRemove, lookOfBitmap, exifPreview, previewLook, plainLook, libTodo, libStep, libLooks, libMatch, LIB_CLOSE, shootKey, shootFirst, SHOOT_LOOK, pauseEnd, pauseFor, resume, pauseMore, pauseCheck, pauseWords, PAUSE_CHOICES, skipForNow, laterIds, skipTakeOff, skipPutBack, rawOnce, claimed, claimReset, SET_ASIDE, DB, meta, open, touch, pics, dropDotMatches, dropLibGuesses, foldFrames, foldFramesOnce, rumbleToSocial, checkerRemove, pageKey, mergeSamePages, cleanAddresses, cleanLink, markCaptured, kept, pages, keepOriginal, keepSoon, pruneKept, thumbOf, setThumb, movePics, skipped, retrySkipped, readPhoto, camDate, SKIP_LABEL, SKIP_WHY, engines, engineResults, brokenEngines, retryEngine, restWords, textResting, restText, textRestWords, owedCounts, owedNext, oweUpdate, ENGINE_NAME, perf, timed, countNew, popNums, siteFinds, driveStateSoft, allowLog, keep, setKeep, inHours, quietOK, PACE, drive, setDrive, driveState, allowDrive, pickRoot, keepsPicks, pickExtra, rootHandle, extraHandles, fileFor, tidyClient,
     storedLike,
     regIn, regDateIn, regDateMaybe, withoutRegDate, regsAlong, regFor, setReg, setRegDate, scan, quickClients, clientFolders, joinYearClients, YEAR_ONLY, dirAt, subfolders, folderInfo, picked, unpicked, forced, setPicked, pickInside, SCAN, applyPendingFlags, missingPicks, unreadFolders, movedNote, followMoves, watchFolders, newFolders, newFoldersSeen, goalPlan, workMinutes, exifDate, heatShoot, coolShoot, burstSibling, wakeBurst, lookHash, findDoubles, doublesOf, plan, next, buildQueue, queueDirty, resetQueue, coverage, coverageSoft, allCopiesSoft,
     photoForPic, ingest, rescue, searchedNothing, copiesOf, allCopies, answer, licenseSite, approveSite, approveAccount, acctApproved, setAcct, hiddenCopy, newShown, setClientOf, setFlag, setStopped, setClients, logWeek, week, weekKey, firstNotes, searchedOnce, dayLog, speed, ladder, LADDER, alikeFrames, mixYears, mixLine,

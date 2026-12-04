@@ -35,9 +35,10 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const photosBefore = (await FC.DB.all('photos')).length;
     await btRun(t, handles);
     const ts = await PP_BIGTEST.get('btcheck');
-    const planned = { state: ts.state, jobs: ts.jobs[1].length + ts.jobs[2].length, opened: opened.length };
+    const planned = { state: ts.state, jobs: ts.jobs[1].length + ts.jobs[2].length, held: (ts.held || []).length, opened: opened.length, ready: ts.frames.filter(f => f.job).length };
+    window.__handles = handles; window.__opened = opened;
     render(true); await new Promise(r => setTimeout(r, 900));
-    planned.card = !!document.querySelector('#btPlan [data-act="btgo"]') && document.querySelectorAll('#btPlan input[name="btMode"]').length === 2;
+    planned.card = !!document.querySelector('#btPlan [data-act="btgo"]') && document.querySelectorAll('#btPlan input[name="btMode"]').length === 3 && !!document.querySelector('#btPlan #btFrom') && /done about/.test(document.querySelector('#btPlan').textContent);
     planned.plan = await PP_BIGTEST.plan(ts);
     window.__planned = planned;
     ts.mode = 'full'; ts.auto = 1;
@@ -51,7 +52,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify(r));
   const planned = await page.evaluate(() => window.__planned);
   console.log(JSON.stringify(planned));
-  ok(planned.state === 'sorted' && planned.jobs === 0 && planned.opened === 0 && planned.card, 'After sorting, the plan waits for Start: nothing searched yet');
+  ok(planned.state === 'sorted' && planned.opened === 0 && planned.card, 'After sorting, the plan waits for Start: nothing searched yet');
+  ok(planned.jobs > 0 && planned.held === planned.jobs && planned.ready === 150, 'Speed pick 5: the photos got ready behind the plan, their searches held until Start (' + JSON.stringify({ jobs: planned.jobs, held: planned.held, ready: planned.ready }) + ')');
   ok(planned.plan.photos === 150 && planned.plan.smart + planned.plan.other === 150 && planned.plan.sample === Math.ceil(planned.plan.other / 5), 'The plan counts Smart searches, other frames and the 1-in-5 sample');
   ok(r.state === 'running' && r.sort && r.sort.big === 1 || r.sort.big === 2, 'The folder is read and sorted the Smart way (' + JSON.stringify(r.sort) + ')');
   ok(r.leads >= 4 && r.leads <= 12, 'Look-alike sets get one lead frame each (' + r.leads + ' leads)');
@@ -115,7 +117,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify(wi));
   ok(wi.same && wi.w3.searches > wi.w1.searches && wi.w3.caught >= wi.w1.caught, 'Pick 14: replaying with 1 lead gives the test\'s own numbers; 3 leads searches more');
   await page.click('#btWhat button[data-v="3"]'); await page.waitForTimeout(900);
-  ok(/With 3 leads per set/.test(await page.textContent('#btWhatV')) && await page.isVisible('#btWhat [data-act="btuse"]'), 'Pick 14: the what-if switch updates the numbers and offers to use the setting');
+  ok(/with 3 leads per set/.test(await page.textContent('#btWhatV')) && await page.isVisible('#btWhat [data-act="btuse"]'), 'Pick 14: the what-if switch updates the numbers and offers to use the setting');
   const pl = await page.evaluate(async () => {
     const fr = Array.from({ length: 9 }, (_, i) => ({ id: 'f' + i, name: 'IMG_' + (100 + i) + '.jpg', sharp: i === 7 ? 50 : 10 }));
     const ids = FC.pickLeads(fr, fr[1], 3);
@@ -186,6 +188,68 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify(cb));
   ok(cb.boxes === 2 && cb.enabled && cb.rows === 3 && /Across 2 tests, Smart caught 4 of 6 pages/.test(cb.verdict) && /All both/.test(cb.tot), 'Pick 7: tick tests and get one combined report with totals');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'bigtest-combined.png'), fullPage: true }).catch(() => {});
+  // ---- 2026-12-04 speed picks (Ben: tests took longer than his work day)
+  const sp = await page.evaluate(async () => {
+    const o = {};
+    // 4: finish times count only work hours
+    const H = { from: 9, to: 18, wk: true };
+    const mon5pm = new Date(2026, 11, 7, 17, 0).getTime();                 // a Monday
+    const d1 = btFinish(3 * 3600000, H, mon5pm), d2 = btFinish(30 * 60000, H, mon5pm);
+    const fri5pm = new Date(2026, 11, 11, 17, 0).getTime(), d3 = btFinish(2 * 3600000, H, fri5pm);
+    o.work = [d1.getDay(), d1.getHours(), d2.getDay(), d2.getHours(), d2.getMinutes(), d3.getDay(), d3.getHours()];
+    // 3: 1 in 10 needs half as many of the other frames as 1 in 5
+    const t = await PP_BIGTEST.get('btcheck');
+    const other = t.frames.filter(f => !f.bad && f.ph !== 1).length, smart = t.frames.filter(f => !f.bad && f.ph === 1).length;
+    const fresh = { ...JSON.parse(JSON.stringify(t)), sampled: 0 };
+    fresh.frames.forEach(f => { if (f.ph === 3) f.ph = 2; });
+    o.n10 = PP_BIGTEST.needs(fresh, { mode: 'quick', rate: 10 }).length - smart; o.n5 = PP_BIGTEST.needs(fresh, { mode: 'quick', rate: 5 }).length - smart; o.other = other;
+    const five = new Set(PP_BIGTEST.needs(fresh, { mode: 'quick', rate: 5 }).map(f => f.id));
+    o.prefix = PP_BIGTEST.needs(fresh, { mode: 'quick', rate: 10 }).every(f => five.has(f.id));
+    // 5 + 3: a new small test gets ready behind the plan; Start with 1 in 10 drops the extra photos and queues at once
+    const all = window.__handles, hs = new Map([...all].filter(([k]) => /DSC_40[0-5]\d/.test(k)));
+    const q = { id: 'btq10', name: 'Speed test', folder: 'x', created: new Date().toISOString(), state: 'reading', hide: false, mode: 'quick',
+      frames: [...hs.keys()].map(rel => ({ id: rel, name: rel.split('/').pop(), folder: '' })), jobs: { 1: [], 2: [] } };
+    await PP_BIGTEST.put(q);
+    const before = window.__opened.length;
+    await btRun(q, hs);
+    const q1 = await PP_BIGTEST.get('btq10');
+    o.heldBefore = { state: q1.state, opened: window.__opened.length - before, held: q1.held.length };
+    Object.assign(q1, { mode: 'quick', rate: 10 }); await PP_BIGTEST.release(q1);
+    const q2 = await PP_BIGTEST.get('btq10');
+    const js = await Promise.all([...q2.jobs[1], ...q2.jobs[2]].map(id => RS_DB.get('jobs', id)));
+    const n = js.reduce((a, j) => a + j.pics.length, 0), s1 = q2.frames.filter(f => !f.bad && f.ph === 1).length, oth = q2.frames.filter(f => !f.bad && f.ph !== 1).length;
+    o.started = { state: q2.state, opened: window.__opened.length - before, jobs: js.length, n, want: s1 + Math.ceil(oth / 10), ph3NoJob: q2.frames.filter(f => f.ph === 3).every(f => !f.job), ji: js.every(j => j.pics.every((p, i) => p.i === i)) };
+    await PP_BIGTEST.stopJobs(q2).catch(() => {}); await PP_BIGTEST.drop('btq10');
+    // 6: test searches run at the quick pace, normal after a robot check today
+    await chrome.storage.local.set({ fcRobotAt: {} });
+    o.pace = js[0] && js[0].speed;
+    // 1: sets by moment are the default and give fewer sets than strict
+    const r = await PP_BIGTEST.report(t);
+    const ws = PP_BIGTEST.whatIf(t, r, 1, 'strict'), wm = PP_BIGTEST.whatIf(t, r, 1, 'moment'), wl = PP_BIGTEST.whatIf(t, r, 1, 'loose');
+    o.sets = [ws.sets, wm.sets, wl.sets]; o.setMode = t.sort.setMode; o.searches = [ws.searches, wm.searches, wl.searches];
+    // 7: the Smart side's answer comes first
+    const half = { ...r, finished: false, ph1: 10, n1: 10, ph2: 100, n2: 40 };
+    o.head = PP_BIGTEST.headline(half);
+    // 4: an overnight pause shows on the running card
+    const pr = await PP_BIGTEST.progress(t);
+    o.gapType = pr.gap === null || typeof pr.gap === 'object';
+    return o;
+  });
+  console.log(JSON.stringify(sp));
+  ok(JSON.stringify(sp.work) === JSON.stringify([2, 11, 1, 17, 30, 1, 10]), 'Speed pick 4: finish times count only work hours (Mon 5 PM + 3 h = Tue 11 AM; Fri 5 PM + 2 h = Mon 10 AM)');
+  ok(sp.n10 === Math.ceil(sp.other / 10) && sp.n5 === Math.ceil(sp.other / 5) && sp.prefix, 'Speed pick 3: 1 in 10 needs half the other frames, and they are the first half of the 1 in 5');
+  ok(sp.heldBefore.state === 'sorted' && sp.heldBefore.opened === 0 && sp.heldBefore.held > 0, 'Speed pick 5: a new test gets its photos ready behind the plan without searching (' + JSON.stringify(sp.heldBefore) + ')');
+  ok(sp.started.state === 'running' && sp.started.opened === sp.started.jobs && sp.started.n === sp.started.want && sp.started.ph3NoJob && sp.started.ji, 'Speed picks 3 and 5: Start with 1 in 10 drops the extra photos and queues every search at once (' + JSON.stringify(sp.started) + ')');
+  ok(sp.pace === 'quick', 'Speed pick 6: test searches run at the quick pace');
+  ok(sp.setMode === 'moment' && sp.sets[0] >= sp.sets[1] && sp.sets[1] >= sp.sets[2] && sp.searches[0] >= sp.searches[2], 'Speed pick 1: look-alike sets by moment are the default; strict gives more sets, loose fewer (' + JSON.stringify(sp.sets) + ')');
+  ok(/^Smart side done/.test(sp.head) && /full verdict comes/.test(sp.head), 'Speed pick 7: Smart\'s answer comes before the other side is done');
+  ok(sp.gapType, 'Speed pick 4: progress reports the latest long pause');
+  await page.evaluate(() => { BT.open = 'btcheck'; location.hash = 'bigtest?id=btcheck'; }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { BT.whatSets.btcheck = 'loose'; BT.what.btcheck = 1; render(true); }); await page.waitForTimeout(900);
+  ok(/Loose sets/.test(await page.textContent('#btWhatV').catch(() => '')) && await page.isVisible('#btWhat [data-act="btwsets"][data-v="moment"]'), 'Speed pick 1: the what-if replays strict, by moment or loose sets');
+  const us = await page.evaluate(async () => { await ACTS.btuse('1:loose'); const k = await FC.keep(); await ACTS.btuse('1:moment'); return k.bigSets; });
+  ok(us === 'loose', 'Speed pick 1: "Use these settings" changes how real big shoots are grouped');
+  await page.evaluate(() => { BT.whatSets = {}; BT.what = {}; render(true); }); await page.waitForTimeout(600);
   // 2026-12-04 Ben: moving between pages was very slow during step 1 (every progress tick redrew the open page)
   const pt = await page.evaluate(async () => {
     const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btbusy'; t.state = 'reading'; t.sorted = 0; await PP_BIGTEST.put(t);
