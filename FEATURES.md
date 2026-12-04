@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.132.3** (4 Dec 2026).
+Last updated: version **4.132.4** (4 Dec 2026).
 
 ---
 
@@ -667,3 +667,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.132.1 | 4 Dec | Fix: Clearer too-long folder and new folder notices |
 | 4.132.2 | 4 Dec | Fix: Weekly spot check counts right and finishes |
 | 4.132.3 | 4 Dec | Fix: Breaking News robot checks no longer finish the day |
+| 4.132.4 | 4 Dec | Fix: Big shoots test: All tests link fixed, no redraws while reading |
