@@ -16,14 +16,14 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const D = new Date(), pad = n => String(n).padStart(2, '0');
   const ago = n => { const d = new Date(D.getFullYear(), D.getMonth(), D.getDate() - n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const Y = ago(1), OLD = ago(3);
-  let base = '', robot = true;
+  let base = '', robot = 1e9;
   const qs = [];
   const srv = http.createServer((q, r) => {
     const send = (type, body) => { r.writeHead(200, { 'content-type': type }); r.end(body); };
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/search') {
       const qq = u.searchParams.get('q'); qs.push(qq);
-      if (robot && /Fay Six/.test(qq)) return send('text/html', '<html><body>Our systems have detected unusual traffic from your computer network.</body></html>');
+      if (robot > 0 && /Fay Six/.test(qq) && robot--) return send('text/html', '<html><body>Our systems have detected unusual traffic from your computer network.</body></html>');
       return send('text/html', `<html><body><div id="search"><a href="${base}/a/story/"><h3>story</h3></a></div></body></html>`);
     }
     if (u.pathname === '/a/story/') return send('text/html', `<html><head><title>Story</title><meta property="article:published_time" content="${Y}T09:30:00-05:00"></head><body><h1>Story</h1><figure><img src="${base}/img/p.jpg"><figcaption>Wire photo</figcaption></figure></body></html>`);
@@ -66,17 +66,37 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const ui = await page.evaluate(() => { const t = document.body.innerText; return { part: /partly searched/.test(t), notYet: /2 clients are not searched yet/.test(t), row: (t.match(/Not searched yet: Google was resting/g) || []).length, done7: !!document.querySelector('.bnday.now.ok') }; });
   ok(ui.part && ui.notYet && ui.row === 2 && !ui.done7, 'the day card says partly searched, 2 clients not searched yet, their rows say so, the 7-day box is not green: ' + JSON.stringify(ui));
 
-  // ---- after the rest: only the 2 clients still to do are searched, then the day is done
-  robot = false;
+  const btn = await page.evaluate(() => !!document.querySelector('[data-act="bntry"]'));
+  ok(btn, 'while Google rests, the day card has a Try anyway button');
+
+  // ---- Try anyway (Ben, 2026-12-04): searches while Google rests; a robot check opens in a tab
+  // in front of you, and once Google shows results there the search carries on. Only the 2
+  // clients still to do are searched.
+  robot = 1;
   const c = await page.evaluate(async Y => {
-    await chrome.storage.local.set({ fcRest: {}, fcTextRest: {} });
     const d0 = await PP_NEWS.getDay(Y); d0.entered = { 'Bo Two|none': 1 }; await PP_NEWS.putDay(d0);
-    await PP_NEWS.runDay(Y, { by: 'auto' });
+    const before = await FC.textResting('google');
+    let shown = 0; const o = chrome.tabs.create; chrome.tabs.create = function (x) { if (x && x.active) shown++; return o.apply(this, arguments); };
+    const r = await PP_NEWS.runDay(Y, { by: 'you', force: true });
+    chrome.tabs.create = o;
     const d = await PP_NEWS.getDay(Y), rows = PP_NEWS.rowsOf(d, await PP_NEWS.clients());
-    return { done: PP_NEWS.dayDone(d), rows: rows.length, tries: d.gTries, kept: !!d.entered['Bo Two|none'], clients: Object.keys(d.clients).length };
+    return { before: !!before, after: await FC.textResting('google'), shown, robot: !!r.robot, done: PP_NEWS.dayDone(d), rows: rows.length, tries: d.gTries, kept: !!d.entered['Bo Two|none'], clients: Object.keys(d.clients).length };
   }, Y);
-  ok(qs.length === 4 && qs.slice(2).sort().join('|') === '"Cy Three" site:other-paper.example|"Fay Six" site:bay-news.example', 'the next run searches only the clients still to do: ' + JSON.stringify(qs.slice(2)));
+  ok(c.before && c.shown === 1 && !c.robot && !c.after, 'Try anyway searched though Google rested, showed the robot check in a tab, and the rest ended once it was answered: ' + JSON.stringify(c));
+  ok(qs.length === 5 && qs.slice(2).filter(x => /Fay Six/.test(x)).length === 2 && qs.slice(2).some(x => /Cy Three/.test(x)), 'only the clients still to do were searched (Fay twice: the hidden try and the tab you answered): ' + JSON.stringify(qs.slice(2)));
   ok(c.done && c.rows === 6 && c.tries === 0 && c.kept && c.clients === 6, 'then the day is done with all 6 rows, and Entered marks are kept: ' + JSON.stringify(c));
+
+  // ---- Try anyway, and you close the robot tab: it stops as before, nothing marked searched
+  robot = 1e9;
+  const e = await page.evaluate(async Y => {
+    await PP_NEWS.putDay({ day: Y, done: false, gV: 1, clients: { 'Fay Six': { sites: ['bay-news.example'], arts: [], google: 0, gMiss: ['bay-news.example'] } }, left: [], entered: {} });
+    const o = chrome.tabs.create; chrome.tabs.create = async function (x) { const t = await o.apply(this, arguments); if (x && x.active) setTimeout(() => chrome.tabs.remove(t.id), 800); return t; };
+    const r = await PP_NEWS.runDay(Y, { by: 'you', force: true });
+    chrome.tabs.create = o;
+    const d = await PP_NEWS.getDay(Y);
+    return { robot: !!r.robot, wait: PP_NEWS.pendingOf(d), rest: !!(await FC.textResting('google')), fayRow: PP_NEWS.rowsOf(d, []).some(x => x.client === 'Fay Six') };
+  }, Y);
+  ok(e.robot && e.wait.includes('Fay Six') && e.rest && !e.fayRow, 'closing the robot tab stops it: the client stays not searched and Google rests again: ' + JSON.stringify(e));
 
   // ---- a day saved before this fix (done after 3 robot checks): read the safe way
   const L = await page.evaluate(async OLD => {

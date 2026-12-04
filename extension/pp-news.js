@@ -222,18 +222,44 @@ const PP_NEWS = (() => {
     const qs = cls.map(c => '"' + (c.q || searchName(c.name)) + '"');
     return (qs.length > 1 ? '(' + qs.join(' OR ') + ')' : qs[0]) + ' site:' + site;
   };
-  async function googleDay(cl, site, day) {
+  // Try anyway (Ben, 2026-12-04): "Allow pushing past a cool down to try." With o.force the search
+  // goes ahead while Google rests. If Google shows "are you a robot?", that page opens in a normal
+  // tab in front of you to answer yourself (PageProof never answers it), and the search carries on
+  // once Google shows results there. Closing the tab, or 5 minutes without an answer, stops it as before.
+  const ASK_MS = 5 * 60000;
+  async function askPerson(u, o) {
+    let tab = null;
+    try {
+      tab = await api.tabs.create({ url: u, active: true });
+      if (o.onAsk) o.onAsk(true);
+      stat('bn.google.ask');
+      const end = Date.now() + (globalThis.PP_NEWS_ASK_MS || ASK_MS);
+      while (Date.now() < end) {
+        await new Promise(r => setTimeout(r, globalThis.PP_NEWS_URL ? 500 : 3000));
+        try { await api.tabs.get(tab.id); } catch (e) { tab = null; return null; }      // closed: you said no
+        let res = null;
+        try { const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] }), 20000); res = r && r.result; } catch (e) { res = null; }
+        if (res && !res.robot) { stat('bn.google.answered'); return res; }
+      }
+      return null;
+    } finally {
+      if (o.onAsk) o.onAsk(false);
+      if (tab) api.tabs.remove(tab.id).catch(() => {});
+    }
+  }
+  async function googleDay(cl, site, day, o = {}) {
     const cls = Array.isArray(cl) ? cl : [cl];
     if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.openQuiet || !api.scripting) return { why: 'no tabs here', links: [] };
-    if (await FC.textResting('google')) return { resting: true, links: [] };
+    if (!o.force && await FC.textResting('google')) return { resting: true, links: [] };
     const links = [];
     for (let p = 0; p < GOOGLE_PAGES; p++) {
       let tab, res = null;
+      const u = googleUrl(queryOf(cls, site), day, p * 10);
       // 4.127 (Ben, 2026-12-03): a calm pace for Google text searches, like a person: 20 to 40
       // seconds between pages (was 1 second). Google asked "are you a robot?" after 2 quick ones.
       await textGap();
       try {
-        tab = await PP_SOCIAL.openQuiet(googleUrl(queryOf(cls, site), day, p * 10));
+        tab = await PP_SOCIAL.openQuiet(u);
         await new Promise(r => setTimeout(r, 1200));
         // A time limit (bug check 2026-12-02): a results tab that never answers no longer holds the whole morning search.
         const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: PP_WATCH.readResultsInTab, args: ['google'] }), 90000);
@@ -241,6 +267,16 @@ const PP_NEWS = (() => {
       } catch (e) { res = null; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
       stat('bn.google');
       if (!res) return { why: 'Google could not be read', asked: true, links };
+      if (res.robot && o.force) {
+        const got = await askPerson(u, o);
+        if (got) {
+          // You answered it: Google's text-search rest is over (the count of robot checks today stays).
+          const st = await api.storage.local.get('fcTextRest').catch(() => ({}));
+          const all = st.fcTextRest || {};
+          if (all.google) { all.google = { ...all.google, until: 0 }; await api.storage.local.set({ fcTextRest: all }).catch(() => {}); }
+          res = got;
+        }
+      }
       if (res.robot) {
         const until = await FC.restText('google', 'news'); stat('bn.google.robot'); stat('bn.google.robot.' + (res.how || 'page'));
         if (typeof PP_STATS !== 'undefined') { PP_STATS.pause('google', 'robot', { ms: until - Date.now(), job: 'news-text' }); if (PP_STATS.restLog) PP_STATS.restLog({ src: 'google', why: 'robot', where: 'news', how: res.how, path: res.path, top: res.top, text: true }); }
@@ -357,7 +393,7 @@ const PP_NEWS = (() => {
     if (finish) cls = cls.filter(cl => missOf(old0.clients[cl.name]).length || !old0.clients[cl.name]).map(cl => ({ ...cl, all: cl.sites, sites: old0.clients[cl.name] ? cl.sites.filter(x => missOf(old0.clients[cl.name]).includes(x)) : cl.sites })).filter(cl => cl.sites.length);
     // 4.133 (Ben, 2026-12-04): Google already resting (robot check) when the search starts: nothing
     // is searched and no try is used up. The day searches by itself 2 minutes after the rest ends.
-    const restUntil = cls.length ? await FC.textResting('google') : 0;
+    const restUntil = cls.length && !opts.force ? await FC.textResting('google') : 0;
     if (restUntil) {
       const at = restUntil + 2 * 60000;
       if (!opts.one) {
@@ -410,7 +446,7 @@ const PP_NEWS = (() => {
         if (await stopAsked(r)) break;
         if (robot) { gSkip = true; break; }
         r.now = 'Google: ' + queryOf(j.cls, j.site); await save();
-        const g = await googleDay(j.cls, j.site, day);
+        const g = await googleDay(j.cls, j.site, day, { force: !!opts.force, onAsk: on => { r.ask = on; r.now = on ? 'Google asked "are you a robot?". Answer it in the tab that opened; the search carries on after.' : r.now; save(); } });
         if (g.asked) asked = true;
         if (g.robot) robot = true;
         if (g.resting || g.robot || g.why) gSkip = true;
