@@ -186,6 +186,39 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   console.log(JSON.stringify(cb));
   ok(cb.boxes === 2 && cb.enabled && cb.rows === 3 && /Across 2 tests, Smart caught 4 of 6 pages/.test(cb.verdict) && /All both/.test(cb.tot), 'Pick 7: tick tests and get one combined report with totals');
   await page.screenshot({ path: path.join(__dirname, '..', '..', '..', 'bigtest-combined.png'), fullPage: true }).catch(() => {});
+  // 2026-12-04 Ben: moving between pages was very slow during step 1 (every progress tick redrew the open page)
+  const pt = await page.evaluate(async () => {
+    const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btbusy'; t.state = 'reading'; t.sorted = 0; await PP_BIGTEST.put(t);
+    Object.assign(BT, { busy: 'Step 1 of 2: reading each photo\'s small preview', busyId: 'btbusy', why: 'Quick.', n: 10, of: 3000, t0: 0, open: 'btbusy' });
+    location.hash = 'bigtest?id=btbusy'; await new Promise(r => setTimeout(r, 1200));
+    let n = 0; const real = window.render; window.render = (...a) => { n++; return real(...a); };
+    BT.n = 795; btPaint(); const onPage = n, txt = document.getElementById('btBusyTxt').textContent, bar = document.getElementById('btBusyBar').style.width;
+    window.render = real; BT.open = ''; location.hash = 'home'; await new Promise(r => setTimeout(r, 1200));
+    n = 0; window.render = (...a) => { n++; return real(...a); };
+    for (let i = 0; i < 5; i++) btPaint();
+    const away = n; window.render = real;
+    Object.assign(BT, { busy: '', busyId: '' }); await PP_BIGTEST.drop('btbusy');
+    return { onPage, txt, bar, away };
+  });
+  console.log(JSON.stringify(pt));
+  ok(pt.onPage === 0 && /795 of 3,000/.test(pt.txt) && pt.bar === '27%', 'Step 1 progress changes only the card on the test page (no full redraw)');
+  ok(pt.away === 0, 'While a test reads its folder, other pages are not redrawn by its progress');
+  // Ben: "All tests" did nothing while step 1 ran
+  await page.evaluate(async () => {
+    const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btbusy2'; t.state = 'reading'; t.sorted = 0; await PP_BIGTEST.put(t);
+    Object.assign(BT, { busy: 'Step 1 of 2: reading each photo\'s small preview', busyId: 'btbusy2', why: 'Quick.', n: 10, of: 3000, t0: 0 });
+    window.__tick = setInterval(() => { BT.n++; btPaint(); }, 100);
+    BT.open = 'btbusy2'; location.hash = 'bigtest?id=btbusy2';
+  });
+  await page.waitForTimeout(1200);
+  await page.click('.btback [data-act="btlist"]'); await page.waitForTimeout(1200);
+  const back = await page.evaluate(() => ({ hash: location.hash, start: !!document.querySelector('#btStart'), row: (document.querySelector('#btList [data-v="btbusy2"]') || {}).textContent || '' }));
+  await page.click('#btList a[data-v="btbusy2"]'); await page.waitForTimeout(1200);
+  const again = await page.evaluate(() => !!document.getElementById('btBusyTxt'));
+  await page.evaluate(async () => { clearInterval(window.__tick); Object.assign(BT, { busy: '', busyId: '', open: '' }); await PP_BIGTEST.drop('btbusy2'); location.hash = 'bigtest'; });
+  await page.waitForTimeout(800);
+  console.log(JSON.stringify(back));
+  ok(back.hash === '#bigtest' && back.start && /reading each photo/.test(back.row) && again, '"All tests" goes back to the list while step 1 runs, and the test opens again');
   // the list and the Tools card
   await page.goto(url('app.html#tools')); await page.waitForTimeout(1200);
   ok(await page.isVisible('#btTool a[href="#bigtest"]'), 'Tools shows a Big shoots test card');

@@ -176,7 +176,7 @@ V.bigtest = async () => {
     const st = btState(t);
     let body = '';
     if (BT.busyId === t.id) {
-      body = `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.folder, 36)}<div><b>${esc(BT.busy)}: ${BT.n.toLocaleString()} of ${BT.of.toLocaleString()}${(r => r ? ' · about ' + btMin((BT.of - BT.n) / r) + ' left' : '')(BT.t0 && BT.n - (BT.n0 || 0) >= 10 ? (BT.n - (BT.n0 || 0)) / (Date.now() - BT.t0) : 0)}</b><span>${esc(BT.why || '')} Keep this page open until step 2 is done; after that the searches run in the background.</span><div class="kbarline"><i style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
+      body = `<section class="card btrun" id="btRun" data-busy="${esc(t.id)}">${kSq(KC.blue, BTI.folder, 36)}<div><b id="btBusyTxt">${esc(btBusyLine())}</b><span id="btBusyWhy">${esc(BT.why || '')} You can use other pages meanwhile; keep PageProof open until step 2 is done. After that the searches run in the background.</span><div class="kbarline"><i id="btBusyBar" style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
     } else if (BT.line.includes(t.id)) {
       body = `<section class="card btrun" id="btRun">${kSq(KC.grey, BTI.list, 36)}<div><b>Waiting its turn to be read</b><span>Another test is reading its photos. This one starts by itself after it. Keep this page open.</span></div><button class="btn kbtn" data-act="btunline" data-v="${esc(t.id)}">Take it out of the line</button></section>`;
     } else if (st === 'sorted') {
@@ -220,19 +220,41 @@ V.bigtest.after = () => {
   const a = document.getElementById('btAuto'); if (a) a.addEventListener('change', () => { BT.auto = a.checked; });
 };
 
+function btGo(h) { if (location.hash.slice(1) === h) render(true); else location.hash = h; }
+// The busy line: "Step 1 of 2: …: 795 of 3,000 · about 1 min left"
+function btBusyLine() {
+  const r = BT.t0 && BT.n - (BT.n0 || 0) >= 10 ? (BT.n - (BT.n0 || 0)) / (Date.now() - BT.t0) : 0;
+  return BT.busy + ': ' + BT.n.toLocaleString() + ' of ' + BT.of.toLocaleString() + (r ? ' · about ' + btMin((BT.of - BT.n) / r) + ' left' : '');
+}
+// 2026-12-04 (Ben: "moving between pages is incredibly slow" during step 1): progress used to redraw
+// the whole page every 0.7 s, and that redraw was of whatever page was open (Copies found, Clients…).
+// Now only the test card's own text and bar change, and only while the test page is shown.
+// Other pages are left alone until you come back.
+function btPaint(full) {
+  if (state.shown !== 'bigtest') return;
+  const card = document.getElementById('btRun'), txt = document.getElementById('btBusyTxt'), bar = document.getElementById('btBusyBar'), why = document.getElementById('btBusyWhy');
+  if (!full && BT.busy && card && card.dataset.busy === BT.busyId && txt && bar) {
+    txt.textContent = btBusyLine(); bar.style.width = btPct(BT.n, BT.of) + '%';
+    if (why && !why.textContent.startsWith(BT.why)) return render(true);
+    return;
+  }
+  const row = !BT.open && BT.busyId && document.querySelector(`#btList [data-v="${CSS.escape(BT.busyId)}"] .kbarline i`);
+  if (!full && row) { row.style.width = btPct(BT.n, BT.of) + '%'; return; }
+  render(true);
+}
 // Step 1 (read previews and sort), then the plan; Start runs step 2 (get photos ready, queue searches).
 async function btRun(t, handles) {
   BT.stopAsk = false; BT.err = ''; BT.busyId = t.id;
   const stop = () => BT.stopAsk;
   try {
     if (!t.sorted) {
-      BT.busy = 'Step 1 of 2: reading each photo\'s small preview'; BT.why = 'Quick: about 64 KB per photo. This sorts the folder into look-alike sets, lead frames and likely frames.'; BT.n = 0; BT.of = t.frames.length; render(true);
+      BT.busy = 'Step 1 of 2: reading each photo\'s small preview'; BT.why = 'Quick: about 64 KB per photo. This sorts the folder into look-alike sets, lead frames and likely frames.'; BT.n = 0; BT.of = t.frames.length; btPaint(true);
       let last = 0;
       BT.t0 = Date.now(); BT.n0 = 0;
       await btPool(t.frames, BT_READ, async f => {
         if (BT.stopAsk) return;
         if (!f.read) { const h = handles.get(f.id); try { Object.assign(f, await PP_BIGTEST.readFrame(f.id, await h.getFile())); } catch (e) { f.bad = 1; } f.read = 1; }
-        BT.n++; if (Date.now() - last > 700) { last = Date.now(); render(true); }
+        BT.n++; if (Date.now() - last > 700) { last = Date.now(); btPaint(); }
       });
       if (BT.stopAsk) { await PP_BIGTEST.put(t); return; }
       t.sort = await PP_BIGTEST.sortFrames(t.frames); t.sorted = 1; t.state = 'sorted';
@@ -241,13 +263,13 @@ async function btRun(t, handles) {
     if (btState(t) === 'sorted' && !t.auto) return;          // the plan waits for Start (pick 2)
     t.state = 'preparing'; PP_BIGTEST.sample(t); await PP_BIGTEST.put(t);
     if (t.first) await PP_BIGTEST.setFirst(t.id, true);
-    BT.busy = 'Step 2 of 2: getting each photo ready to search'; BT.why = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad || f.ph === 3).length; BT.of = t.frames.length; BT.t0 = Date.now(); render(true);
+    BT.busy = 'Step 2 of 2: getting each photo ready to search'; BT.why = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad || f.ph === 3).length; BT.of = t.frames.length; BT.t0 = Date.now(); btPaint(true);
     let last = 0;
-    const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); render(true); } }, stop);
+    const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); btPaint(); } }, stop);
     if (ok) t.state = 'running';
     await PP_BIGTEST.put(t);
   } catch (e) { BT.err = String(e.message || e); await PP_BIGTEST.put(t).catch(() => {}); }
-  finally { BT.busy = ''; BT.busyId = ''; render(true); }
+  finally { BT.busy = ''; BT.busyId = ''; btPaint(true); }
 }
 // 3: tests line up. One test reads its folder at a time; their searches line up behind each other.
 function btQueue(t, handles) {
@@ -265,7 +287,7 @@ async function btPump() {
       if (t && BT.hmap[id]) await btRun(t, BT.hmap[id]);
       BT.line = BT.line.filter(x => x !== id);
     }
-  } finally { BT.pumping = false; render(true); }
+  } finally { BT.pumping = false; btPaint(true); }
 }
 async function btPickFolder() {
   try { return await window.showDirectoryPicker({ id: 'pageproof-bigtest', mode: 'read' }); }
@@ -348,8 +370,10 @@ Object.assign(ACTS, {
     toast('Test stopped. The report shows what was searched so far.'); render(true);
   },
   btfirst: async (v, el) => { await PP_BIGTEST.setFirst(BT.open, !!(el && el.checked)); toast(el && el.checked ? 'Keep searching waits until this test is done.' : 'Keep searching carries on beside the test.'); render(true); },
-  btopen: async v => { BT.open = v; BT.err = ''; },
-  btlist: async () => { BT.open = ''; BT.err = ''; },
+  // The links change the address too (Ben, 2026-12-04: "All tests" did nothing while a test ran:
+  // the page kept the test in its address, and nothing redrew).
+  btopen: async v => { BT.open = v; BT.err = ''; btGo('bigtest?id=' + encodeURIComponent(v)); },
+  btlist: async () => { BT.open = ''; BT.err = ''; btGo('bigtest'); },
   btsel: async (v, el) => { if (el && el.checked) BT.sel.add(v); else BT.sel.delete(v); render(true); },
   btall: async () => { if (BT.sel.size < 2) return; location.hash = 'bigtest?all=' + [...BT.sel].map(encodeURIComponent).join(','); },
   btdel: async v => { BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
