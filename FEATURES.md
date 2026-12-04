@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.133.0** (4 Dec 2026).
+Last updated: version **4.134.0** (4 Dec 2026).
 
 ---
 
@@ -408,6 +408,7 @@ Last updated: version **4.133.0** (4 Dec 2026).
 - **Evidence reports print cleanly.** US Letter at 300 dots per inch; a long report flows onto a follow-on page so no part (like the fingerprints) is ever dropped; tables are never split mid-row. (4.128.2)
 - **Clearer folder notices.** A too-long folder says how long its address is and which name is longest; a new folder shows its own name with its client ID. (4.132.1)
 - **Breaking News never guesses after a robot check.** Clients Google did not search get no No Image Found row and the day stays unfinished; fewer, calmer Google searches. (4.132.3)
+- **Try anyway.** Breaking News can search during a Google rest; a robot check opens for you to answer, then the search carries on. (4.134)
 
 ---
 
@@ -671,3 +672,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.132.3 | 4 Dec | Fix: Breaking News robot checks no longer finish the day |
 | 4.132.4 | 4 Dec | Fix: Big shoots test: All tests link fixed, no redraws while reading |
 | 4.133 | 4 Dec | Big shoots test: sets by moment, 1 in 10, work-day plan, Smart answer first |
+| 4.134 | 4 Dec | Breaking News Try anyway during a Google rest |
