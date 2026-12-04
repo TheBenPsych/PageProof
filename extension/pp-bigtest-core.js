@@ -69,6 +69,70 @@ const PP_BIGTEST = (() => {
     } catch (e) { f.bad = 1; }
     return f;
   }
+  // 2026-12-04 (Ben: "Would 1 shoot as a single test work better?"): a client folder often holds
+  // several shoots. Split it by subfolder and by the camera time inside each photo: a gap of more
+  // than 2 hours starts a new shoot. Photos without a camera time go by subfolder and the day in
+  // their name. The test page lets you tick which shoots to test.
+  const SHOOT_GAP = 2 * 3600000;
+  // A Selects, Edited or Outtakes subfolder belongs to the shoot of the folder it is in.
+  function shootFolder(folder) {
+    const SUB_WORDS = new Set([...FC.BIG_WORDS_LIKELY, ...FC.BIG_WORDS_REST].map(w => w.toLowerCase()));
+    const parts = String(folder || '').split('/').filter(Boolean);
+    while (parts.length && String(parts[parts.length - 1]).toLowerCase().split(/[^a-z0-9]+/).some(w => SUB_WORDS.has(w))) parts.pop();
+    return parts.length ? parts.join('/') + '/' : '';
+  }
+  function shootsOf(frames) {
+    const byFolder = new Map();
+    for (const f of frames) { if (f.bad) continue; const k = shootFolder(f.folder); if (!byFolder.has(k)) byFolder.set(k, []); byFolder.get(k).push(f); }
+    const out = [];
+    for (const [folder, fs] of byFolder) {
+      const timed = fs.filter(f => f.info && f.info.at).sort((a, b) => a.info.at - b.info.at), loose = fs.filter(f => !(f.info && f.info.at));
+      let cur = null;
+      for (const f of timed) {
+        if (!cur || f.info.at - cur.to > SHOOT_GAP) { cur = { folder, from: f.info.at, to: f.info.at, ids: [] }; out.push(cur); }
+        cur.ids.push(f.id); cur.to = f.info.at;
+      }
+      const byDay = new Map();
+      for (const f of loose) { const d = FC.shootKey(f).split('|')[1] || ''; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(f.id); }
+      for (const [d, ids] of byDay) out.push({ folder, from: 0, to: 0, day: d, ids });
+    }
+    out.sort((a, b) => (a.from || 9e15) - (b.from || 9e15) || String(a.folder).localeCompare(String(b.folder)));
+    out.forEach((s, i) => { s.key = 's' + i; s.n = s.ids.length; });
+    return out;
+  }
+  // A small picture of a photo from its built-in preview (about 64 KB read), for the shoot list.
+  async function peek(file) {
+    try {
+      const pv = FC.exifPreview(await file.slice(0, 262144).arrayBuffer());
+      const b = await createImageBitmap(pv ? pv.jpg : file);
+      const k = Math.min(1, 120 / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), h = Math.max(1, Math.round(b.height * k));
+      const turn = pv && pv.turn, side = turn === 6 || turn === 8, c = new OffscreenCanvas(side ? h : w, side ? w : h), x = c.getContext('2d');
+      x.translate(c.width / 2, c.height / 2); x.rotate({ 3: Math.PI, 6: Math.PI / 2, 8: -Math.PI / 2 }[turn] || 0);
+      x.drawImage(b, -w / 2, -h / 2, w, h); if (b.close) b.close();
+      const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
+      return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(blob); });
+    } catch (e) { return ''; }
+  }
+  // Why Smart searches each photo (Ben, 2026-12-04: 702 of 750 searched). Each Smart photo counts
+  // once, under its first reason; tags counts every photo with that tag, searched or not.
+  const whyKey = w => { w = String(w); return /^Folder: /.test(w) ? 'In a "' + w.slice(8) + '" folder' : /^Edited/.test(w) ? 'Edited' : /^Rated/.test(w) ? 'Star rating' : w; };
+  function whyCounts(t) {
+    const fr = t.frames.filter(f => !f.bad), o = { photos: fr.length, smart: 0, lead: 0, lead2: 0, small: 0, other: 0, likely: {}, tags: {}, rest: 0, soft: 0, word: 0 };
+    for (const f of fr) {
+      for (const w of f.why || []) { const k = whyKey(w); o.tags[k] = (o.tags[k] || 0) + 1; }
+      if (f.ph === 1) {
+        o.smart++;
+        if (f.lead) o.lead++;
+        else if (f.lead2) o.lead2++;
+        else if (f.why && f.why.length) { const k = whyKey(f.why[0]); o.likely[k] = (o.likely[k] || 0) + 1; }
+        else if (!f.bigSet) o.small++;
+        else o.other++;
+      } else if (f.restWord) o.word++;
+      else if (f.soft) o.soft++;
+      else o.rest++;
+    }
+    return o;
+  }
   // Sort the folder exactly the way Smart big shoots sorts a client's shoot.
   async function sortFrames(frames) {
     const k = await FC.keep();
@@ -376,5 +440,5 @@ const PP_BIGTEST = (() => {
     await setFirst(id, false);
     return { t, r: await report(t) };
   }
-  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
+  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, shootsOf, peek, whyCounts, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
 })();
