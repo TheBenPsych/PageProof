@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.134.0** (4 Dec 2026).
+Last updated: version **4.135.0** (4 Dec 2026).
 
 ---
 
@@ -187,6 +187,8 @@ Last updated: version **4.134.0** (4 Dec 2026).
 - **Big shoots test: why each miss, and what if.** Click a missed page to see why Smart skipped it; replay a Full check with 2 or 3 lead frames per set and use that setting for real searches. (4.132)
 - **Big shoots test: finishes in a work day.** Sets by moment, Quick check 1 in 5 or 1 in 10, finish times in work hours with overnight pauses shown, photos ready while the plan shows, quick pace with Google catching up after a rest, and Smart's answer first. The what-if also replays strict, by-moment or loose sets. (4.133)
 - **Smart big shoots group look-alike sets by moment.** Frames taken within about a minute that look alike share one set, so fewer frames are searched. Strict or loose can be picked from a test's what-if. (4.133)
+- **Big shoots test: one shoot at a time.** A folder with several shoots (split by subfolder and camera time) asks which to test, with small pictures of each. (4.135)
+- **Big shoots test: why Smart searches these.** The plan and report count Smart's photos by reason (lead, each likely tag, small shoot) and the rested ones. (4.135)
 
 ## 5. Review the copies found
 
@@ -673,3 +675,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.132.4 | 4 Dec | Fix: Big shoots test: All tests link fixed, no redraws while reading |
 | 4.133 | 4 Dec | Big shoots test: sets by moment, 1 in 10, work-day plan, Smart answer first |
 | 4.134 | 4 Dec | Breaking News Try anyway during a Google rest |
+| 4.135 | 4 Dec | Big shoots test: pick one shoot, why Smart searches these |
