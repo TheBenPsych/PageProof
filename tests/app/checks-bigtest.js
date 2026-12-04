@@ -309,6 +309,30 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(sh.picker.state === 'shoots' && JSON.stringify(sh.picker.shoots) === '[100,50]' && sh.picker.rows === 2 && sh.picker.ticked[0] && !sh.picker.ticked[1] && sh.picker.tb, 'One shoot per test: after reading, a folder with 2 shoots asks which to test, big ones ticked, with small pictures (' + JSON.stringify(sh.picker) + ')');
   ok(sh.after.state === 'sorted' && sh.after.n === 100 && sh.after.of === 2 && sh.after.picked === 1 && sh.after.plan && sh.after.tile, 'One shoot per test: the ticked shoot alone is sorted and planned (' + JSON.stringify(sh.after) + ')');
   ok(sh.report, 'Why Smart searches these shows on the report');
+  // ---- Savings across the whole library (Ben, 2026-12-04: "we have millions of images")
+  const lib = await page.evaluate(async () => {
+    const hs = [...window.__handles.entries()].filter(([k]) => !k.startsWith('Selects/'));
+    const mkFile = (name, h) => ({ kind: 'file', name, getFile: async () => { const f = await h.getFile(); return new File([f], name, { type: 'image/jpeg' }); } });
+    const mkDir = (name, kids) => ({ kind: 'directory', name, async *entries() { for (const [k, v] of Object.entries(kids)) yield [k, v]; }, async getDirectoryHandle(n) { const d = kids[n]; if (!d || d.kind !== 'directory') throw new Error('not found'); return d; } });
+    const files = (from, n, pre) => Object.fromEntries(hs.slice(from, from + n).map(([k, h], i) => [pre + String(1000 + i) + '.jpg', mkFile(pre + String(1000 + i) + '.jpg', h)]));
+    const root = mkDir('Library', {
+      'Client A': mkDir('Client A', { 'Registered Image Folders': mkDir('Registered Image Folders', { '2026': mkDir('2026', { 'Sep 6 Final': mkDir('Sep 6 Final', { ...files(0, 120, 'DSC_'), Selects: mkDir('Selects', files(120, 5, 'SEL_')) }), 'Sep 7': mkDir('Sep 7', files(0, 30, 'IMG_')) }) }), Exports: mkDir('Exports', files(0, 10, 'EXP_')) }),
+      'Client B': mkDir('Client B', { 'Gala': mkDir('Gala', files(20, 110, 'DSC_')), 'notes.txt': { kind: 'file', name: 'notes.txt' } }),
+    });
+    await FC.meta.set('bigSave', { created: new Date().toISOString(), seed: 'x1', root: 'Library', state: 'counting', onlyReg: true, walk: { todo: [''], shoots: {}, files: 0, dirs: 0, skipped: 0 } });
+    await bsRun(root);
+    const s = await FC.meta.get('bigSave'), R = await bsResult(s);
+    location.hash = 'bigtest?lib=1'; await new Promise(r => setTimeout(r, 1500));
+    const o = { state: s.state, shoots: s.walk.shoots, files: s.walk.files, other: R.other, noReg: R.noReg, k: R.k, B: R.B, P: R.P, mean: R.mean, saved: R.saved, verdict: (document.querySelector('#bsVerdict') || {}).textContent || '', rows: document.querySelectorAll('#btReport .bttab tbody tr').length };
+    location.hash = 'bigtest'; await new Promise(r => setTimeout(r, 1200));
+    o.card = /Open the report/.test((document.querySelector('#bsCard') || {}).textContent || '');
+    await FC.meta.set('bigSave', null);
+    return o;
+  });
+  console.log(JSON.stringify(lib));
+  ok(lib.state === 'done' && lib.files === 275 && lib.P === 265 && lib.other === 10 && JSON.stringify(lib.noReg) === '["Client B"]' && lib.B === 235 && lib.shoots['Client A/Registered Image Folders/2026/Sep 6 Final/'] === 125, 'Library savings: photos counted by file name; only Registered folders, except a client with none; a Selects folder with its shoot (' + JSON.stringify(lib.shoots) + ')');
+  ok(lib.k === 2 && lib.mean > 0.3 && lib.saved > 50 && lib.rows === 2, 'Library savings: big shoots are sampled and sorted the Smart way, without searching');
+  ok(/would skip about \d+% of the photos in big shoots/.test(lib.verdict) && lib.card, 'Library savings: the report gives the share, the range and the searches saved, and the card opens it');
   // 2026-12-04 Ben: moving between pages was very slow during step 1 (every progress tick redrew the open page)
   const pt = await page.evaluate(async () => {
     const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btbusy'; t.state = 'reading'; t.sorted = 0; await PP_BIGTEST.put(t);
