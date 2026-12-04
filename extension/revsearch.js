@@ -555,7 +555,32 @@ async function onCaptcha(t) {
   PP_STATS.add('eng.' + t.engine + '.robot');
   // The speed ladder (Keep searching) steps down after any robot check on this site.
   try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; ra[t.engine] = Date.now(); await api.storage.local.set({ fcRobotAt: ra }); } catch (e) { /* only for the ladder */ }
-  if (job.auto || job.bigTest) {
+  // 4.137 (Ben, 2026-12-04): "the tab that forces open for me to check not a robot worked. Can't we
+  // do that for keep searching too?" When you are at the computer (used it in the last 2 minutes),
+  // Keep searching now shows Google's robot check in front of you, like Breaking News' Try anyway.
+  // You answer it yourself (PageProof never does) and the search carries on. Not answered in
+  // 5 minutes, or you are away: the site rests as before.
+  if (job.auto && !job.bigTest && !t.asked && await youAreHere()) {
+    t.asked = true;
+    PP_STATS.add('eng.' + t.engine + '.robotShown');
+    askYou(t);
+    setTimeout(() => { if (t.captcha && R.tasks.has(t.tabId)) { t.captcha = false; restAfterRobot(t, true); } }, AUTO_ASK_MS);
+    return;
+  }
+  if (job.auto || job.bigTest) return restAfterRobot(t);
+  askYou(t);
+}
+const AUTO_ASK_MS = 5 * 60000;
+async function youAreHere() {
+  try {
+    if ((await api.storage.local.get('rsAskRobot')).rsAskRobot === false) return false;   // turned off
+    if (!api.idle || !api.idle.queryState) return false;
+    return (await new Promise(r => api.idle.queryState(120, r))) === 'active';
+  } catch (e) { return false; }
+}
+async function restAfterRobot(t, unanswered) {
+  {
+    if (unanswered) { PP_STATS.add('eng.' + t.engine + '.robotUnanswered'); banner(null); }
     // Nobody is watching: that site rests and the others carry on. A Big shoots test runs
     // unwatched too: its skipped photos are searched again with that site after the rest.
     // 4.127 (Ben, 2026-12-03): his own Lens searches still worked a few minutes after a robot
@@ -575,6 +600,8 @@ async function onCaptcha(t) {
     giveUp(t.engine);
     return;
   }
+}
+function askYou(t) {
   t.captcha = true; t.captchaAt = Date.now();
   PP_STATS.pause(t.engine, 'robotAsk', { job: job.kind });
   R.paused[t.engine] = true;
@@ -592,7 +619,7 @@ async function onCaptcha(t) {
       (job.engines.length > 1 ? 'The other sites keep searching meanwhile.' : '') + (R.captchas[t.engine] >= 3 ? ' ' + name + ' has asked ' + R.captchas[t.engine] + ' times now; you can skip it and try again later.' : '')),
     h('span', { class: 'sp' }), h('button', { text: 'Show me the tab', onclick: show }),
     h('button', { class: 'btn', text: 'Skip ' + name + ' for now', onclick: () => giveUp(t.engine) })]);
-  if (!BG) { show(); return; }
+  if (!BG || job.auto) { show(); if (job.auto && api.notifications) api.notifications.create('rsCaptcha:' + t.tabId, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: name + ' asks "are you a robot?"', message: 'Keep searching opened it for you. Tick the box (or solve the puzzle) in that tab and it carries on by itself. Leave it, and ' + name + ' rests as usual.', priority: 1 }); return; }
   // In the pinned tab nobody sees this page: a small notice instead of jumping to the tab, so you
   // are not pulled away from your work. Click it (or "Show me the tab" in All searches) when ready.
   saveJob(true);
