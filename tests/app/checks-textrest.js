@@ -12,7 +12,7 @@ const RV = X('revsearch.js'), NEWS = X('pp-news.js'), W = X('fc-watch.js');
 ok(/const ROBOT_REST = \[30 \* 60000, 3600000, 2 \* 3600000, 4 \* 3600000\]/.test(RV) && /ms = ROBOT_REST\[Math\.min\(n, ROBOT_REST\.length\) - 1\]/.test(RV), 'a Lens robot check rests 30 minutes first, then 1, 2, 4 hours the same day');
 ok(!/rest\.google = Date\.now\(\) \+ 3600000/.test(NEWS) && !/fcRest: rest/.test(NEWS), 'Breaking News no longer rests Google Lens');
 ok(!/r\[eng\] = Date\.now\(\) \+ 3600000/.test(W), 'Credit search no longer rests Google Lens');
-ok(/await textGap\(\);/.test(NEWS) && /20000 \+ Math\.random\(\) \* 20000/.test(NEWS), 'Breaking News waits 20 to 40 seconds between Google pages');
+ok(/await textGap\(\);/.test(NEWS) && /45000 \+ Math\.random\(\) \* 45000/.test(NEWS), 'Breaking News waits 45 to 90 seconds between Google pages (4.133)');
 (async () => {
   const { ctx, url } = await start();
   const page = await ctx.newPage();
