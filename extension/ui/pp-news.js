@@ -75,18 +75,22 @@ function bnDoneCard(d, cls) {
   const names = Object.keys(d.clients || {});
   const arts = names.reduce((a, n) => a + (d.clients[n].arts || []).filter(x => !x.known).length, 0);
   const pics = names.reduce((a, n) => a + (d.clients[n].arts || []).filter(x => !x.known).reduce((b, x) => b + x.pics.length, 0), 0);
-  const empty = names.filter(n => !(d.clients[n].arts || []).length).length;
+  // 4.133 (Ben, 2026-12-04): clients Google has not searched yet are not "nothing found".
+  const wait = PP_NEWS.pendingOf(d), nw = wait.length;
+  const empty = names.filter(n => !(d.clients[n].arts || []).length && !wait.includes(n)).length;
   const mins = Math.max(1, Math.round((d.ms || 0) / 60000));
   const when = d.end ? new Date(d.end) : null;
-  const part = d.stopped || (!d.done && d.retryAt > 0);
-  const note = d.stopped ? 'This search was stopped before the end. Search again to finish it.'
-    : !d.done && d.retryAt > 0 ? 'Google was resting after a robot check, so this day is not finished. It searches it again by itself after ' + kClock(d.retryAt) + ' and keeps everything found so far. PageProof never tries to get past a robot check.'
-    : d.gGaveUp ? 'Google asked for a robot check 3 times for this day, so PageProof stopped trying. Search again later to finish it.'
+  const part = d.stopped || nw > 0 || (!d.done && d.retryAt > 0);
+  const notYet = nw ? plural(nw, 'client is', 'clients are') + ' not searched yet, so ' + (nw === 1 ? 'it gets' : 'they get') + ' no No Image Found row. ' : '';
+  const note = d.stopped ? 'This search was stopped before the end. ' + notYet + 'Search again to finish it.'
+    : nw && d.retryAt > Date.now() ? 'Google asked "are you a robot?", so Google searches rest for a while. ' + notYet + 'PageProof searches ' + (nw === 1 ? 'it' : 'them') + ' by itself at ' + kClock(d.retryAt) + ' and keeps everything found so far. It never tries to get past a robot check.'
+    : nw && d.gGaveUp ? 'Google asked "are you a robot?" 3 times for this day. ' + notYet + 'Press Search again later; the next morning run also tries again.'
+    : nw ? notYet + 'Google was resting (robot check) when ' + (nw === 1 ? 'it' : 'they') + ' came up. Press Search again to finish.'
     : d.robot ? 'Google asked for a robot check, so Google text searches rest (an hour, longer if it happens again today). Google Lens keeps searching. PageProof never tries to get past a robot check.' : '';
   return `<section class="card bnrun done" aria-label="Search finished">${kSq(part ? KC.amber : KC.green, part ? BNI.stop : BNI.check, 48)}
     <div class="bnrm"><h2>${esc(bnLong(d.day))} ${part ? 'was partly searched' : 'is searched'} for ${plural(names.length, 'client')}</h2>
       <div class="bnsteps"><span>${d.by === 'auto' ? 'Ran by itself' : 'Searched'}${when ? ' at <b>' + esc(kClock(when)) + '</b>' + (when.toDateString() !== new Date().toDateString() ? ' on ' + esc(when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') : ''}, took <b>${plural(mins, 'min')}</b></span>
-        <span><b>${arts}</b> ${arts === 1 ? 'article' : 'articles'} with their credit</span><span><b>${pics}</b> credited ${pics === 1 ? 'photo' : 'photos'}</span>
+        <span><b>${arts}</b> ${arts === 1 ? 'article' : 'articles'} with their credit</span><span><b>${pics}</b> credited ${pics === 1 ? 'photo' : 'photos'}</span>${nw ? `<span><b>${nw}</b> not searched yet</span>` : ''}
         ${(d.left || []).length ? `<span><b>${d.left.length}</b> left out: published on another day</span>` : ''}${empty ? `<span><b>${empty}</b> had nothing: No Image Found rows ready</span>` : ''}</div>
       ${note ? `<p class="kmuted" style="margin:6px 0 0">${esc(note)}</p>` : ''}</div>
     <button class="btn kbtn" data-act="bnsearch" data-v="${esc(d.day)}">${KI.search}Search again</button></section>`;
@@ -99,9 +103,9 @@ function bnDayTable(d, cls, openKey) {
   const entered = new Set(rows.filter(r => r.entered).map(r => r.key));
   let h = '';
   for (const n of names) {
-    const x = d.clients[n], arts = x.arts || [];
+    const x = d.clients[n], arts = x.arts || [], wait = (x.gMiss || []).length > 0;
     const ps = arts.reduce((a, b) => a + b.pics.length, 0);
-    h += `<tr class="bncl"><td colspan="4" class="bnclh">${kAv(n)}<b>${esc(n)}</b><span class="kfaint">${esc((x.sites || []).join(', '))} · ${arts.length ? plural(arts.length, 'article') + ' · ' + plural(ps, 'photo') : 'nothing with their credit'}</span>
+    h += `<tr class="bncl"><td colspan="4" class="bnclh">${kAv(n)}<b>${esc(n)}</b><span class="kfaint">${esc((x.sites || []).join(', '))} · ${arts.length ? plural(arts.length, 'article') + ' · ' + plural(ps, 'photo') : wait ? 'not searched yet' : 'nothing with their credit'}</span>
       ${(x.sugg || []).length ? `<span class="bnsugtag" title="${esc(x.sugg.join(' · '))}">New credit wording seen</span>` : ''}</td></tr>`;
     for (const a of arts) {
       const st = bnArtStat(a), key = n + '|' + a.key, sel = openKey === key;
@@ -110,7 +114,8 @@ function bnDayTable(d, cls, openKey) {
         <td><span class="bnmini" title="${plural(a.pics.length, 'picture')}">${a.pics.slice(0, 2).map(p => bnPic(p.img)).join('')}${a.pics.length > 2 ? `<b class="kfaint">+${a.pics.length - 2}</b>` : ''}</span></td>
         <td>${a.status === 'skip' ? '<span class="bntag none">Not hers</span>' : st.length ? st.map(bnTag).join('') : '<span class="bntag none">No photo kept</span>'}${a.via && a.via.length === 1 && a.via[0] === 'list' ? '<span class="bnvia" title="Google did not list this one. It came from the site\'s own list of the day.">site list</span>' : ''}</td><td>${portal}</td></tr>`;
     }
-    if (!arts.length) h += `<tr class="bnnone"><td class="kfaint" colspan="2">No articles with their credit on ${esc(bnShort(d.day))}</td><td>${bnTag('none')}</td><td>${entered.has(n + '|none') ? '<span class="bntag done">✓ Entered</span>' : '<span class="bntag none">To enter</span>'}</td></tr>`;
+    if (!arts.length && wait) h += `<tr class="bnnone"><td class="kfaint" colspan="2">Not searched yet: Google was resting after a robot check (${esc((x.gMiss || []).join(', '))})</td><td><span class="bntag rec">Not searched</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
+    else if (!arts.length) h += `<tr class="bnnone"><td class="kfaint" colspan="2">No articles with their credit on ${esc(bnShort(d.day))}</td><td>${bnTag('none')}</td><td>${entered.has(n + '|none') ? '<span class="bntag done">✓ Entered</span>' : '<span class="bntag none">To enter</span>'}</td></tr>`;
   }
   return `<section class="card bntbl bnarts" aria-label="Articles"><table><colgroup><col><col style="width:116px"><col style="width:168px"><col style="width:140px"></colgroup><thead><tr><th>Article (URL Found)</th><th>Their photos</th><th>Found from URL</th><th>Portal</th></tr></thead><tbody>${h}</tbody></table>
     ${(d.left || []).length ? `<details class="bnleft"><summary>${plural(d.left.length, 'article')} left out: published on another day</summary>${d.left.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a> <span class="kfaint">published ${esc(bnShort(l.pub))} · ${esc(l.clients.join(', '))}</span></div>`).join('')}</details>` : ''}</section>`;
@@ -121,7 +126,7 @@ async function bnSide(day, cls, d) {
   const c = await PP_NEWS.cfg();
   const miss = await PP_NEWS.missing();
   const days = [];
-  for (let i = 7; i >= 1; i--) { const dd = PP_NEWS.dayStr(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - i)); const x = await PP_NEWS.getDay(dd); days.push([dd, x && x.done ? 'ok' : miss.includes(dd) ? 'miss' : 'off']); }
+  for (let i = 7; i >= 1; i--) { const dd = PP_NEWS.dayStr(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - i)); const x = await PP_NEWS.getDay(dd); days.push([dd, PP_NEWS.dayDone(x) ? 'ok' : miss.includes(dd) ? 'miss' : 'off']); }
   const rows = d ? PP_NEWS.rowsOf(d, cls) : [];
   const ent = rows.filter(r => r.entered).length, none = rows.filter(r => r.statuses[0] === 'none').length;
   return `<div class="kstack">
@@ -324,7 +329,7 @@ async function bnRangeBox(running) {
   // Since the newest day searched: the usual "I'm back" pick.
   const list = await PP_NEWS.dayList();
   let lastDone = '';
-  for (const day of list) { const d = await PP_NEWS.getDay(day); if (d && d.done) { lastDone = day; break; } }
+  for (const day of list) { const d = await PP_NEWS.getDay(day); if (PP_NEWS.dayDone(d)) { lastDone = day; break; } }
   if (lastDone && lastDone < L.max) quick.unshift(['Since ' + bnShort(lastDone), PP_NEWS.addDays(lastDone, 1) < L.min ? L.min : PP_NEWS.addDays(lastDone, 1), L.max]);
   const chip = ([l, f, t]) => `<button class="bnrq${f === G.from && t === G.to ? ' on' : ''}" data-act="bnrquick" data-v="${f}_${t}">${esc(l)}</button>`;
   const cell = x => `<span class="bnrd ${!x.due ? 'off' : x.done && !R.again ? 'ok' : 'todo'}" title="${esc(bnLong(x.day))}: ${!x.due ? 'no client is due' : x.done ? (R.again ? 'searched before, searched again' : 'already searched, left alone') : 'will be searched'}">${esc(PP_NEWS.dayOf(x.day).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2))}<b>${PP_NEWS.dayOf(x.day).getDate()}</b></span>`;
@@ -384,15 +389,15 @@ async function bnPastTab(days, cls, cfg, y) {
     <label class="bnrow"><input type="checkbox" data-act="bnproofdef" ${cfg.proof ? 'checked' : ''}> When saving photos, also save a proof PDF of the article</label>
     <label class="bnrow"><input type="checkbox" data-act="bnsoondef" ${cfg.soon ? 'checked' : ''}> Search saved photos for copies first, once they are in Google Drive</label>
     <div class="bnrow">Alert to check in with a client after <input type="number" min="0" max="90" class="bnqdays" data-act="bnquietdays" value="${cfg.quietDays}" aria-label="Days with no photo found"> days with no photo found (0 turns it off)</div></section>`;
-  const notDone = list.filter(o => o.due && (!o.d || !o.d.done));
+  const notDone = list.filter(o => o.due && !PP_NEWS.dayDone(o.d));
   // The button starts on the newest stretch of days not searched (like the days you were away).
   const run = [];
-  for (const o of list) { const nd = o.due && (!o.d || !o.d.done); if (nd) run.push(o.day); else if (run.length && o.due) break; }
+  for (const o of list) { const nd = o.due && !PP_NEWS.dayDone(o.d); if (nd) run.push(o.day); else if (run.length && o.due) break; }
   const cmd = `<div class="bncmd"><button class="btn primary kbtn" data-act="bnrange"${run.length ? ` data-v="${run[run.length - 1]}_${run[0]}"` : ''}>${BNI.cal}Search a date range</button><span class="kfaint">${notDone.length ? plural(notDone.length, 'day') + ' in the last month ' + (notDone.length === 1 ? 'is' : 'are') + ' not searched yet.' : 'Every day of the last month is searched.'}</span></div>`;
   return `${cmd}<div class="bngrid"><section class="card bntbl" aria-label="Past days"><table><thead><tr><th>Day</th><th>Searched</th><th>Articles</th><th>Portal rows</th><th></th></tr></thead><tbody>
-    ${list.map(o => `<tr><td><b>${esc(bnLong(o.day))}</b></td><td>${o.d ? (o.d.done ? `<span class="bntag new">✓ ${o.d.by === 'auto' ? 'By itself' : 'Done'}</span>` : '<span class="bntag rec">Partly</span>') : o.due ? '<span class="bntag rec">Not searched</span>' : '<span class="kfaint">Not due</span>'}</td>
+    ${list.map(o => `<tr><td><b>${esc(bnLong(o.day))}</b></td><td>${o.d ? (PP_NEWS.dayDone(o.d) ? `<span class="bntag new">✓ ${o.d.by === 'auto' ? 'By itself' : 'Done'}</span>` : '<span class="bntag rec">Partly</span>') : o.due ? '<span class="bntag rec">Not searched</span>' : '<span class="kfaint">Not due</span>'}</td>
       <td>${o.d ? o.arts : ''}</td><td>${o.d ? `${o.rows.filter(r => r.entered).length} of ${o.rows.length} entered` : ''}</td>
-      <td class="r">${o.d ? `<button class="btn kbtn sm" data-act="bnday" data-v="${o.day}">Open</button>` : ''}${o.due && (!o.d || !o.d.done) ? ` <button class="btn kbtn sm" data-act="bnsearch" data-v="${o.day}">${o.d ? 'Search again' : 'Catch up'}</button>` : ''}</td></tr>`).join('')}
+      <td class="r">${o.d ? `<button class="btn kbtn sm" data-act="bnday" data-v="${o.day}">Open</button>` : ''}${o.due && !PP_NEWS.dayDone(o.d) ? ` <button class="btn kbtn sm" data-act="bnsearch" data-v="${o.day}">${o.d ? 'Search again' : 'Catch up'}</button>` : ''}</td></tr>`).join('')}
     </tbody></table></section><div class="kstack">${set}</div></div>`;
 }
 
@@ -487,6 +492,7 @@ Object.assign(ACTS, {
     setTimeout(() => { bnWatch(); render(true); }, 300);
     const r = await p;
     if (r && r.why === 'none') toast('No client is due that day. Add news sites on the Clients tab.');
+    if (r && r.why === 'resting') toast('Google is resting after a robot check until ' + kClock(r.until) + '. Nothing was searched; it searches this day by itself at ' + kClock(r.retryAt) + '.');
     render(true);
   },
   bnone: async v => {
@@ -494,7 +500,9 @@ Object.assign(ACTS, {
     bnGo('day');
     const p = PP_NEWS.runDay(PP_NEWS.yesterday(), { by: 'you', one: v });
     setTimeout(() => { bnWatch(); render(true); }, 300);
-    await p; render(true);
+    const r = await p;
+    if (r && r.why === 'resting') toast('Google is resting after a robot check until ' + kClock(r.until) + '. Try this client again after that.');
+    render(true);
   },
   bnstop: async () => { await PP_NEWS.stop(); render(true); },
   bnopen: v => { BNS.scrolled = true; bnGo('day', { day: routeArg('day'), open: v }); },
