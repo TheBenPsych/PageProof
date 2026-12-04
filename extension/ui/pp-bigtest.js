@@ -243,6 +243,11 @@ async function btRowHtml(x, all) {
 V.bigtest = async () => {
   const tests = await PP_BIGTEST.list();
   const hd = head('Tools', 'Big shoots test', 'Test Smart big shoots on a folder you pick. Its photos are not added to any client, Keep searching or the daily batch.');
+  if (routeArg('lib')) {
+    BT.open = '';
+    const s = await bsGet();
+    return hd + `<div class="rvn kpn btpage"><div class="btback noprint"><a class="klink" href="#bigtest" data-act="btlist">‹ All tests</a></div>${s && s.walk ? await bsReportHtml(s) : await bsCardHtml()}</div>`;
+  }
   const allIds = (routeArg('all') || '').split(',').filter(Boolean);
   if (allIds.length) {
     BT.open = '';
@@ -304,6 +309,7 @@ V.bigtest = async () => {
       <p class="kfaint">${BT.busy ? 'Another test is reading its photos. A folder you pick now waits its turn, then starts by itself.' : 'You can pick more folders while a test runs: they line up and run one after another.'} Keep searching carries on at half speed meanwhile, unless a test goes first.</p>
       ${BT.err ? `<div class="kbar warn slim" id="btErr"><div><b>${esc(BT.err)}</b></div></div>` : ''}
       <button class="btn kbtn primary big" data-act="btpick">${BTI.folder}Pick the test folder</button></div></section>
+    ${await bsCardHtml()}
     ${tests.length ? `<section class="card btlist" id="btList"><div class="btlh"><div class="kh2">Tests</div><span class="sp"></span>${tests.length > 1 ? `<span class="kfaint">Tick tests for one report</span><button class="btn kbtn" data-act="btall" id="btAll" ${BT.sel.size >= 2 ? '' : 'disabled'}>${BTI.list}Combined report${BT.sel.size >= 2 ? ' (' + BT.sel.size + ')' : ''}</button>` : ''}</div>${rows}</section>` : ''}</div>`;
 };
 V.bigtest.after = () => {

@@ -78,7 +78,9 @@ const PP_BIGTEST = (() => {
   function shootFolder(folder) {
     const SUB_WORDS = new Set([...FC.BIG_WORDS_LIKELY, ...FC.BIG_WORDS_REST].map(w => w.toLowerCase()));
     const parts = String(folder || '').split('/').filter(Boolean);
-    while (parts.length && String(parts[parts.length - 1]).toLowerCase().split(/[^a-z0-9]+/).some(w => SUB_WORDS.has(w))) parts.pop();
+    // Only a folder named by those words (Selects, Final Selects, Outtakes 2), not "Sep 6 Final".
+    const only = seg => { const w = String(seg).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); return w.length && w.some(x => SUB_WORDS.has(x)) && w.every(x => SUB_WORDS.has(x) || /^\d+$/.test(x)); };
+    while (parts.length && only(parts[parts.length - 1])) parts.pop();
     return parts.length ? parts.join('/') + '/' : '';
   }
   function shootsOf(frames) {
@@ -440,5 +442,5 @@ const PP_BIGTEST = (() => {
     await setFirst(id, false);
     return { t, r: await report(t) };
   }
-  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, shootsOf, peek, whyCounts, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
+  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, shootsOf, shootFolder, peek, whyCounts, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
 })();
