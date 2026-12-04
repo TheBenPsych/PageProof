@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.137.1** (4 Dec 2026).
+Last updated: version **4.137.2** (4 Dec 2026).
 
 ---
 
@@ -688,3 +688,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.136.3 | 4 Dec | Fix: Facebook post pop-ups capture cleanly, with every comment open |
 | 4.137 | 4 Dec | Robot check shown for you to answer in Keep searching |
 | 4.137.1 | 4 Dec | Fix: Breaking News searches like the team does by hand |
+| 4.137.2 | 4 Dec | Fix: Search pages stay in the searching window after a robot check |
