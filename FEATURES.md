@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.137.0** (4 Dec 2026).
+Last updated: version **4.137.1** (4 Dec 2026).
 
 ---
 
@@ -415,6 +415,7 @@ Last updated: version **4.137.0** (4 Dec 2026).
 - **Try anyway.** Breaking News can search during a Google rest; a robot check opens for you to answer, then the search carries on. (4.134)
 - **Posts made before the photo was taken are set aside.** A social post whose own date (from its link) is before the photo's date (file name) goes to Set aside, never deleted. (4.136.2)
 - **Answer Google's robot check yourself.** Keep searching brings it to the front when you are at the computer, then carries on; away, Google rests as before. (4.137)
+- **Breaking News searches like by hand.** "Name" NYPOST with the date set, one client at a time; unreadable articles mean Check by hand, never No Image Found. (4.137.1)
 
 ---
 
@@ -686,3 +687,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.136.2 | 4 Dec | Fix: Posts made before the photo was taken are set aside; Instagram post dates read from the link |
 | 4.136.3 | 4 Dec | Fix: Facebook post pop-ups capture cleanly, with every comment open |
 | 4.137 | 4 Dec | Robot check shown for you to answer in Keep searching |
+| 4.137.1 | 4 Dec | Fix: Breaking News searches like the team does by hand |
