@@ -41,6 +41,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.goto(url('app.html#home')); await page.waitForTimeout(2500);
   const home = await page.evaluate(() => (document.getElementById('jobUnread') || {}).textContent || '');
   ok(/can't open one folder/.test(home) && /ends in a dot or a space/.test(home) && /2024 › Shoot one\./.test(home), 'Home says Google Drive can\'t open the folder and why (' + home.slice(0, 160) + ')');
+  // 4. (2026-12-04, Ben's screenshot) A too-long address says how long it is and names the
+  //    longest folder on the way; a new folder shows its own name, not just its client ID.
+  const h2 = await page.evaluate(async () => {
+    const c = await FC.DB.get('clients', 'Client A Media');
+    const long = 'need photos - 1.2.90 - VA 2-000-000 - (Some song) - created in 1980 - 609 pics reg by Someone on 1.9.17';
+    c.badDirs = [{ rel: 'Client A Media/Registered images/' + long + '/1-0000000000 - supp app filed', why: 'long', len: 271 }];
+    await FC.DB.put('clients', c);
+    await FC.DB.put('meta', [{ rel: 'New client 116', id: '116.', at: new Date().toISOString() }], 'newFolders');
+    location.hash = '#help'; await new Promise(r => setTimeout(r, 400)); location.hash = '#home'; await new Promise(r => setTimeout(r, 2500));
+    return { un: (document.getElementById('jobUnread') || {}).textContent || '', nf: (document.getElementById('jobNewFolders') || {}).textContent || '' };
+  });
+  ok(/about 271 letters/.test(h2.un) && /longest folder name on the way is "need photos/.test(h2.un) && /no extension can get around/.test(h2.un), 'A too-long folder says how long and which name is longest (' + h2.un.slice(0, 300) + ')');
+  ok(/New client 116 \(client ID 116\.\)/.test(h2.nf), 'A new folder shows its own name with the client ID (' + h2.nf.slice(0, 160) + ')');
   // 3. A crash names its file and line.
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: "Cannot set properties of null (setting 'textContent')", filename: location.origin + '/ui/fc-found.js', lineno: 812, colno: 5 })); window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.', filename: 'https://example.com/x.js', lineno: 3 })); });
   await page.waitForTimeout(300);
