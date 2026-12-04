@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.136.2** (4 Dec 2026).
+Last updated: version **4.136.3** (4 Dec 2026).
 
 ---
 
@@ -37,6 +37,7 @@ Last updated: version **4.136.2** (4 Dec 2026).
 - **Capture them one by one.** Tick the Stolen copies waiting for a capture, add case numbers, press Start: each page is captured and its pack saved by itself. It stops and asks when a page looks wrong (log-in wall, page gone, your photo not on it). Only runs when you press Start. (4.95)
 - **Quick PDF.** A small button inside the pop-up's Capture this page card saves the whole page (with the banner and scroll boxes) as a plain PDF in Downloads › PageProof › Quick PDFs. No evidence pack, fingerprints, timestamps or capture log line, and nothing is kept in the browser after. (4.101)
 - **Where the photo is.** Capture packs from Copies found get where-the-photo-is.pdf: the screen with your client's photo boxed in red. The capture itself is never drawn on. (4.117)
+- **Facebook post pop-ups.** The post's scroll box is captured only as wide as the pop-up window, and hidden replies and long comments are opened first. (4.136.3)
 
 ## 2. Prove it (the evidence pack)
 
@@ -682,3 +683,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.136 | 4 Dec | Savings across the whole library (sampled, no searching) |
 | 4.136.1 | 4 Dec | Fix: Big shoots test: print tiles fixed |
 | 4.136.2 | 4 Dec | Fix: Posts made before the photo was taken are set aside; Instagram post dates read from the link |
+| 4.136.3 | 4 Dec | Fix: Facebook post pop-ups capture cleanly, with every comment open |
