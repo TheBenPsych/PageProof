@@ -623,24 +623,78 @@
   function scrollSection(n, left, top, first) {
     const t = targets.find(x => x.n === n);
     if (!t || !t.el.isConnected) return null;
-    if (first) { showFor(t.el); t.el.scrollIntoView({ block: 'start', inline: 'nearest', ...instant }); }
-    t.el.scrollTo({ left, top, ...instant });
+    // 4.136: boxes only scroll up and down. A box that is a little wider than what it holds
+    // (Facebook's post pop-up) was also stepped sideways, adding a wide empty strip beside the post.
+    const sideways = !!(t.axes && t.axes.x);
+    if (first) { showFor(t.el); t.el.scrollIntoView({ block: 'start', inline: 'nearest', ...instant }); if (!sideways && t.el.scrollLeft) t.el.scrollLeft = 0; }
+    t.el.scrollTo(sideways ? { left, top, ...instant } : { top, ...instant });
     const r = t.el.getBoundingClientRect();
     const innerLeft = r.left + t.el.clientLeft;
     const innerTop = r.top + t.el.clientTop;
     const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    const x0 = Math.ceil(Math.max(0, innerLeft)), y0 = Math.ceil(Math.max(0, innerTop));
-    const x1 = Math.floor(Math.min(vw, innerLeft + t.el.clientWidth)), y1 = Math.floor(Math.min(vh, innerTop + t.el.clientHeight));
+    // 4.136: only the part of the box you can actually see: a pop-up window around it may cut it off.
+    const clip = shownRect(t.el, vw, vh);
+    const x0 = Math.ceil(Math.max(clip.left, innerLeft)), y0 = Math.ceil(Math.max(clip.top, innerTop));
+    const x1 = Math.floor(Math.min(clip.right, innerLeft + t.el.clientWidth)), y1 = Math.floor(Math.min(clip.bottom, innerTop + t.el.clientHeight));
     if (x1 - x0 < 10 || y1 - y0 < 10) return null;
     return {
       crop: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
-      contentX: t.el.scrollLeft + (x0 - innerLeft),
+      contentX: (sideways ? t.el.scrollLeft : 0) + (x0 - innerLeft),
       contentY: t.el.scrollTop + (y0 - innerTop),
-      scrollLeft: t.el.scrollLeft,
+      scrollLeft: sideways ? t.el.scrollLeft : 0,
       scrollTop: t.el.scrollTop,
-      maxX: t.el.scrollWidth - t.el.clientWidth,
+      maxX: sideways ? t.el.scrollWidth - t.el.clientWidth : 0,
       maxY: t.el.scrollHeight - t.el.clientHeight
     };
+  }
+  // The part of the screen where an element can be seen: the window, cut down by every box
+  // around it that hides what spills over its edges (like a pop-up window's rounded frame).
+  function shownRect(el, vw, vh) {
+    let left = 0, top = 0, right = vw, bottom = vh;
+    if (getComputedStyle(el).position === 'fixed') return { left, top, right, bottom };
+    for (let up = el.parentElement; up && up !== document.body && up !== document.documentElement; up = up.parentElement) {
+      const cs = getComputedStyle(up);
+      const fixed = cs.position === 'fixed';   // boxes further out don't cut off a fixed box
+      const cx = !/visible/.test(cs.overflowX), cy = !/visible/.test(cs.overflowY);
+      if (!cx && !cy) { if (fixed) break; continue; }
+      const r = up.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) { if (fixed) break; continue; }
+      if (cx) { left = Math.max(left, r.left + up.clientLeft); right = Math.min(right, r.left + up.clientLeft + up.clientWidth); }
+      if (cy) { top = Math.max(top, r.top + up.clientTop); bottom = Math.min(bottom, r.top + up.clientTop + up.clientHeight); }
+      if (fixed) break;
+    }
+    return { left, top, right, bottom };
+  }
+
+  // 4.136: Facebook posts: open every "View 3 replies" / "View more comments" and each comment's
+  // "See more", so all comments read in full in the capture. Only the site's own buttons that
+  // stay on the page (never a link), at most 40 presses per round. Returns how many were pressed.
+  const FB_MORE = /^(view (all )?\d+ (more )?(repl(y|ies)|comments?)|view (more|previous) (comments|replies)|view \d+ previous (comments|replies)|see more|\d+ (repl(y|ies)))$/i;
+  function expandComments() {
+    if (!/(^|\.)facebook\.com$/i.test(location.hostname)) return 0;
+    // The post pop-up on top (Facebook keeps several dialogs around; use the biggest one showing),
+    // or, on a single post's own page, the main part. Never a whole news feed.
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(isShown).sort((a, b) => visibleArea(b) - visibleArea(a));
+    const onePost = /\/(posts|permalink|photos?|videos|watch|reel|story\.php|groups\/[^/]+\/(posts|permalink))\b|fbid=|story_fbid=/i.test(location.pathname + location.search);
+    const scope = dialogs[0] || (onePost && document.querySelector('[role="main"]'));
+    if (!scope) return 0;
+    let n = 0;
+    for (const el of scope.querySelectorAll('[role="button"], span, div[tabindex]')) {
+      if (n >= 40) break;
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.length > 40 || !FB_MORE.test(text)) continue;
+      if ([...el.children].some(c => (c.textContent || '').replace(/\s+/g, ' ').trim() === text)) continue; // the innermost one
+      if (el.closest('a[href]:not([href="#"])')) continue;
+      if (el.closest('nav, header, [role="navigation"], [role="menu"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      let target = el;
+      for (let up = el, i = 0; up && i < 4; up = up.parentElement, i++) if (up.getAttribute('role') === 'button') { target = up; break; }
+      if (target.__ppPressed) continue;
+      target.__ppPressed = true;
+      try { target.click(); n++; } catch (e) { /* ignore */ }
+    }
+    return n;
   }
 
   function restore() {
@@ -731,5 +785,5 @@
   const touchedAt = () => touched;
   function ovNote(text) { if (ovText) ovText.textContent = text; }
 
-  window.__pageproof = { settle, moreBelow, closePopups, expandMore, unclamp, prepare, scrollPage, hideFixed, removeBadges, scrollSection, grewNow, restore, ovShow, ovHide, ovRemove, guardOn, guardOff, touchedAt, ovNote };
+  window.__pageproof = { settle, moreBelow, closePopups, expandMore, expandComments, unclamp, prepare, scrollPage, hideFixed, removeBadges, scrollSection, grewNow, restore, ovShow, ovHide, ovRemove, guardOn, guardOff, touchedAt, ovNote };
 })();

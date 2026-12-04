@@ -158,6 +158,15 @@ async function capture(tab, auto, src, quick) {
   // Open shortened post descriptions, and give the site's opening animation time to finish.
   let expanded = await inPage(tabId, 'expandMore');
   if (expanded) await sleep(1500);
+  // 4.136: Facebook posts: open hidden replies and "See more" on comments, a few rounds, since
+  // each opened reply list can bring its own "View more replies".
+  let opened = 0;
+  for (let round = 0; round < 5; round++) {
+    const k = await inPage(tabId, 'expandComments').catch(() => 0);
+    if (!k) break;
+    opened += k;
+    await sleep(1500);
+  }
   const lifted = await inPage(tabId, 'unclamp');
   if (lifted) { expanded += lifted; await sleep(400); }
   const info = await inPage(tabId, 'prepare', true);
@@ -193,6 +202,7 @@ async function capture(tab, auto, src, quick) {
   else if (record.postDate && record.postDate.disagree) record.notes.push('The page holds post dates more than a day apart, so none is shown on the banner: ' + record.postDate.sources.map(x => PP_POSTDATE.long(x.ms, x.day) + ' (' + x.how + ')').join('; ') + '.');
   if (popups.length) record.notes.push('Before the first screen, PageProof closed ' + (popups.length === 1 ? 'a pop-up' : popups.length + ' pop-ups') + ' covering the page, using the site\'s own buttons: ' + popups.join('; ') + '. Nothing else on the page was changed.');
   if (expanded) record.notes.push('PageProof clicked "more" to show the full post description.');
+  if (opened) record.notes.push('PageProof pressed Facebook\'s own "View replies", "View more comments" and "See more" buttons (' + opened + ' in all) so every comment shows in full.');
   if (info.locked) record.notes.push('A pop-up window was open and the site had locked the page behind it so it could not be scrolled, so the capture shows the screen as it was, with any scroll box inside the pop-up written out as a numbered section below.');
   if (info.single) record.notes.push('This page shows one post per screen (like Instagram Reels), so only the post on screen was captured, not the ones after it.');
 
