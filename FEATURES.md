@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.131.0** (3 Dec 2026).
+Last updated: version **4.132.0** (4 Dec 2026).
 
 ---
 
@@ -180,6 +180,11 @@ Last updated: version **4.131.0** (3 Dec 2026).
 - **Catching up after rests.** Photos searched while a site rested get that site's search once the rest is over: every other Keep searching turn, and big searches finish the skipped photos by themselves. (4.126)
 - **Big shoots test.** Tools › Big shoots test: pick a folder, PageProof searches the Smart frames and then every frame, and reports copies caught or missed, searches and time saved. Print or save as PDF, hide the name. Test photos never join a client. (4.127)
 - **Tracking tags taken off found links.** ?utm_…, yclid, gclid, fbclid, ved and the like come off every link a search finds (content tags like id= stay), older copies cleaned once and repeats joined with their answer kept; "Link as found" keeps the original address. (4.128)
+- **Big shoots test: Quick or Full check.** A Quick check searches 1 in 5 of the rested frames and estimates the misses with a range; a Full check searches every frame. (4.132)
+- **Big shoots test: plan first, tests in line, carry on.** The plan shows searches and time before anything is searched; several folders line up; a stopped test carries on with one click. (4.132)
+- **Big shoots test: Test goes first and a done notice.** Keep searching can wait for a test, and Windows says when it is done. (4.132)
+- **Big shoots test report for management.** Cost at a price per 1,000 searches, a year worked out, real look-alike sets, a one-page summary print, CSV downloads, and one combined report for several tests. (4.132)
+- **Big shoots test: why each miss, and what if.** Click a missed page to see why Smart skipped it; replay a Full check with 2 or 3 lead frames per set and use that setting for real searches. (4.132)
 
 ## 5. Review the copies found
 
@@ -656,3 +661,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.129 | 3 Dec | Stolen before pages stay out of New |
 | 4.130 | 3 Dec | Sister-site copies sit together in All copies |
 | 4.131 | 3 Dec | Registration dates in more wordings, typed in by hand, maybe-dates to confirm |
+| 4.132 | 4 Dec | Big shoots test: quick check, plan, line, cost, year, what-if, combined report |
