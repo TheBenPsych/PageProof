@@ -387,7 +387,11 @@ async function btRun(t, handles) {
     else if (!t.started && !BT.stopAsk) t.state = 'sorted';
     await PP_BIGTEST.put(t);
   } catch (e) { BT.err = String(e.message || e); await PP_BIGTEST.put(t).catch(() => {}); }
-  finally { BT.busy = ''; BT.busyId = ''; btPaint(true); }
+  finally {
+    // Deleted while it was reading: its last saves must not bring it back.
+    if (BT.gone && BT.gone.has(t.id)) await PP_BIGTEST.drop(t.id).catch(() => {});
+    BT.busy = ''; BT.busyId = ''; btPaint(true);
+  }
 }
 const BT_WHY2 = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.';
 // 3: tests line up. One test reads its folder at a time; their searches line up behind each other.
@@ -517,7 +521,7 @@ Object.assign(ACTS, {
   btlist: async () => { BT.open = ''; BT.err = ''; btGo('bigtest'); },
   btsel: async (v, el) => { if (el && el.checked) BT.sel.add(v); else BT.sel.delete(v); render(true); },
   btall: async () => { if (BT.sel.size < 2) return; location.hash = 'bigtest?all=' + [...BT.sel].map(encodeURIComponent).join(','); },
-  btdel: async v => { if (BT.busyId === v) BT.stopAsk = true; delete BT.go[v]; BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
+  btdel: async v => { if (BT.busyId === v) { BT.stopAsk = true; (BT.gone = BT.gone || new Set()).add(v); } delete BT.go[v]; BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
   bthide: async () => { const t = await PP_BIGTEST.get(BT.open); if (!t) return; t.hide = !t.hide; await PP_BIGTEST.put(t); render(true); },
   btexp: async v => { BT.exp[v] = !BT.exp[v]; render(true); },
   btwhat: async v => { BT.what[BT.open] = +v; render(true); },
