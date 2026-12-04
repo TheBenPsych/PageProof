@@ -253,12 +253,16 @@ V.bigtest = async () => {
   // ---- one test
   if (t) {
     BT.open = t.id;
-    const st = btState(t);
+    // Started while photos still get ready (Ben, 2026-12-04: the page did not show the searching):
+    // the getting-ready line on top, and the searching card and report below it, as when running.
+    const busyCard = () => `<section class="card btrun" id="btRun" data-busy="${esc(t.id)}">${kSq(KC.blue, BTI.folder, 36)}<div><b id="btBusyTxt">${esc(btBusyLine())}</b><span id="btBusyWhy">${esc(BT.why || '')} You can use other pages meanwhile; keep PageProof open until step 2 is done. After that the searches run in the background.</span><div class="kbarline"><i id="btBusyBar" style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
+    const busyTop = BT.busyId === t.id && t.started ? busyCard() : '';
+    const st = busyTop ? 'running' : btState(t);
     let body = '';
     if (BT.busyId === t.id && t.sorted && !t.started && !BT.go[t.id]) {
       body = await btPlanHtml(t);          // 5: the photos get ready behind the plan
-    } else if (BT.busyId === t.id) {
-      body = `<section class="card btrun" id="btRun" data-busy="${esc(t.id)}">${kSq(KC.blue, BTI.folder, 36)}<div><b id="btBusyTxt">${esc(btBusyLine())}</b><span id="btBusyWhy">${esc(BT.why || '')} You can use other pages meanwhile; keep PageProof open until step 2 is done. After that the searches run in the background.</span><div class="kbarline"><i id="btBusyBar" style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
+    } else if (BT.busyId === t.id && !busyTop) {
+      body = busyCard();
     } else if (BT.line.includes(t.id)) {
       body = `<section class="card btrun" id="btRun">${kSq(KC.grey, BTI.list, 36)}<div><b>Waiting its turn to be read</b><span>Another test is reading its photos. This one starts by itself after it. Keep this page open.</span></div><button class="btn kbtn" data-act="btunline" data-v="${esc(t.id)}">Take it out of the line</button></section>`;
     } else if (st === 'shoots') {
@@ -276,7 +280,7 @@ V.bigtest = async () => {
       // 4: overnight pauses, and when each side is done in work hours. 7: Smart's answer first.
       const gap = pr.gap && Date.now() - pr.gap.to < 3 * 86400000 ? `<span class="btgap">Paused from ${btWhen(new Date(pr.gap.from))} to ${btWhen(new Date(pr.gap.to))} while the PC or browser was off, then carried on by itself.</span>` : '';
       const side1 = pr.of1 && pr.n1 >= pr.of1 ? `<span class="tag ok">Smart side done</span> Its answer is in the report below. ` : pr.of1 ? `Smart side: ${pr.n1.toLocaleString()} of ${pr.of1.toLocaleString()}, ${btEta(left1, H)}. ` : '';
-      body = `${fin || st === 'done' ? '' : `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done · about ${btMin(left)} of searching left, ${btEta(left, H)}</b><span>${side1}${first ? 'Keep searching is waiting. It starts again by itself when this test is done.' : 'The Smart frames go first, then the other frames. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.'}</span>${gap}<div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><label class="achk btsw"><input type="checkbox" data-act="btfirst" id="btFirstRun" ${first ? 'checked' : ''}> Test goes first</label><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
+      body = `${fin || st === 'done' ? '' : `<section class="card btrun" id="${busyTop ? 'btRunS' : 'btRun'}">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done · ${left < 60000 ? 'under a minute' : 'about ' + btMin(left)} of searching left, ${btEta(left, H)}</b><span>${side1}${first ? 'Keep searching is waiting. It starts again by itself when this test is done.' : 'The Smart frames go first, then the other frames. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.'}</span>${gap}<div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><label class="achk btsw"><input type="checkbox" data-act="btfirst" id="btFirstRun" ${first ? 'checked' : ''}> Test goes first</label><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
         ${await btReportHtml(t)}`;
     } else {
       const remembered = !!(await PP_BIGTEST.folderOf(t.id));
@@ -284,7 +288,7 @@ V.bigtest = async () => {
       body = `<section class="card btrun" id="btRun">${kSq(KC.amber, BTI.folder, 36)}<div><b>This test stopped at photo ${(t.sorted ? ready : at).toLocaleString()} of ${t.frames.length.toLocaleString()}${t.sorted ? ' (getting photos ready to search)' : ' (reading previews)'}</b><span>${remembered ? 'The folder is remembered. Your browser may ask you to allow reading it.' : 'Pick the same folder again to carry on where it stopped, or delete the test.'}</span></div>${remembered ? `<button class="btn kbtn primary" data-act="btcarry" data-v="${esc(t.id)}" id="btCarry">${BTI.play}Carry on</button>` : ''}<button class="btn kbtn${remembered ? '' : ' primary'}" data-act="btresume">${BTI.folder}Pick the folder again</button></section>
         ${t.jobs && (t.jobs[1] || []).length ? await btReportHtml(t) : ''}`;
     }
-    return hd + `<div class="rvn kpn btpage"><div class="btback noprint"><a class="klink" href="#bigtest" data-act="btlist">‹ All tests</a><span class="sp"></span><button class="klink" data-act="btdel" data-v="${esc(t.id)}">Delete this test</button></div>${BT.err ? `<div class="kbar warn slim" id="btErr"><div><b>${esc(BT.err)}</b></div></div>` : ''}${body}</div>`;
+    return hd + `<div class="rvn kpn btpage"><div class="btback noprint"><a class="klink" href="#bigtest" data-act="btlist">‹ All tests</a><span class="sp"></span><button class="klink" data-act="btdel" data-v="${esc(t.id)}">Delete this test</button></div>${BT.err ? `<div class="kbar warn slim" id="btErr"><div><b>${esc(BT.err)}</b></div></div>` : ''}${busyTop}${body}</div>`;
   }
   BT.open = '';
   for (const s of [...BT.sel]) if (!tests.some(x => x.id === s)) BT.sel.delete(s);
@@ -549,7 +553,23 @@ Object.assign(ACTS, {
   },
 });
 // While a test runs, its page refreshes every 20 seconds.
-setInterval(() => { if (state.shown === 'bigtest' && !BT.busy && !document.hidden && !document.querySelector('#btReport input:focus, #btPlan input:focus, #btName:focus')) render(true); }, 20000);
+// Live updates (Ben, 2026-12-04: "I had to refresh the page to see what it has searched"). Every
+// 5 seconds the open test checks how far its searches are, and the page is drawn again when a
+// search finished (at most every 10 seconds), so the numbers and the report keep up by themselves.
+// It used to wait 20 seconds, and not at all while photos were still getting ready.
+const BT_LIVE = { n: -1, at: 0 };
+async function btLive() {
+  if (state.shown !== 'bigtest' || document.hidden) return;
+  if (document.querySelector('#btReport input:focus, #btPlan input:focus, #btName:focus, #btShoots input:focus, #btPlan select:focus')) return;
+  if (!BT.open) { if (!BT.busy && Date.now() - BT_LIVE.at > 20000) { BT_LIVE.at = Date.now(); render(true); } return; }
+  const t = await PP_BIGTEST.get(BT.open).catch(() => null);
+  if (!t || !t.started || (t.state === 'done' && t.told)) return;
+  const pr = await PP_BIGTEST.progress(t);
+  if (pr.n === BT_LIVE.n || Date.now() - BT_LIVE.at < 10000) return;
+  BT_LIVE.n = pr.n; BT_LIVE.at = Date.now();
+  if (state.shown === 'bigtest' && BT.open === t.id) render(true);
+}
+setInterval(() => { btLive().catch(() => {}); }, 5000);
 // Leaving the page while a test reads its folder: the browser asks first (the reading stops if you leave).
 window.addEventListener('beforeunload', e => { if (BT.busy || BT.line.length) { e.preventDefault(); e.returnValue = ''; } });
 // Tools › All tools: a small card for the test.
