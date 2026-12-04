@@ -212,7 +212,10 @@ const PP_NEWS = (() => {
     if (globalThis.PP_NEWS_URL) return;                               // tests: a local page, no wait
     // 4.133 (Ben, 2026-12-04): Google still asked "are you a robot?" at 20 to 40 seconds, so 45 to 90.
     const wait = lastText + 45000 + Math.random() * 45000 - Date.now();
+    // 4.137 (Ben, 2026-12-04: "stuck at 4%"): the wait is shown on the search card with a countdown.
+    if (wait > 0 && RUN && !RUN.end) RUN.waitUntil = Date.now() + wait;
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    if (RUN) RUN.waitUntil = 0;
     lastText = Date.now();
   };
   // 4.133: several clients on the same news site share one search, ("Name A" OR "Name B") site:x,

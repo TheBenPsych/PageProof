@@ -106,6 +106,24 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   }, OLD);
   ok(!L.done && L.wait.join() === 'Bo Two' && L.rows.join() === 'Dee Four' && L.auto, 'an old day that was marked done after robot checks: the client Google never answered for is to do again, no row for it: ' + JSON.stringify(L));
 
+  // ---- a search whose page was refreshed (Ben, 2026-12-04: "stuck at 4%"): no endless "Searching now"
+  const st = await page.evaluate(async Y => {
+    await PP_NEWS.putDay({ day: Y, done: false, gV: 1, clients: { 'Fay Six': { sites: ['bay-news.example'], arts: [], google: 0, gMiss: ['bay-news.example'] } }, left: [], entered: {}, retryAt: Date.now() + 3600000 });
+    await chrome.storage.local.set({ bnRun: { day: Y, start: Date.now() - 600000, beat: Date.now() - 300000, by: 'you', clients: 6, step: 'google', gDone: 1, gTotal: 7, read: 0, total: 0, found: 0, now: 'Google: x', end: 0 } });
+    return 1;
+  }, Y);
+  await page.goto(url('app.html#bn?day=' + Y)); await page.reload(); await page.waitForTimeout(2500);
+  const sv = await page.evaluate(() => { const t = document.body.innerText; return { live: /Searching now/.test(t), stopped: /The last search stopped part way/.test(t), btn: !!document.querySelector('[data-act="bntry"]:not([disabled])') }; });
+  ok(st && !sv.live && sv.stopped && sv.btn, 'a search stopped by a page refresh says so, with Try anyway, instead of "Searching now" at 4%: ' + JSON.stringify(sv));
+  // ---- the wait between Google searches is shown on the search card
+  const wv = await page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = bnRunCard({ day: PP_NEWS.yesterday(), clients: 6, step: 'google', gDone: 1, gTotal: 7, read: 0, total: 0, found: 0, beat: Date.now(), waitUntil: Date.now() + 61000, now: 'Google: x' }); return box.textContent; });
+  ok(/Next Google search in 61 s/.test(wv), 'the search card counts down to the next Google search: ' + (wv.match(/Next Google search in \d+ s/) || [''])[0]);
+
+  // ---- Keep searching (Ben, 2026-12-04): Google's robot check shows in front of you when you are at the PC
+  const RV = require('fs').readFileSync(require('path').join(__dirname, '../../extension/revsearch.js'), 'utf8');
+  ok(/if \(job\.auto && !job\.bigTest && !t\.asked && await youAreHere\(\)\)/.test(RV) && /api\.idle\.queryState\(120/.test(RV) && /AUTO_ASK_MS = 5 \* 60000/.test(RV) && /restAfterRobot\(t, true\)/.test(RV), 'Keep searching shows the robot check when you used the PC in the last 2 minutes, and rests as before if not answered in 5 minutes or you are away');
+  ok(/if \(!BG \|\| job\.auto\) \{ show\(\);/.test(RV), 'the robot tab comes to the front for Keep searching');
+
   await ctx.close(); srv.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

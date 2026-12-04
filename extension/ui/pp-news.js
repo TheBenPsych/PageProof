@@ -54,6 +54,7 @@ function bnRunCard(r) {
         ${r.range && r.range.n > 1 ? `<div class="bnrange-bar" aria-label="Date range progress"><span class="kfaint">Date range ${esc(bnShort(r.range.from))} to ${esc(bnShort(r.range.to))}</span><span class="bnrange-dots">${Array.from({ length: r.range.n }, (_, k) => `<i class="${k + 1 < r.range.i ? 'ok' : k + 1 === r.range.i ? 'now' : ''}"></i>`).join('')}</span></div>` : ''}
         <div class="bnsteps"><span class="${r.step === 'read' ? 'ok' : ''}">${r.step === 'read' ? '✓' : '●'} <b>Find the day's articles</b> ${r.gDone} of ${r.gTotal} (Google, date set to the day)</span>
           <span>${r.step === 'read' ? '●' : '○'} <b>Read the articles</b> ${r.read} of ${r.total} · ${plural(r.found, 'credited photo')} so far</span></div>
+        ${r.waitUntil > Date.now() && !r.ask ? `<div class="bnnow">Next Google search in <b>${Math.ceil((r.waitUntil - Date.now()) / 1000)} s</b>. Searches are spaced 45 to 90 seconds apart, like a person, so Google does not ask "are you a robot?". Keep this page open while it searches.</div>` : ''}
         ${r.now ? `<div class="bnnow mono">${esc(r.now)}</div>` : ''}</div>
       <button class="btn kbtn" data-act="bnstop"${r.stop ? ' disabled' : ''}>${BNI.stop}${r.stop ? 'Stopping…' : 'Stop'}</button></section>`;
   }
@@ -67,7 +68,8 @@ function bnWatch() {
     const r = PP_NEWS.live() || await PP_NEWS.runInfo();
     const el = document.getElementById('bnRunBox');
     if (el && r && !r.end) el.innerHTML = bnRunCard(r);
-    if (!r || r.end) { clearInterval(BN_T); render(true); }
+    // A search whose page was closed or refreshed stops sending its heartbeat: no more "Searching now".
+    if (!r || r.end || Date.now() - (r.beat || 0) > 90000) { clearInterval(BN_T); render(true); }
   }, 1000);
 }
 function bnDoneCard(d, cls) {
@@ -207,7 +209,7 @@ V.bn = async () => {
     const sel = `<label class="bndate">${BNI.cal}<span>Search date</span><select data-act="bnpickday" aria-label="Search date">${[...new Set([y, ...days, day])].sort().reverse().slice(0, 60).map(s => `<option value="${s}" ${s === day ? 'selected' : ''}>${esc(bnLong(s))}${s === y ? ' (yesterday)' : ''}</option>`).join('')}</select></label>`;
     const due = cls.filter(c => PP_NEWS.dueFor(c, day));
     const cmd = `<div class="bncmd">${sel}<button class="btn primary kbtn" data-act="bnsearch" data-v="${day}"${running || !due.length ? ' disabled' : ''}${!due.length ? ' data-why="No client is due that day. Check their news sites on the Clients tab."' : ''}>${KI.search}Search ${esc(day === y ? 'yesterday' : bnShort(day))} for ${plural(due.length, 'client')}</button><button class="btn kbtn" data-act="bnrange"${running ? ' disabled' : ''}>${BNI.cal}Search a date range</button><span class="sp"></span><span class="kfaint">Today is ${esc(new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}</span></div>`;
-    const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : '';
+    const live = running ? `<div id="bnRunBox">${bnRunCard(run)}</div>` : run && !run.end && run.day === day && d && PP_NEWS.pendingOf(d).length ? `<section class="card bnrun" aria-label="Search stopped"><div class="bnrm"><h2>The last search stopped part way</h2><p class="kmuted" style="margin:4px 0 0">Its PageProof page was closed or refreshed, which stops a Breaking News search. Everything found so far is kept. Press Try anyway or Search again to carry on, and keep the page open while it searches.</p></div></section>` : '';
     const main = d ? bnDoneCard(d, cls) + bnDayTable(d, cls, routeArg('open')) : (running ? '' : `<section class="card bnempty"><h2>${esc(bnLong(day))} is not searched yet</h2><p class="kmuted">${cfg.auto ? 'It runs by itself every morning at ' + esc(bnTime(cfg.time)) + ', or press Search now.' : 'Press Search to run it now.'}</p></section>`);
     body = `${cmd}<div class="bngrid"><div class="kstack">${live}${main}</div>${await bnSide(day, cls, d)}</div>`;
     if (d && routeArg('open')) panel = bnPanel(d, routeArg('open'));
