@@ -23,6 +23,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/search') {
       const qq = u.searchParams.get('q'); qs.push(qq);
+      if (/Gil Seven/.test(qq)) return send('text/html', `<html><body><div id="search"><a href="${base}/a/blocked/"><h3>blocked</h3></a></div></body></html>`);
       if (robot > 0 && /Fay Six/.test(qq) && robot--) return send('text/html', '<html><body>Our systems have detected unusual traffic from your computer network.</body></html>');
       return send('text/html', `<html><body><div id="search"><a href="${base}/a/story/"><h3>story</h3></a></div></body></html>`);
     }
@@ -50,8 +51,8 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const d = await PP_NEWS.getDay(Y), rows = PP_NEWS.rowsOf(d, await PP_NEWS.clients());
     return { robot: !!r.robot, done: d.done, dayDone: PP_NEWS.dayDone(d), wait: PP_NEWS.pendingOf(d), rows: rows.map(x => x.client + ':' + x.statuses.join()), tries: d.gTries, retry: d.retryAt - Date.now(), alarm: (await chrome.storage.local.get('bnRetry')).bnRetry, miss: await PP_NEWS.missing(), auto: await PP_NEWS.missing(new Date(), true) };
   }, Y);
-  ok(qs[0] === '("Ann One" OR "Bo Two" OR "Dee Four" OR "Eve Five") site:bay-news.example' && qs[1] === '"Fay Six" site:bay-news.example', 'clients on the same site share one Google search (4 at most), without " - Ben": ' + JSON.stringify(qs));
-  ok(a.robot && qs.length === 2, 'Google stops at the robot check, the other site is not searched: ' + qs.length + ' searches');
+  ok(qs[0] === '"Ann One" BAY-NEWS' && qs[4] === '"Fay Six" BAY-NEWS', 'one Google search per client, like by hand (4.138), without " - Ben": ' + JSON.stringify(qs));
+  ok(a.robot && qs.length === 5, 'Google stops at the robot check, the other site is not searched: ' + qs.length + ' searches');
   ok(!a.done && !a.dayDone && a.wait.join() === 'Cy Three,Fay Six', 'the day is NOT done, 2 clients are still to search: ' + JSON.stringify(a.wait));
   ok(a.rows.length === 4 && !a.rows.some(x => /Cy Three|Fay Six/.test(x)) && a.rows.every(x => /:none$/.test(x)), 'No Image Found rows only for the 4 clients Google really searched: ' + a.rows.join(', '));
   ok(a.tries === 1 && a.retry > 3500000 && a.alarm && a.alarm.day === Y, 'one try used, it searches again by itself after the rest: ' + JSON.stringify({ tries: a.tries, mins: Math.round(a.retry / 60000) }));
@@ -59,7 +60,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
 
   // ---- Google already resting: nothing searched, no try used
   const b = await page.evaluate(async Y => { const r = await PP_NEWS.runDay(Y, { by: 'you' }); const d = await PP_NEWS.getDay(Y); return { why: r.why, tries: d.gTries, wait: PP_NEWS.pendingOf(d).length }; }, Y);
-  ok(b.why === 'resting' && b.tries === 1 && b.wait === 2 && qs.length === 2, 'Search again while Google rests searches nothing and uses up no try: ' + JSON.stringify(b));
+  ok(b.why === 'resting' && b.tries === 1 && b.wait === 2 && qs.length === 5, 'Search again while Google rests searches nothing and uses up no try: ' + JSON.stringify(b));
 
   // ---- the page says so
   await page.goto(url('app.html#bn?day=' + Y)); await page.waitForTimeout(2500);
@@ -83,7 +84,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { before: !!before, after: await FC.textResting('google'), shown, robot: !!r.robot, done: PP_NEWS.dayDone(d), rows: rows.length, tries: d.gTries, kept: !!d.entered['Bo Two|none'], clients: Object.keys(d.clients).length };
   }, Y);
   ok(c.before && c.shown === 1 && !c.robot && !c.after, 'Try anyway searched though Google rested, showed the robot check in a tab, and the rest ended once it was answered: ' + JSON.stringify(c));
-  ok(qs.length === 5 && qs.slice(2).filter(x => /Fay Six/.test(x)).length === 2 && qs.slice(2).some(x => /Cy Three/.test(x)), 'only the clients still to do were searched (Fay twice: the hidden try and the tab you answered): ' + JSON.stringify(qs.slice(2)));
+  ok(qs.length === 8 && qs.slice(5).filter(x => /Fay Six/.test(x)).length === 2 && qs.slice(5).some(x => /Cy Three/.test(x)), 'only the clients still to do were searched (Fay twice: the hidden try and the tab you answered): ' + JSON.stringify(qs.slice(5)));
   ok(c.done && c.rows === 6 && c.tries === 0 && c.kept && c.clients === 6, 'then the day is done with all 6 rows, and Entered marks are kept: ' + JSON.stringify(c));
 
   // ---- Try anyway, and you close the robot tab: it stops as before, nothing marked searched
@@ -105,6 +106,21 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     return { done: PP_NEWS.dayDone(d), wait: PP_NEWS.pendingOf(d), rows: PP_NEWS.rowsOf(d, []).map(x => x.client), auto: (await PP_NEWS.missing(new Date(), true)).includes(OLD) };
   }, OLD);
   ok(!L.done && L.wait.join() === 'Bo Two' && L.rows.join() === 'Dee Four' && L.auto, 'an old day that was marked done after robot checks: the client Google never answered for is to do again, no row for it: ' + JSON.stringify(L));
+
+  // ---- 4.138: an article Google listed that cannot be opened: "check by hand", never No Image Found
+  robot = 0;
+  const g = await page.evaluate(async D5 => {
+    await chrome.storage.local.set({ fcRest: {}, fcTextRest: {} });
+    await PP_NEWS.updClient('Gil Seven', x => { x.on = true; x.sites = ['gil-news.example']; x.words = []; x.added = Date.now() - 40 * PP_NEWS.DAY; });
+    await PP_NEWS.runDay(D5, { by: 'you' });
+    const d = await PP_NEWS.getDay(D5), rows = PP_NEWS.rowsOf(d, await PP_NEWS.clients()), x = d.clients['Gil Seven'];
+    return { unread: (x.unread || []).length, row: rows.some(r => r.client === 'Gil Seven'), listedAnn: (d.clients['Ann One - Ben'].listed || []).length, googleAnn: d.clients['Ann One - Ben'].google };
+  }, ago(5));
+  ok(g.unread === 1 && !g.row, 'an article Google listed that could not be opened makes "check by hand", not a No Image Found row: ' + JSON.stringify(g));
+  ok(g.listedAnn === 1 && g.googleAnn === 1, 'what Google listed for each client is kept, to compare with a by-hand search');
+  await page.goto(url('app.html#bn?day=' + ago(5))); await page.reload(); await page.waitForTimeout(2500);
+  const gv = await page.evaluate(() => { const t = document.body.innerText; return { hand: /Check by hand:/.test(t), listed: /Google listed 1 link/.test(t) }; });
+  ok(gv.hand && gv.listed, 'the day shows Check by hand and how many links Google listed: ' + JSON.stringify(gv));
 
   // ---- a search whose page was refreshed (Ben, 2026-12-04: "stuck at 4%"): no endless "Searching now"
   const st = await page.evaluate(async Y => {

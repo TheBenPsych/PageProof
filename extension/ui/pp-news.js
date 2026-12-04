@@ -79,7 +79,7 @@ function bnDoneCard(d, cls) {
   const pics = names.reduce((a, n) => a + (d.clients[n].arts || []).filter(x => !x.known).reduce((b, x) => b + x.pics.length, 0), 0);
   // 4.133 (Ben, 2026-12-04): clients Google has not searched yet are not "nothing found".
   const wait = PP_NEWS.pendingOf(d), nw = wait.length;
-  const empty = names.filter(n => !(d.clients[n].arts || []).length && !wait.includes(n)).length;
+  const empty = names.filter(n => !(d.clients[n].arts || []).length && !wait.includes(n) && !(d.clients[n].unread || []).length).length;
   const mins = Math.max(1, Math.round((d.ms || 0) / 60000));
   const when = d.end ? new Date(d.end) : null;
   const part = d.stopped || nw > 0 || (!d.done && d.retryAt > 0);
@@ -105,9 +105,11 @@ function bnDayTable(d, cls, openKey) {
   const entered = new Set(rows.filter(r => r.entered).map(r => r.key));
   let h = '';
   for (const n of names) {
-    const x = d.clients[n], arts = x.arts || [], wait = (x.gMiss || []).length > 0;
+    const x = d.clients[n], arts = x.arts || [], wait = (x.gMiss || []).length > 0, unread = x.unread || [];
+    // 4.138: what Google listed for this client, so a "nothing" can be checked against a by-hand search.
+    const listed = (x.listed || []).filter(l => !arts.some(a => a.key === PP_NEWS.linkKey(l.url)));
     const ps = arts.reduce((a, b) => a + b.pics.length, 0);
-    h += `<tr class="bncl"><td colspan="4" class="bnclh">${kAv(n)}<b>${esc(n)}</b><span class="kfaint">${esc((x.sites || []).join(', '))} · ${arts.length ? plural(arts.length, 'article') + ' · ' + plural(ps, 'photo') : wait ? 'not searched yet' : 'nothing with their credit'}</span>
+    h += `<tr class="bncl"><td colspan="4" class="bnclh">${kAv(n)}<b>${esc(n)}</b><span class="kfaint">${esc((x.sites || []).join(', '))} · ${arts.length ? plural(arts.length, 'article') + ' · ' + plural(ps, 'photo') : wait ? 'not searched yet' : unread.length ? 'check by hand' : 'nothing with their credit'}${!wait && x.google != null ? ' · Google listed ' + plural(x.google, 'link') : ''}</span>
       ${(x.sugg || []).length ? `<span class="bnsugtag" title="${esc(x.sugg.join(' · '))}">New credit wording seen</span>` : ''}</td></tr>`;
     for (const a of arts) {
       const st = bnArtStat(a), key = n + '|' + a.key, sel = openKey === key;
@@ -116,7 +118,10 @@ function bnDayTable(d, cls, openKey) {
         <td><span class="bnmini" title="${plural(a.pics.length, 'picture')}">${a.pics.slice(0, 2).map(p => bnPic(p.img)).join('')}${a.pics.length > 2 ? `<b class="kfaint">+${a.pics.length - 2}</b>` : ''}</span></td>
         <td>${a.status === 'skip' ? '<span class="bntag none">Not hers</span>' : st.length ? st.map(bnTag).join('') : '<span class="bntag none">No photo kept</span>'}${a.via && a.via.length === 1 && a.via[0] === 'list' ? '<span class="bnvia" title="Google did not list this one. It came from the site\'s own list of the day.">site list</span>' : ''}</td><td>${portal}</td></tr>`;
     }
-    if (!arts.length && wait) h += `<tr class="bnnone"><td class="kfaint" colspan="2">Not searched yet: Google was resting after a robot check (${esc((x.gMiss || []).join(', '))})</td><td><span class="bntag rec">Not searched</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
+    if (unread.length) h += `<tr class="bnnone"><td colspan="2"><b>Check by hand:</b> <span class="kfaint">${plural(unread.length, 'article')} Google listed could not be opened, so no No Image Found row.</span>${unread.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</td><td><span class="bntag rec">Check by hand</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
+    if (listed.length) h += `<tr class="bnnone"><td colspan="4"><details><summary class="kfaint">${plural(listed.length, 'other article')} Google listed for ${esc(n)}, read with no credited photo found</summary>${listed.map(l => `<div><a href="${safeUrl(l.url)}" target="_blank" rel="noreferrer">${esc(l.title || l.url)}</a></div>`).join('')}</details></td></tr>`;
+    if (!arts.length && unread.length) { /* the Check by hand row above */ }
+    else if (!arts.length && wait) h += `<tr class="bnnone"><td class="kfaint" colspan="2">Not searched yet: Google was resting after a robot check (${esc((x.gMiss || []).join(', '))})</td><td><span class="bntag rec">Not searched</span></td><td><span class="kfaint">No row yet</span></td></tr>`;
     else if (!arts.length) h += `<tr class="bnnone"><td class="kfaint" colspan="2">No articles with their credit on ${esc(bnShort(d.day))}</td><td>${bnTag('none')}</td><td>${entered.has(n + '|none') ? '<span class="bntag done">✓ Entered</span>' : '<span class="bntag none">To enter</span>'}</td></tr>`;
   }
   return `<section class="card bntbl bnarts" aria-label="Articles"><table><colgroup><col><col style="width:116px"><col style="width:168px"><col style="width:140px"></colgroup><thead><tr><th>Article (URL Found)</th><th>Their photos</th><th>Found from URL</th><th>Portal</th></tr></thead><tbody>${h}</tbody></table>
@@ -133,7 +138,7 @@ async function bnSide(day, cls, d) {
   const ent = rows.filter(r => r.entered).length, none = rows.filter(r => r.statuses[0] === 'none').length;
   return `<div class="kstack">
     <section class="card bnside" aria-label="Where it looks"><div class="kh2">Where it looks</div><p class="kmuted">Google's results for the day, read once each.</p>
-      <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" site:${esc(sites[0] || 'their news site')}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(gUntil)) : 'Working'}</span></div>
+      <div class="ksr"><span class="keng big g">G</span><span class="kn1"><b>Google, date set to the day</b><span>"Client name" ${esc(String(sites[0] || 'nypost.com').split('.')[0].toUpperCase())}, ${esc(bnShort(day))} only. Same as by hand.</span></span><span class="cst ${gRest ? 'warn' : 'ok'}">${gRest ? 'Rests until ' + esc(kClock(gUntil)) : 'Working'}</span></div>
       <div class="ksr">${kSq(KC.grey, BNI.cal, 36)}<span class="kn1"><b>${c.auto ? 'Every morning at ' + esc(bnTime(c.time)) : 'Every morning is off'}</b><span>${c.auto ? 'Searches yesterday for every client that is on, while a PageProof page is open or the browser is running' : 'Turn it on in Past days'}</span></span></div></section>
     <section class="card bnside" aria-label="Last 7 days"><div class="kh2">Last 7 days</div><p class="kmuted">A day nobody searched stays yellow until it is done.</p>
       <div class="bndays">${days.map(([dd, k]) => `<button class="bnday ${k}${dd === day ? ' now' : ''}" data-act="bnday" data-v="${dd}">${esc(PP_NEWS.dayOf(dd).toLocaleDateString(undefined, { weekday: 'short' }))}<b>${PP_NEWS.dayOf(dd).getDate()}</b><i>${k === 'ok' ? '✓ done' : k === 'miss' ? 'to do' : 'not due'}</i></button>`).join('')}</div>
@@ -198,7 +203,7 @@ V.bn = async () => {
   const ctl = `<div class="rvn-ctl kctl"><div class="utabs" role="tablist" aria-label="Breaking News">${tabs.map(([v, l, c]) => `<button role="tab" aria-selected="${v === TAB}" class="${v === TAB ? 'on' : ''}" data-act="bntab" data-v="${v}">${esc(l)}${c ? ` <span>${c}</span>` : ''}</button>`).join('')}</div><span class="sp"></span>
     <button class="btn kbtn" data-act="bnhow" aria-expanded="${BNS.how}">${KI.info}How it works</button><button class="btn kbtn" data-act="bntab" data-v="past">${BNI.cal}${cfg.auto ? 'Every morning at ' + esc(bnTime(cfg.time)) : 'Every morning: off'}</button></div>`;
   const how = BNS.how ? `<section class="card chow" aria-label="How it works"><div class="kh2">How it works</div>
-    ${[[KC.blue, KI.search, 'Find the day\'s articles', 'Google with the date set to that day ("Name" site:nypost.com), for each client and news site'], [KC.purple, BNI.news, 'Read each article once', 'Pictures whose caption has the client\'s credit are kept, with the biggest copy. Articles published on another day are left out'], [KC.green, BNI.down, 'Save and enter', 'Save the photos with the firm\'s names, then enter one portal row per article, and a No Image Found row when there was nothing']]
+    ${[[KC.blue, KI.search, 'Find the day\'s articles', 'Google with the date set to that day ("Name" NYPOST), one search for each client and news site, like by hand'], [KC.purple, BNI.news, 'Read each article once', 'Pictures whose caption has the client\'s credit are kept, with the biggest copy. Articles published on another day are left out'], [KC.green, BNI.down, 'Save and enter', 'Save the photos with the firm\'s names, then enter one portal row per article, and a No Image Found row when there was nothing']]
       .map(([c, i, b, t], k) => `<div class="chs"><span class="chn">${k + 1}</span>${kSq(c, i, 32)}<span class="kn1"><b>${b}</b><span>${t}</span></span></div>`).join('')}
     <p class="kfoot">Nothing is written to Google Drive. Photos and proof PDFs go to Downloads › PageProof › Breaking News. Move them into Drive yourself, as now.</p></section>` : '';
 

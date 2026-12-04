@@ -16,7 +16,9 @@ const PP_NEWS = (() => {
   const DAY = 864e5;
   const KEEP_DAYS = 60;            // days of results kept
   const MAX_LIST = 250;            // articles taken from one site's daily list
-  const GOOGLE_PAGES = 2;          // result pages read per Google search (10 links each)
+  // 4.138 (Ben, 2026-12-04: PageProof found 2 articles where his by-hand search found 13): one
+  // client per search again, like by hand, and up to 3 pages of results (30 links).
+  const GOOGLE_PAGES = 3;          // result pages read per Google search (10 links each)
   const late = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('no answer')), ms))]);
   const get = async (url, kind = 'text', ms = 20000) => {
     const r = await late(typeof ppCalmFetch === 'function' ? ppCalmFetch(url, kind) : fetch(url, { credentials: 'omit', redirect: 'follow' }), ms);
@@ -220,10 +222,13 @@ const PP_NEWS = (() => {
   };
   // 4.133: several clients on the same news site share one search, ("Name A" OR "Name B") site:x,
   // so 12 clients take about 4 Google searches instead of 14. Fewer searches = fewer robot checks.
-  const GROUP = 4;
+  const GROUP = 1;
+  // 4.138 (Ben, 2026-12-04): the team searches "Robert Miller" NYPOST (the site's name as a word,
+  // date set to the day), not site:nypost.com, and finds far more. PageProof searches the same way.
+  const siteWord = site => String(site || '').split('.')[0].toUpperCase();
   const queryOf = (cls, site) => {
     const qs = cls.map(c => '"' + (c.q || searchName(c.name)) + '"');
-    return (qs.length > 1 ? '(' + qs.join(' OR ') + ')' : qs[0]) + ' site:' + site;
+    return (qs.length > 1 ? '(' + qs.join(' OR ') + ')' : qs[0]) + ' ' + siteWord(site);
   };
   // Try anyway (Ben, 2026-12-04): "Allow pushing past a cool down to try." With o.force the search
   // goes ahead while Google rests. If Google shows "are you a robot?", that page opens in a normal
@@ -249,6 +254,18 @@ const PP_NEWS = (() => {
       if (o.onAsk) o.onAsk(false);
       if (tab) api.tabs.remove(tab.id).catch(() => {});
     }
+  }
+  // An article page read in a quiet tab, like a person opening it (for sites that refuse plain reads).
+  async function readInTab(u) {
+    if (globalThis.PP_NEWS_URL && !globalThis.PP_NEWS_TAB) return '';
+    if (typeof PP_SOCIAL === 'undefined' || !PP_SOCIAL.openQuiet || !api.scripting) return '';
+    let tab = null;
+    try {
+      tab = await PP_SOCIAL.openQuiet(u);
+      await new Promise(r => setTimeout(r, 1500));
+      const [r] = await late(api.scripting.executeScript({ target: { tabId: tab.id }, func: () => document.documentElement.outerHTML }), 30000);
+      return (r && r.result) || '';
+    } catch (e) { return ''; } finally { if (tab) PP_SOCIAL.closeQuiet(tab); }
   }
   async function googleDay(cl, site, day, o = {}) {
     const cls = Array.isArray(cl) ? cl : [cl];
@@ -453,7 +470,7 @@ const PP_NEWS = (() => {
         if (g.asked) asked = true;
         if (g.robot) robot = true;
         if (g.resting || g.robot || g.why) gSkip = true;
-        for (const l of g.links) addLink(j.site, l, 'google');
+        for (const l of g.links) addLink(j.site, l, 'google', j.cls.length === 1 ? j.cls[0].name : '');
         if (!g.resting && !g.robot && !g.why) for (const cl of j.cls) { const x = d.clients[cl.name]; x.gMiss = x.gMiss.filter(z => z !== j.site); x.google += g.links.length; }
         r.gDone++; await save();
       }
@@ -479,8 +496,20 @@ const PP_NEWS = (() => {
           r.now = e.url; await save();
           const known = here.filter(cl => cl.known[linkKey(e.url)]);
           let html = '';
-          try { html = await get(e.url, 'text', 20000); } catch (err) { r.read++; stat('bn.page.fail'); continue; }
-          r.read++; stat('bn.page');
+          try { html = await get(e.url, 'text', 20000); } catch (err) { html = ''; }
+          // 4.138: a news site that turns away a plain page read is read in a quiet tab instead,
+          // like a person opening it. Still unreadable: those clients get "check by hand", never
+          // No Image Found.
+          if (!html || html.length < 5000) { const t = await readInTab(e.url); if (t && t.length > (html || '').length) { html = t; stat('bn.page.tab'); } }
+          r.read++;
+          if (!html) {
+            stat('bn.page.fail');
+            for (const cl of here.filter(c => e.for.has(c.name) || !e.for.size)) { const x = d.clients[cl.name]; if (x) (x.unread || (x.unread = [])).push({ url: e.url, title: e.title || '' }); }
+            continue;
+          }
+          stat('bn.page');
+          // Google listed it for these clients: kept to show "Google listed it, no credited photo found".
+          for (const n of e.for) { const x = d.clients[n]; if (x) (x.listed || (x.listed = [])).push({ url: e.url, title: e.title || '' }); }
           // Quick look first: an article that names none of the clients is not read further.
           const low = norm(html);
           const who = here.filter(cl => cl.words.some(w => low.includes(norm(w))) || (cl.last.length > 3 && low.includes(cl.last.toLowerCase())));
@@ -693,7 +722,7 @@ const PP_NEWS = (() => {
           recs: rc.map(p => ({ file: (p.hint && p.hint.file) || '', orig: '' })), recReg: recReg.length, recNot: recNot.length, note: '', title: a.title });
       }
       // 4.133: never a No Image Found row for a client Google has not searched yet.
-      if (!used.length && !(x.arts || []).some(a => a.known) && !missOf(x).length) rows.push({ key: n + '|none', client: n, portalNo: cl ? cl.portalNo : '', date: slash(d.day), day: d.day, url: '', statuses: ['none'], found: STATUS.none, news: [], pools: [], recs: [], note: '', title: '' });
+      if (!used.length && !(x.arts || []).some(a => a.known) && !missOf(x).length && !(x.unread || []).length) rows.push({ key: n + '|none', client: n, portalNo: cl ? cl.portalNo : '', date: slash(d.day), day: d.day, url: '', statuses: ['none'], found: STATUS.none, news: [], pools: [], recs: [], note: '', title: '' });
     }
     for (const r of rows) r.entered = !!(d.entered || {})[r.key];
     return rows;
