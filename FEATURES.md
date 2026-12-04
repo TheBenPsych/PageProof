@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.135.0** (4 Dec 2026).
+Last updated: version **4.135.1** (4 Dec 2026).
 
 ---
 
@@ -676,3 +676,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.133 | 4 Dec | Big shoots test: sets by moment, 1 in 10, work-day plan, Smart answer first |
 | 4.134 | 4 Dec | Breaking News Try anyway during a Google rest |
 | 4.135 | 4 Dec | Big shoots test: pick one shoot, why Smart searches these |
+| 4.135.1 | 4 Dec | Fix: Big shoots test: live updates while searching |
