@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.132.2** (4 Dec 2026).
+Last updated: version **4.132.3** (4 Dec 2026).
 
 ---
 
@@ -405,6 +405,7 @@ Last updated: version **4.132.2** (4 Dec 2026).
 - **Text searches rest on their own.** A robot check in Breaking News or Credit search rests only those Google text searches; Google Lens keeps searching. A Lens robot check rests 30 minutes first, longer if it asks again. (4.127.2)
 - **Evidence reports print cleanly.** US Letter at 300 dots per inch; a long report flows onto a follow-on page so no part (like the fingerprints) is ever dropped; tables are never split mid-row. (4.128.2)
 - **Clearer folder notices.** A too-long folder says how long its address is and which name is longest; a new folder shows its own name with its client ID. (4.132.1)
+- **Breaking News never guesses after a robot check.** Clients Google did not search get no No Image Found row and the day stays unfinished; fewer, calmer Google searches. (4.132.3)
 
 ---
 
@@ -665,3 +666,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.132 | 4 Dec | Big shoots test: quick check, plan, line, cost, year, what-if, combined report |
 | 4.132.1 | 4 Dec | Fix: Clearer too-long folder and new folder notices |
 | 4.132.2 | 4 Dec | Fix: Weekly spot check counts right and finishes |
+| 4.132.3 | 4 Dec | Fix: Breaking News robot checks no longer finish the day |
