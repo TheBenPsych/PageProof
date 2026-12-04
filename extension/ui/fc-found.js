@@ -338,6 +338,8 @@ const spamOut = c => !!c.spam && c.status === 'new' && state.fSpam === 'hide';
 const knownOut = c => !!c.known && c.status === 'new' && state.fKnown !== 'any' && state.fKnown !== 'only';
 const visible0 = c => !siteHidden(c) && !countryOut(c) && !spamOut(c);
 const visible = c => visible0(c) && !knownOut(c);
+// On the Set aside tab (the same test as asideIn in the list): used by the weekly spot check (pp-aside.js).
+globalThis.ppAsideShown = c => !siteHidden(c) && !countryOut(c) && typeof ppAsideOf === 'function' && !!ppAsideOf(c);
 
 // ---------------------------------------------------------------- the copy details panel
 function regBox(p, reg) {
