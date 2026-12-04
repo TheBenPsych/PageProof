@@ -133,3 +133,9 @@
   body.btprinting .ktiles2.bttiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
   body.btprinting .btsets img { break-inside: avoid; }
 }
+/* Big shoots test speed picks (2026-12-04): photos getting ready behind the plan, work hours, overnight pause */
+.btready { margin-bottom: 12px; }
+.btreadyp { margin: 0 0 10px; }
+.btwork { gap: 8px; align-items: center; flex-wrap: wrap; }
+.btwork select { width: auto; min-width: 7em; }
+.btgap { display: block; margin-top: 4px; color: var(--muted, #64748b); font-size: 12.5px; }

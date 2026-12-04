@@ -68,6 +68,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const w = await page.evaluate(async () => {
     const cl = await FC.DB.get('clients', 'BIG'), all = await FC.DB.all('photos');
     const m = all.find(p => p.bigSet && p.bigSet !== p.id && FC.resting(p, cl));
+    const size = all.filter(p => p.bigSet === m.bigSet).length;
     const n = await FC.wakeShoot(m.id, m.bigSet);
     const m2 = await FC.DB.get('photos', m.id);
     const woke = !FC.resting(m2, cl) && FC.plan(m2, cl).tier === 0;
@@ -80,9 +81,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const cl2 = await FC.DB.get('clients', 'BIG');
     const none = (await FC.DB.all('photos')).filter(p => FC.resting(p, cl2)).length;
     await FC.setBigMode('BIG', 'smart');
-    return { n, woke, liked, back, none };
+    return { n, size, woke, liked, back, none };
   });
-  ok(w.n === 30 && w.woke, 'Waking a set gives each of its 30 frames one search, next in line');
+  ok(w.n === w.size && w.n >= 30 && w.woke, 'Waking a set gives each of its ' + w.size + ' frames one search, next in line');
   ok(w.liked && w.back, 'Mark likely takes a frame out of resting, and Undo puts it back');
   ok(w.none === 0, 'Search every frame: nothing rests');
   // 4. the client page

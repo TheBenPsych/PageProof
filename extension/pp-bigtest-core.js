@@ -74,49 +74,95 @@ const PP_BIGTEST = (() => {
     const k = await FC.keep();
     const bigFrom = [50, 100, 200].includes(+k.bigFrom) ? +k.bigFrom : 100;
     const leads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1;
+    const setMode = FC.SET_MODES[k.bigSets] ? k.bigSets : 'moment';
     const wl = FC.bigWords(k.likelyWords, FC.BIG_WORDS_LIKELY), wr = FC.bigWords(k.restWords, FC.BIG_WORDS_REST);
     const shoots = new Map();
     for (const f of frames) { if (f.bad) continue; const s = FC.shootKey(f); if (!shoots.has(s)) shoots.set(s, []); shoots.get(s).push(f); }
     let sets = 0, big = 0;
-    for (const ps of shoots.values()) { const r = FC.sortShoot(ps, bigFrom, wl, wr, leads); if (r.big) { big++; sets += r.sets.length; } }
+    for (const ps of shoots.values()) { const r = FC.sortShoot(ps, bigFrom, wl, wr, leads, setMode); if (r.big) { big++; sets += r.sets.length; } }
     for (const f of frames) {
       if (f.bad) { f.ph = 0; continue; }
       f.ph = FC.resting(f, null, k) ? 2 : 1;
       f.why = FC.likelyOf(f).slice(0, 3);
       f.lead = f.bigSet === f.id ? 1 : 0;
     }
-    return { bigFrom, leads, shoots: shoots.size, big, sets };
+    return { bigFrom, leads, setMode, shoots: shoots.size, big, sets };
   }
   // The plan before any searching (pick 2): how many searches each side needs, and about how long.
   async function plan(t) {
     const ok = t.frames.filter(f => !f.bad), smart = ok.filter(f => f.ph === 1).length, other = ok.length - smart;
     const rate = (await FC.meta.get('bigTestRate').catch(() => 0)) || BT_RATE;
-    const sample = Math.ceil(other / BT_SAMPLE);
-    return { photos: ok.length, bad: t.frames.length - ok.length, sets: (t.sort && t.sort.sets) || 0, smart, other, sample, rate, measured: rate !== BT_RATE,
-      msSmart: smart * rate, msFull: other * rate, msQuick: sample * rate };
+    const sample = Math.ceil(other / BT_SAMPLE), sample10 = Math.ceil(other / 10);
+    return { photos: ok.length, bad: t.frames.length - ok.length, sets: (t.sort && t.sort.sets) || 0, smart, other, sample, sample10, rate, measured: rate !== BT_RATE,
+      msSmart: smart * rate, msFull: other * rate, msQuick: sample * rate, msQuick10: sample10 * rate, ready: ok.filter(f => f.job).length };
   }
   // A stable random pick of 1 in 5 of the other frames for a Quick check (pick 1).
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function sample(t) {
-    if (t.sampled) return;
-    const rest = t.frames.filter(f => f.ph === 2 || f.ph === 3);
-    if (t.mode === 'quick') {
-      // Shuffle by a hash of the test and file name, then take every 5th: exactly 1 in 5, spread at random.
-      const order = rest.slice().sort((a, b) => hash(t.id + a.id) - hash(t.id + b.id));
-      const take = new Set(order.filter((f, i) => i % BT_SAMPLE === 0).map(f => f.id));
-      for (const f of rest) f.ph = take.has(f.id) ? 2 : 3;
-    } else for (const f of rest) f.ph = 2;
-    t.sampled = 1;
+  // The other frames in a fixed random order (a hash of the test and file name). Photos get ready in
+  // this order, and a sample is its first part, so 1 in 10 is the first half of 1 in 5.
+  const restOrder = t => t.frames.filter(f => !f.bad && (f.ph === 2 || f.ph === 3)).sort((a, b) => hash(t.id + a.id) - hash(t.id + b.id));
+  const rateOf = t => (t.mode === 'quick' ? ([5, 10].includes(+t.rate) ? +t.rate : BT_SAMPLE) : 1);
+  // The frames a Start with these settings needs ready (Smart frames, then the sample's part of the others).
+  function needs(t, g = {}) {
+    const x = { ...t, ...g }, order = restOrder(t), take = Math.ceil(order.length / rateOf(x));
+    return [...t.frames.filter(f => !f.bad && f.ph === 1), ...(t.sampled ? order.filter(f => f.ph === 2) : order.slice(0, take))];
   }
-  // Step 2: get each photo ready (a search copy drawn from its pixels) and start the searches:
-  // all Smart frames first, then the other frames, at most 50 photos a search.
-  async function prepareAndStart(t, handles, onStep, stop = () => false) {
-    t.jobs = t.jobs || { 1: [], 2: [] };
+  function sample(t) {
+    if (t.sampled) return [];
+    const order = restOrder(t), take = Math.ceil(order.length / rateOf(t)), out = [];
+    order.forEach((f, i) => { f.ph = i < take ? 2 : 3; if (f.ph === 3 && f.job) out.push(f); });
+    t.sampled = 1;
+    return out;                                                // frames that were made ready but are not needed
+  }
+  // Step 2: get each photo ready (a search copy drawn from its pixels), at most 50 photos a search.
+  // Smart frames first, then the other frames in their random order. Before Start (the plan is
+  // shown) the searches are made but held (2026-12-04, Ben's speed pick 5); go() says when Start
+  // was pressed, and then they are queued at once, Smart searches first.
+  // Test searches run at the Quick pace (pick 6), unless a site asked for a robot check today.
+  async function pace() {
+    try { const ra = (await api.storage.local.get('fcRobotAt')).fcRobotAt || {}; const day = new Date().toDateString(); return Object.values(ra).some(at => at && new Date(at).toDateString() === day) ? 'normal' : 'quick'; }
+    catch (e) { return 'normal'; }
+  }
+  async function release(t) {
+    // Start pressed: drop the made-ready frames the sample does not need, then queue the held searches.
+    const drop = sample(t);
+    const byJob = new Map(); for (const f of drop) { if (!byJob.has(f.job)) byJob.set(f.job, new Set()); byJob.get(f.job).add(f.id); delete f.job; delete f.ji; }
     for (const ph of [1, 2]) {
-      const todo = t.frames.filter(f => f.ph === ph && !f.job && !f.bad);
+      const keep = [];
+      for (const id of t.jobs[ph] || []) {
+        const j = await RS_DB.get('jobs', id).catch(() => null);
+        if (!j) continue;
+        if (byJob.has(id)) {
+          j.pics = j.pics.filter(p => !byJob.get(id).has(p.btId)).map((p, i) => ({ ...p, i }));
+          if (!j.pics.length) { await RS_DB.del('jobs', id).catch(() => {}); continue; }
+          j.pics.forEach((p, i) => { const f = t.frames.find(x => x.id === p.btId); if (f) f.ji = i; });
+          await RS_DB.put('jobs', id, j);
+        }
+        keep.push(id);
+      }
+      t.jobs[ph] = keep;
+    }
+    const held = new Set(t.held || []);
+    for (const ph of [1, 2]) for (const id of t.jobs[ph]) if (held.has(id)) { const j = await RS_DB.get('jobs', id).catch(() => null); if (j) await RS_JOB.open(j, { quiet: true }); }
+    t.held = []; t.started = t.started || new Date().toISOString();
+    t.state = needs(t).every(f => f.job) ? 'running' : 'preparing';
+    if (t.first) await setFirst(t.id, true);
+    await put(t);
+  }
+  async function prepareAndStart(t, handles, onStep, stop = () => false, go = () => true) {
+    t.jobs = t.jobs || { 1: [], 2: [] }; t.held = t.held || [];
+    if (t.sampled && !t.started && !t.held.length && (t.jobs[1] || []).length) t.started = t.created;   // a test from before 4.133
+    const want = () => { const g = go(); if (g && !t.started) return g; return null; };
+    const startNow = async () => { const g = want(); if (g) { Object.assign(t, g); await release(t); } };
+    await startNow();
+    const speed = await pace();
+    for (const ph of [1, 2]) {
+      const todo = ph === 1 ? t.frames.filter(f => f.ph === 1 && !f.job && !f.bad) : restOrder(t).filter(f => !f.job && (!t.sampled || f.ph === 2));
       for (let i = 0; i < todo.length; i += BT_JOB) {
         if (stop()) return false;
-        const chunk = todo.slice(i, i + BT_JOB), pics = [];
+        await startNow();
+        const chunk = todo.slice(i, i + BT_JOB).filter(f => !t.sampled || f.ph === ph || (ph === 2 && f.ph === 2)), pics = [];
+        if (t.sampled && ph === 2 && !chunk.length) break;
         const got = new Array(chunk.length);
         await btPool(chunk, BT_PREP, async (f, k) => {
           if (stop()) return;
@@ -129,17 +175,20 @@ const PP_BIGTEST = (() => {
         if (stop()) return false;
         pics.push(...got.filter(Boolean));
         if (!pics.length) continue;
-        const job = await RS_JOB.create(pics, { kind: 'new' });
+        const job = await RS_JOB.create(pics, { kind: 'new', speed });
         if (!job) throw new Error('No search site is ticked. Tick at least one in Settings › Searching.');
         job.bigTest = { id: t.id, ph, part: t.jobs[ph].length + 1 };
+        job.speed = speed;
         await RS_DB.put('jobs', job.id, job);
         pics.forEach((p, k) => { const f = t.frames.find(x => x.id === p.btId); if (f) { f.job = job.id; f.ji = k; } });
         t.jobs[ph].push(job.id);
-        await RS_JOB.open(job, { quiet: true });
+        if (t.started) await RS_JOB.open(job, { quiet: true }); else t.held.push(job.id);
         await put(t);
+        await startNow();
       }
     }
-    return true;
+    await startNow();
+    return !!t.started;
   }
   async function smallThumb(url) {
     try {
@@ -248,14 +297,19 @@ const PP_BIGTEST = (() => {
       const show = g.slice().sort((a, b) => rank(a) - rank(b) || byName(a, b)).slice(0, 6).sort(byName);
       return { n: g.length, frames: show.map(f => ({ tb: f.tb, name: f.name, label: f.lead ? 'Lead' : f.lead2 ? 'Lead' : f.why && f.why.length ? 'Likely: ' + String(f.why[0]).toLowerCase() : 'Rested', lead: !!(f.lead || f.lead2) })) };
     });
-    return { frames: t.frames.filter(f => !f.bad && !f.missing).length, bad: t.frames.filter(f => f.bad || f.missing).length, sets, leads: fr.filter(f => f.lead || f.lead2).length, likely: fr.filter(f => f.why && f.why.length).length,
+    return { rate: t.mode === 'quick' ? ([5, 10].includes(+t.rate) ? +t.rate : BT_SAMPLE) : 1, smartDone: !!(of[1] && done[1] === of[1]), frames: t.frames.filter(f => !f.bad && !f.missing).length, bad: t.frames.filter(f => f.bad || f.missing).length, sets, leads: fr.filter(f => f.lead || f.lead2).length, likely: fr.filter(f => f.why && f.why.length).length,
       ph1: of[1], ph2: of[2], of3, quick, n1, n2, n3, all: n1 + n2 + n3, smartN, wokenN: [...by.values()].filter(st => how(st.f) === 'woken').length + woken3, hitSets: hitSets.size,
       ms1: ms(1), ms2: ms(2), perPhoto, pages: all.length, caught: caught.length, missed: m, est, finished, gallery,
       framesWith: [...by.values()].filter(st => st.pages.length).length, fp: new Map([...by.values()].filter(st => st.done).map(st => [st.f.id, st.pages])), rows };
   }
   // The headline sentence (report, Windows notice and the combined report).
   function headline(r) {
-    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0), BT_SAMPLE = r.rate || 5;
+    // Smart's answer first (speed pick 7): the Smart side is done, the other side still runs.
+    if (!r.finished && r.ph1 && r.n1 === r.ph1) {
+      const more = r.missed;
+      return `Smart side done${r.ms1 ? ' after ' + (r.ms1 < 5400000 ? Math.round(r.ms1 / 60000) + ' min' : Math.round(r.ms1 / 360000) / 10 + ' hours') : ''}: Smart found ${r.caught === 1 ? '1 copy page' : r.caught + ' copy pages'} with ${r.smartN.toLocaleString()} searches. ${r.quick ? 'Sample' : 'Every frame'}: ${r.n2.toLocaleString()} of ${r.ph2.toLocaleString()} searched so far${more ? ', ' + (more === 1 ? '1 more page' : more + ' more pages') + ' found' : ''}. The full verdict comes when that side is done.`;
+    }
     if (!r.pages && !(r.est && r.est.high)) return 'No copies were found in this folder, so there was nothing for Smart to miss.';
     if (!r.pages) return `No copies were found in the sample. Estimated for the whole folder: 0 to ${r.est.high} pages missed (from a 1 in ${BT_SAMPLE} sample).`;
     const s = `Smart caught ${r.caught} of ${r.pages} pages` + (r.missed || r.quick ? ` (${pct(r.caught, r.pages)}%)` : '') + ` with ${pct(r.smartN, r.all)}% of the searches.`;
@@ -263,42 +317,64 @@ const PP_BIGTEST = (() => {
     if (!r.missed) return `Smart caught every copy found: ${r.caught} of ${r.pages} pages, with ${pct(r.smartN, r.all)}% of the searches.`;
     return s + ` ${r.missed === 1 ? '1 page was' : r.missed + ' pages were'} only found by searching every frame.`;
   }
-  // What if (pick 14): replay a finished Full check with 1, 2 or 3 lead frames per set. No new searching:
-  // every frame was searched, so what each frame found is already known.
-  function whatIf(t, r, n) {
+  // What if (pick 14, and speed pick 1): replay a finished Full check with other look-alike sets
+  // (strict, by moment, loose) and 1, 2 or 3 lead frames per set. No new searching: every frame
+  // was searched, so what each frame found is already known.
+  function whatIf(t, r, n, mode) {
     const fr = t.frames.filter(f => !f.bad && !f.missing && f.job && r.fp.has(f.id));
-    const S = new Set(fr.filter(f => f.ph === 1 && !f.lead && !f.lead2).map(f => f.id));
-    const sets = new Map();
-    for (const f of fr) if (f.bigSet) { if (!sets.has(f.bigSet)) sets.set(f.bigSet, []); sets.get(f.bigSet).push(f); }
-    for (const [lid, g] of sets) {
-      const order = g.slice().sort(byName), lead = order.find(f => f.id === lid) || order[order.length >> 1];
-      for (const id of FC.pickLeads(order, lead, n)) S.add(id);
+    const keepGroups = !mode || mode === ((t.sort && t.sort.setMode) || 'strict');
+    // Smart's own frames that are not leads: likely frames and small shoots (rested-folder frames never).
+    const S = new Set(fr.filter(f => f.ph === 1 && !f.lead && !f.lead2 && !(f.bigSet && f.restWord)).map(f => f.id));
+    const sets = [];
+    if (keepGroups) {
+      const m = new Map();
+      for (const f of fr) if (f.bigSet) { if (!m.has(f.bigSet)) m.set(f.bigSet, []); m.get(f.bigSet).push(f); }
+      for (const [lid, g] of m) { const order = g.slice().sort(byName); sets.push({ ps: order, lead: order.find(f => f.id === lid) || FC.pickLead(order) }); }
+    } else {
+      const shoots = new Map();
+      for (const f of fr) if (f.bigSet) { const k = FC.shootKey(f); if (!shoots.has(k)) shoots.set(k, []); shoots.get(k).push(f); }
+      for (const g of shoots.values()) for (const s of FC.groupSets(g.slice().sort(byName), mode)) sets.push({ ps: s.ps, lead: FC.pickLead(s.ps) });
     }
+    const setOf = new Map();
+    sets.forEach((s, i) => { for (const f of s.ps) setOf.set(f.id, i); for (const id of FC.pickLeads(s.ps, s.lead, n)) { const f = s.ps.find(x => x.id === id); if (f && !f.restWord && !f.soft) S.add(id); } });
     const hit = new Set();
-    for (const id of S) { const f = fr.find(x => x.id === id); if (f && f.bigSet && (r.fp.get(id) || []).length) hit.add(f.bigSet); }
-    const searched = new Set([...S, ...fr.filter(f => f.bigSet && hit.has(f.bigSet)).map(f => f.id)]);
+    for (const id of S) if ((r.fp.get(id) || []).length && setOf.has(id)) hit.add(setOf.get(id));
+    const searched = new Set([...S, ...fr.filter(f => setOf.has(f.id) && hit.has(setOf.get(f.id))).map(f => f.id)]);
     const found = new Set(); for (const id of searched) for (const pk of r.fp.get(id) || []) found.add(pk);
-    return { n, searches: searched.size, all: fr.length, caught: found.size, pages: r.pages, missed: Math.max(0, r.pages - found.size), ms: searched.size * (r.perPhoto || 0), msAll: fr.length * (r.perPhoto || 0) };
+    return { n, mode: mode || (t.sort && t.sort.setMode) || 'strict', sets: sets.length, searches: searched.size, all: fr.length, caught: found.size, pages: r.pages, missed: Math.max(0, r.pages - found.size), ms: searched.size * (r.perPhoto || 0), msAll: fr.length * (r.perPhoto || 0) };
   }
+  // How far the searches are, and (speed pick 4) the latest long pause: the PC was off or the
+  // browser closed, and the searches carried on by themselves afterwards.
   async function progress(t) {
-    let n = 0, of = 0, run = 0;
+    let n = 0, of = 0, run = 0, n1 = 0, of1 = 0;
+    const ats = [];
     for (const id of jobIds(t)) {
       const j = await RS_DB.get('jobs', id).catch(() => null);
       if (!j) continue;
-      for (const p of j.pics) { of++; if (doneRun(p)) n++; }
+      const one = j.bigTest && j.bigTest.ph === 1;
+      for (const p of j.pics) { of++; if (one) of1++; if (doneRun(p)) { n++; if (one) n1++; } for (const r of Object.values(p.runs || {})) if (r.at) ats.push(r.at); }
       if (!j.finished) run++;
     }
-    return { n, of, run };
+    ats.sort((a, b) => a - b);
+    let gap = null;
+    for (let i = 1; i < ats.length; i++) if (ats[i] - ats[i - 1] > 45 * 60000) gap = { from: ats[i - 1], to: ats[i] };
+    return { n, of, run, n1, of1, last: ats[ats.length - 1] || 0, gap };
   }
   // The pinned search tab calls this when a search of a test ends: true once, when the whole test is done.
   async function finishCheck(id) {
     const t = await get(id);
     if (!t || t.told || t.stopped || !['running', 'done'].includes(t.state)) return null;
-    for (const jid of jobIds(t)) { const j = await RS_DB.get('jobs', jid).catch(() => null); if (!j || !(j.finished || j.pics.every(doneRun))) return null; }
+    const over = async ids => { for (const jid of ids) { const j = await RS_DB.get('jobs', jid).catch(() => null); if (!j || !(j.finished || j.pics.every(doneRun))) return false; } return true; };
+    if (!(await over(jobIds(t)))) {
+      // Smart's answer first (speed pick 7): one notice when the Smart side is done.
+      if (t.told1 || !(t.jobs[1] || []).length || !(await over(t.jobs[1]))) return null;
+      t.told1 = new Date().toISOString(); await put(t);
+      return { t, r: await report(t), smart: true };
+    }
     t.told = new Date().toISOString(); t.state = 'done'; t.done = t.done || t.told;
     await put(t);
     await setFirst(id, false);
     return { t, r: await report(t) };
   }
-  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
+  return { list, get, put, drop, remember, folderOf, setFirst, isFirst, walk, readFrame, sortFrames, plan, sample, needs, release, rateOf, prepareAndStart, stopJobs, report, headline, whatIf, progress, finishCheck, isCopy };
 })();

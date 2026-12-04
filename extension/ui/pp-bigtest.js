@@ -5,6 +5,10 @@
 //  4 carry on with one click (folder remembered)  5 Test goes first  6 notice when done (runner.js)
 //  7 combined report  8 cost in dollars  9 over a year  10 one-page summary print  11 look-alike sets
 //  12 CSV downloads  13 why each miss was skipped  14 what-if replay with 1, 2 or 3 leads per set
+// 2026-12-04 Ben's speed picks (tests took longer than his work day): 1 look-alike sets by moment
+// (and the what-if replays strict, moment or loose)  3 Quick check 1 in 5 or 1 in 10  4 plan in
+// work days, with overnight pauses shown  5 photos get ready while the plan is shown  6 quick pace,
+// Google catches up after a rest  7 Smart's answer first, before the other side is done
 const BTI = (() => {
   const s = (p, z = 16) => `<svg viewBox="0 0 16 16" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   return {
@@ -22,12 +26,45 @@ const BTI = (() => {
   };
 })();
 const BT = { busy: '', busyId: '', n: 0, of: 0, err: '', open: '', name: '', mode: 'quick', auto: false, stopAsk: false, t0: 0, n0: 0, why: '',
-  hmap: {}, line: [], pumping: false, exp: {}, what: {}, sel: new Set() };
+  hmap: {}, line: [], pumping: false, exp: {}, what: {}, whatSets: {}, sel: new Set(), go: {} };
 
 // ---- the page
 const btMin = ms => { const m = Math.round(ms / 60000); if (m < 1) return 'under a minute'; if (m < 90) return m + ' min'; const h = ms / 3600000; return (h < 36 ? Math.round(h * 10) / 10 + ' hours' : Math.round(h / 24 * 10) / 10 + ' days'); };
 const btPct = (a, b) => (b ? Math.round(a / b * 100) : 0);
 const btUsd = n => '$' + (n >= 100 ? Math.round(n).toLocaleString() : n.toFixed(2));
+const BT_SETS = { strict: 'Strict', moment: 'By moment', loose: 'Loose' };
+const btRateTxt = r => '1 in ' + (r || BT_SAMPLE);
+// 4: the PC is on during work hours only (Ben). The searches carry on by themselves when it is on again.
+async function btHours() {
+  const h = await FC.meta.get('bigTestHours').catch(() => null) || {};
+  const from = h.from != null ? +h.from : 9, to = h.to != null ? +h.to : 18;
+  return { from, to: to > from ? to : Math.min(24, from + 1), wk: h.wk != null ? !!h.wk : true };
+}
+// When a search of this length is done, counting only the hours the PC is on.
+function btFinish(ms, H, now = Date.now()) {
+  let t = new Date(now), left = ms, n = 0;
+  const on = d => !H.wk || (d.getDay() > 0 && d.getDay() < 6);
+  const next = d => { const x = new Date(d); x.setDate(x.getDate() + 1); x.setHours(H.from, 0, 0, 0); return x; };
+  while (left > 0 && n++ < 800) {
+    const s0 = new Date(t), e0 = new Date(t); s0.setHours(H.from, 0, 0, 0); e0.setHours(H.to, 0, 0, 0);
+    if (!on(t) || t >= e0) { t = next(t); continue; }
+    if (t < s0) t = s0;
+    if (e0 - t >= left) { t = new Date(+t + left); left = 0; break; }
+    left -= e0 - t; t = next(t);
+  }
+  return t;
+}
+const btHour = h => (h === 0 || h === 24 ? 'midnight' : h === 12 ? 'noon' : (h % 12) + (h < 12 ? ' AM' : ' PM'));
+function btWhen(d, now = new Date()) {
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), dd = Math.round((day(d) - day(now)) / 86400000);
+  const tm = d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+  return (dd <= 0 ? 'today' : dd === 1 ? 'tomorrow' : dd < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })) + ' ' + tm;
+}
+// "about 7 hours of searching · done about Thursday 11 AM (2 work days)"
+function btEta(ms, H) {
+  const d = btFinish(ms, H), per = (H.to - H.from) * 3600000, wd = Math.ceil(ms / per);
+  return 'done about ' + btWhen(d) + (ms > per * 0.9 ? ' (' + plural(wd, 'work day') + ')' : '');
+}
 const btHow = { lead: 'Lead frame', likely: 'Likely frame', small: 'Small shoot (all searched)', woken: 'Woken set', rest: 'Only the every-frame search' };
 function btName(t, i) { return t.hide ? 'Test shoot' + (i ? ' ' + i : '') : esc(t.name || t.folder || 'Test shoot'); }
 // Older tests (before 4.13x) kept "reading" until their searches were queued.
@@ -54,13 +91,15 @@ async function btReportHtml(t) {
       <div><b>Why Smart skipped it</b>${e.miss.lines.map(l => `<div>${esc(l)}</div>`).join('')}${e.miss.sim != null ? `<div class="kfaint">This frame looks ${e.miss.sim}% like the lead.</div>` : ''}</div></div></td></tr>` : ''}`;
   // 14: what if (Full check only: every frame was searched)
   const nowLeads = [2, 3].includes(+k.bigLeads) ? +k.bigLeads : 1, wk = BT.what[t.id] || nowLeads;
-  const W = !r.quick && r.pages ? PP_BIGTEST.whatIf(t, r, wk) : null;
-  const what = r.quick ? `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart searched more lead frames?</div><p class="kfaint">This needs a Full check, where every frame is searched. A Quick check only searched 1 in ${BT_SAMPLE} of the rested frames.</p></section>`
-    : !r.pages ? '' : `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart searched more lead frames?</div>
+  const nowSets = BT_SETS[k.bigSets] ? k.bigSets : 'moment', ws = BT.whatSets[t.id] || (t.sort && t.sort.setMode) || 'strict';
+  const W = !r.quick && r.pages ? PP_BIGTEST.whatIf(t, r, wk, ws) : null;
+  const what = r.quick ? `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart searched more lead frames?</div><p class="kfaint">This needs a Full check, where every frame is searched. A Quick check only searched ${btRateTxt(r.rate)} of the rested frames.</p></section>`
+    : !r.pages ? '' : `<section class="btsec noprint" id="btWhat"><div class="kh3">What if Smart grouped or searched differently?</div>
+      <div class="btwrow"><span>Look-alike sets</span><span class="btseg" role="group" aria-label="How look-alike sets are grouped">${Object.keys(BT_SETS).map(m => `<button type="button" data-act="btwsets" data-v="${m}" aria-pressed="${m === ws}">${BT_SETS[m]}${m === nowSets ? ' (now)' : ''}</button>`).join('')}</span><span class="kfaint">Strict: only near-identical frames. By moment: frames taken within about a minute of each other. Loose: bigger sets, fewer searches.</span></div>
       <div class="btwrow"><span>Lead frames per look-alike set</span><span class="btseg" role="group" aria-label="Lead frames per set">${[1, 2, 3].map(n => `<button type="button" data-act="btwhat" data-v="${n}" aria-pressed="${n === wk}">${n}${n === nowLeads ? ' (now)' : ''}</button>`).join('')}</span><span class="kfaint">Replays this test's own results. No new searching.</span></div>
-      <p class="btverdict" id="btWhatV">With ${plural(wk, 'lead')} per set, Smart ${W.missed ? `would catch ${W.caught} of ${W.pages} pages` : `would catch all ${W.pages} pages`} with ${btPct(W.searches, W.all)}% of the searches.</p>
+      <p class="btverdict" id="btWhatV">${BT_SETS[ws]} sets (${W.sets.toLocaleString()}) with ${plural(wk, 'lead')} per set: Smart ${W.missed ? `would catch ${W.caught} of ${W.pages} pages` : `would catch all ${W.pages} pages`} with ${btPct(W.searches, W.all)}% of the searches.</p>
       <div class="ktiles2 cltiles4 bttiles">${clTile(KC.blue, KI.photo, W.all.toLocaleString() + ' → ' + W.searches.toLocaleString(), 'Searches', btPct(Math.max(0, W.all - W.searches), W.all) + '% fewer')}${clTile(KC.green, KI.clock, r.perPhoto ? btMin(W.msAll) + ' → ' + btMin(W.ms) : '…', 'Search time', 'at this test\'s speed')}${clTile(KC.teal, KI.copies, W.caught + ' of ' + W.pages, 'Pages caught', btPct(W.caught, W.pages) + '% caught')}${clTile(W.missed ? KC.amber : KC.green, W.missed ? BTI.x : BTI.check, String(W.missed), 'Missed', W.missed ? 'only found by searching every frame' : 'nothing missed')}</div>
-      ${wk !== nowLeads ? `<div class="btwrow"><button class="btn kbtn" data-act="btuse" data-v="${wk}">Use ${plural(wk, 'lead frame')} per set for my real searches</button><span class="kfaint">Changes Keep searching › Big shoots for every client. Nothing changes until you press it.</span></div>` : ''}</section>`;
+      ${wk !== nowLeads || ws !== nowSets ? `<div class="btwrow"><button class="btn kbtn" data-act="btuse" data-v="${wk}:${ws}">Use ${BT_SETS[ws].toLowerCase()} sets and ${plural(wk, 'lead frame')} per set for my real searches</button><span class="kfaint">Changes Keep searching › Big shoots for every client. Nothing changes until you press it.</span></div>` : ''}</section>`;
   // 11: look-alike sets
   const gallery = r.gallery.length ? `<section class="btsec btfull" id="btSets"><div class="kh3">${r.gallery.length === 1 ? 'One' : r.gallery.length === 2 ? 'Two' : 'Three'} of the ${r.sets.toLocaleString()} look-alike sets</div><div class="btsets">${r.gallery.map((g, i) => `<div class="btset"><span class="kfaint">Set ${i + 1} · ${plural(g.n, 'frame')}</span>${g.frames.map(f => `<span class="btfr${f.lead ? ' lead' : f.label === 'Rested' ? ' dim' : ''}"><img src="${f.tb}" alt="${esc(f.name)}"><span>${esc(f.label)}</span></span>`).join('')}${g.n > g.frames.length ? `<span class="kfaint">+${g.n - g.frames.length} more</span>` : ''}</div>`).join('')}</div><p class="kfaint">Smart searches the lead (blue) and the likely frames. The rested frames wait, unless the set's lead finds a copy.</p></section>` : '';
   // 9: a year
@@ -73,7 +112,7 @@ async function btReportHtml(t) {
       ${S.price > 0 ? `<tr><td>Cost of a paid search tool</td><td class="r">${btUsd(cost(S.year))}</td><td class="r">${btUsd(cost(ys))}</td><td class="r">${btUsd(cost(S.year - ys))}</td></tr>` : ''}</tbody></table>
       <span class="kfaint">Uses this test's own rate: ${btPct(r.smartN, r.all)}% of frames searched, ${r.perPhoto ? Math.round(3600000 / r.perPhoto) : Math.round(3600000 / BT_RATE)} photos an hour.</span>`; })() : '';
   return `<section class="card btrep${t.hide ? ' bthid' : ''}" id="btReport">
-    <div class="btrh"><div><div class="kfaint">PageProof · Smart big shoots test · ${r.quick ? 'Quick check (1 in ' + BT_SAMPLE + ' of the rested frames)' : 'Full check'}</div><h2>${btName(t)}</h2><div class="kfaint">${r.frames.toLocaleString()} photos · ${plural(r.sets, 'look-alike set')} · started ${esc(new Date(t.created).toLocaleString())}${r.finished ? '' : ' · <b>still running: numbers so far</b>'}</div></div>
+    <div class="btrh"><div><div class="kfaint">PageProof · Smart big shoots test · ${r.quick ? 'Quick check (' + btRateTxt(r.rate) + ' of the rested frames)' : 'Full check'}</div><h2>${btName(t)}</h2><div class="kfaint">${r.frames.toLocaleString()} photos · ${plural(r.sets, 'look-alike set')} · started ${esc(new Date(t.created).toLocaleString())}${r.finished ? '' : ' · <b>still running: numbers so far</b>'}</div></div>
       <div class="btra noprint"><label class="achk"><input type="checkbox" data-act="bthide" ${t.hide ? 'checked' : ''}> Hide the name</label>
         <details class="ddw right btdd"><summary class="btn kbtn primary">${BTI.print}Print or save as PDF</summary><div class="ddm"><button data-act="btprint" data-v="sum" id="btPrintSum">Summary · 1 page</button><button data-act="btprint" data-v="full" id="btPrintFull">Full report, with every copy</button></div></details>
         <details class="ddw right btdd"><summary class="btn kbtn">${BTI.down}Download</summary><div class="ddm"><button data-act="btcsv" data-v="nums" id="btCsvNums">The numbers (CSV)</button><button data-act="btcsv" data-v="copies" id="btCsvCopies">The copies list (CSV)</button></div></details></div></div>
@@ -82,12 +121,12 @@ async function btReportHtml(t) {
       ${clTile(KC.blue, KI.photo, all.toLocaleString() + ' → ' + r.smartN.toLocaleString(), 'Searches', `${btPct(saved, all)}% fewer with Smart`)}
       ${clTile(KC.green, KI.clock, r.perPhoto ? btMin(fullMs) + ' → ' + btMin(smartMs) : '…', 'Search time', 'at the speed measured in this test')}
       ${clTile(KC.teal, KI.copies, r.pages ? r.caught + ' of ' + r.pages : '0', 'Copies (pages) Smart caught', r.pages ? btPct(r.caught, r.pages) + '% caught' : 'none found')}
-      ${clTile(r.missed || (r.quick && r.est.high) ? KC.amber : KC.green, r.missed ? BTI.x : BTI.check, missTxt, r.quick ? 'Missed by Smart (estimate)' : 'Missed by Smart', r.quick ? `from a 1 in ${BT_SAMPLE} sample · ${r.missed} seen` : r.missed ? 'only found by searching every frame' : 'nothing missed')}
+      ${clTile(r.missed || (r.quick && r.est.high) ? KC.amber : KC.green, r.missed ? BTI.x : BTI.check, missTxt, r.quick ? 'Missed by Smart (estimate)' : 'Missed by Smart', r.quick ? `from a ${btRateTxt(r.rate)} sample · ${r.missed} seen` : r.missed ? 'only found by searching every frame' : 'nothing missed')}
       ${clTile(KC.purple, BTI.coin, S.price > 0 ? btUsd(cost(all)) + ' → ' + btUsd(cost(r.smartN)) : '—', 'Cost of a paid search tool', S.price > 0 ? 'at ' + btUsd(S.price) + ' per 1,000 searches' : 'type a price below', ' id="btCost"')}</div>
     <div class="btwrow noprint"><label for="btPrice">Price per 1,000 searches ($)</label><input id="btPrice" class="btinp" type="number" min="0" step="0.01" value="${S.price}" data-act="btprice"><span class="kfaint">$3.50 is Google Cloud Vision's list price for Web Detection (after 1,000 free a month). Change it to your quote. It is a list price sum, not a bill.</span></div>
     <div class="btgrid"><div class="btcol"><div class="kh3">Searches</div>${bar('Every frame', all, all, '#9AA4B2')}${bar('Smart', r.smartN, all, KC.blue)}
       <div class="kh3">What Smart searched</div><ul class="btul"><li>${plural(r.leads, 'lead frame')} (one for each look-alike set)</li><li>${plural(r.likely, 'likely frame')} (edited, captioned, rated, cropped, renamed or in a Selects folder)</li><li>${plural(r.wokenN, 'frame')} of ${plural(r.hitSets, 'set')} woken because a lead or likely frame found a copy</li><li>${plural(Math.max(0, all - r.smartN), 'frame')} rested (no search of their own)</li></ul></div>
-      <div class="btcol"><div class="kh3">How the test worked</div><ol class="btul"><li>PageProof read the folder and sorted it the Smart way, exactly as it sorts a client's shoot.</li><li>Search 1 searched only the frames Smart would search.</li><li>${r.quick ? `Search 2 searched 1 in ${BT_SAMPLE} of the other frames, picked at random, once. Its misses are scaled up to the whole folder, with a range.` : 'Search 2 searched every other frame, once.'}</li><li>A copy page found in search 2 that Smart's frames never found counts as missed. A set whose lead found a copy counts as searched by Smart, because Smart wakes that set.</li></ol>
+      <div class="btcol"><div class="kh3">How the test worked</div><ol class="btul"><li>PageProof read the folder and sorted it the Smart way, exactly as it sorts a client's shoot.</li><li>Search 1 searched only the frames Smart would search.</li><li>${r.quick ? `Search 2 searched ${btRateTxt(r.rate)} of the other frames, picked at random, once. Its misses are scaled up to the whole folder, with a range.` : 'Search 2 searched every other frame, once.'}</li><li>A copy page found in search 2 that Smart's frames never found counts as missed. A set whose lead found a copy counts as searched by Smart, because Smart wakes that set.</li></ol>
       <p class="kfaint">Copies are pages the search kept as Same or Maybe. Times are the searches' own times on this computer (${r.perPhoto ? Math.round(r.perPhoto / 1000) + ' s a photo' : 'not measured yet'}). These photos were not added to any client and nothing was changed in Drive.</p></div></div>
     <section class="btsec btfull${S.year ? '' : ' noprint'}" id="btYear"><div class="kh3">What this means over a year</div><div class="btwrow noprint"><label for="btYearN">Shoot photos per year</label><input id="btYearN" class="btinp" type="number" min="0" step="100" value="${S.year || ''}" placeholder="e.g. 40000" data-act="btyear"><span class="kfaint">${S.year ? 'Saved for every test.' : 'Type how many shoot photos come in a year, and the report does the sum.'}</span></div>${yr}</section>
     ${gallery}
@@ -105,7 +144,7 @@ async function btCombinedHtml(ids) {
   const sum = f => rs.reduce((a, r) => a + f(r), 0);
   const tot = { frames: sum(r => r.frames), all: sum(r => r.all), smart: sum(r => r.smartN), pages: sum(r => r.pages), caught: sum(r => r.caught), missed: sum(r => r.missed), ms: sum(r => r.perPhoto * r.all), msS: sum(r => r.perPhoto * r.smartN) };
   const anyQuick = rs.some(r => r.quick), hide = ts.some(t => t.hide);
-  const verdict = !tot.pages ? `Across ${plural(ts.length, 'test')}, no copies were found.` : `Across ${plural(ts.length, 'test')}, Smart caught ${tot.caught} of ${tot.pages} pages (${btPct(tot.caught, tot.pages)}%) with ${btPct(tot.smart, tot.all)}% of the searches.` + (anyQuick ? ' Quick checks searched 1 in ' + BT_SAMPLE + ' of their rested frames, so their misses are estimates.' : '');
+  const verdict = !tot.pages ? `Across ${plural(ts.length, 'test')}, no copies were found.` : `Across ${plural(ts.length, 'test')}, Smart caught ${tot.caught} of ${tot.pages} pages (${btPct(tot.caught, tot.pages)}%) with ${btPct(tot.smart, tot.all)}% of the searches.` + (anyQuick ? ' Quick checks searched a sample (' + [...new Set(rs.filter(r => r.quick).map(r => btRateTxt(r.rate)))].join(' or ') + ') of their rested frames, so their misses are estimates.' : '');
   const mt = r => (r.quick ? 'about ' + r.est.mid : String(r.missed));
   return `<section class="card btrep${hide ? ' bthid' : ''}" id="btReport">
     <div class="btrh"><div><div class="kfaint">PageProof · Smart big shoots test</div><h2>All tests together</h2><div class="kfaint">${plural(ts.length, 'test')} · ${tot.frames.toLocaleString()} photos</div></div>
@@ -125,18 +164,29 @@ async function btCombinedHtml(ids) {
 
 // 2: the plan, once the folder is sorted
 async function btPlanHtml(t) {
-  const P = await PP_BIGTEST.plan(t), first = t.first;
-  const q = (t.mode || BT.mode) === 'quick';
-  const radio = (v, on, title, txt) => `<label class="btradio${on ? ' sel' : ''}"><input type="radio" name="btMode" value="${v}" ${on ? 'checked' : ''}><span><b>${title}</b><span class="kfaint">${txt}</span></span></label>`;
-  return `<section class="card btrep" id="btPlan"><div class="kh2">Sorted. Ready to search?</div>
+  const P = await PP_BIGTEST.plan(t), first = t.first, H = await btHours();
+  const cur = (t.mode || BT.mode) === 'full' ? 'full' : 'quick:' + ([5, 10].includes(+t.rate) ? +t.rate : BT_SAMPLE);
+  const radio = (v, title, txt) => `<label class="btradio${v === cur ? ' sel' : ''}"><input type="radio" name="btMode" value="${v}" ${v === cur ? 'checked' : ''}><span><b>${title}</b><span class="kfaint">${txt}</span></span></label>`;
+  const opt = ms => `about ${btMin(ms)} of searching · ${btEta(ms, H)}`;
+  // 5: photos get ready in the background while this plan is shown.
+  const busy = BT.busyId === t.id, need = PP_BIGTEST.needs(t).length, ready = PP_BIGTEST.needs(t).filter(f => f.job).length;
+  const readyLine = busy ? `<section class="card btrun btready" id="btRun" data-busy="${esc(t.id)}">${kSq(KC.blue, BTI.folder, 36)}<div><b id="btBusyTxt">${esc(btBusyLine())}</b><span id="btBusyWhy">${esc(BT.why || '')}</span><div class="kbarline"><i id="btBusyBar" style="width:${btPct(BT.n, BT.of)}%"></i></div></div></section>`
+    : P.ready ? `<p class="kfaint btreadyp">${P.ready.toLocaleString()} of ${P.photos.toLocaleString()} photos are ready to search.${ready < need ? ' Start asks to read the folder again for the rest.' : ''}</p>` : '';
+  const hrs = Array.from({ length: 25 }, (_, h) => h);
+  const sel = (id, v, list) => `<select id="${id}" class="btinp" data-act="bthours" data-v="${id}">${list.map(h => `<option value="${h}" ${h === v ? 'selected' : ''}>${btHour(h)}</option>`).join('')}</select>`;
+  return `${readyLine}<section class="card btrep" id="btPlan"><div class="kh2">Sorted. Ready to search?</div>
     <div class="ktiles2 cltiles4 bttiles">
       ${clTile(KC.blue, KI.photo, P.photos.toLocaleString(), 'Photos', P.bad ? plural(P.bad, 'photo') + ' could not be opened' : 'all could be opened')}
-      ${clTile(KC.teal, BTI.list, P.sets.toLocaleString(), 'Look-alike sets', 'one lead frame each')}
+      ${clTile(KC.teal, BTI.list, P.sets.toLocaleString(), 'Look-alike sets', (BT_SETS[t.sort && t.sort.setMode] || 'Strict').toLowerCase() + ', one lead frame each')}
       ${clTile(KC.green, BTI.play, P.smart.toLocaleString(), 'Smart searches', 'about ' + btMin(P.msSmart))}
       ${clTile(KC.grey, KI.photo, P.other.toLocaleString(), 'Other frames', 'about ' + btMin(P.msFull) + ' for all of them')}</div>
     <div class="kh3">How thorough should this test be?</div>
-    <div class="btradios">${radio('quick', q, 'Quick check · about ' + btMin(P.msSmart + P.msQuick), `Searches the ${P.smart.toLocaleString()} Smart frames, then 1 in every ${BT_SAMPLE} of the other frames (${P.sample.toLocaleString()}), picked at random. The report gives an estimate with a range.`)}
-      ${radio('full', !q, 'Full check · about ' + btMin(P.msSmart + P.msFull), `Searches all ${P.photos.toLocaleString()} frames. The report gives exact numbers, and you can replay it with other Smart settings.`)}</div>
+    <div class="btradios">${radio('quick:10', 'Quick check, 1 in 10 · ' + opt(P.msSmart + P.msQuick10), `Searches the ${P.smart.toLocaleString()} Smart frames, then 1 in every 10 of the other frames (${P.sample10.toLocaleString()}), picked at random. The fastest; the report gives an estimate with a wider range.`)}
+      ${radio('quick:5', 'Quick check, 1 in 5 · ' + opt(P.msSmart + P.msQuick), `Searches the ${P.smart.toLocaleString()} Smart frames, then 1 in every 5 of the other frames (${P.sample.toLocaleString()}), picked at random. The report gives an estimate with a range.`)}
+      ${radio('full', 'Full check · ' + opt(P.msSmart + P.msFull), `Searches all ${P.photos.toLocaleString()} frames. The report gives exact numbers, and you can replay it with other Smart settings.`)}</div>
+    <div class="btwrow btwork"><span>My PC is on from</span>${sel('btFrom', H.from, hrs.slice(0, 24))}<span>to</span>${sel('btTo', H.to, hrs.slice(1))}<select id="btWk" class="btinp" data-act="bthours" data-v="btWk"><option value="1" ${H.wk ? 'selected' : ''}>on weekdays</option><option value="0" ${H.wk ? '' : 'selected'}>every day</option></select></div>
+    <p class="kfaint">The finish times count only those hours. When the PC is off, the searches wait, and they carry on by themselves when you open the browser again. The Smart side is searched first, so its answer comes before the end.</p>
+    <p class="kfaint">Test searches run at the quick pace. If Google asks for a robot check, Google rests and the other sites carry on; the photos Google skipped are searched with Google again after its rest.</p>
     <label class="achk btfirst"><input type="checkbox" id="btFirst" ${first ? 'checked' : ''}> Test goes first: Keep searching waits until this test is done, so it finishes sooner</label>
     <span class="kfaint">Times are at ${P.measured ? 'the speed your last test measured' : 'about 80 photos an hour'}. Nothing has been searched yet.</span>
     <div class="btwrow"><button class="btn kbtn primary big" data-act="btgo" id="btGo">${BTI.play}Start the test</button><button class="btn kbtn" data-act="btdel" data-v="${esc(t.id)}">Pick a different folder</button></div></section>`;
@@ -146,10 +196,11 @@ async function btRowHtml(x, all) {
   const t = await PP_BIGTEST.get(x.id); if (!t) return '';
   const st = btState(t);
   let txt = '', bar = '';
-  if (BT.busyId === t.id) { txt = BT.busy.replace(/^Step \d of 2: /, '') + ': ' + BT.n.toLocaleString() + ' of ' + BT.of.toLocaleString(); bar = btPct(BT.n, BT.of); }
+  if (BT.busyId === t.id && t.sorted && !t.started && !BT.go[t.id]) { txt = 'Sorted · open it and press Start · photos getting ready: ' + BT.n.toLocaleString() + ' of ' + BT.of.toLocaleString(); bar = btPct(BT.n, BT.of); }
+  else if (BT.busyId === t.id) { txt = BT.busy.replace(/^Step \d of 2: /, '') + ': ' + BT.n.toLocaleString() + ' of ' + BT.of.toLocaleString(); bar = btPct(BT.n, BT.of); }
   else if (BT.line.includes(t.id)) txt = 'Waiting its turn to be read';
   else if (st === 'reading' || st === 'preparing') txt = 'Stopped while reading its photos · open it to carry on';
-  else if (st === 'sorted') txt = 'Sorted · open it and press Start';
+  else if (st === 'sorted') txt = 'Sorted · open it and press Start' + (t.frames.some(f => f.job) ? ' (photos getting ready)' : '');
   else if (st === 'running' || st === 'done') {
     const pr = await PP_BIGTEST.progress(t);
     if (pr.of && pr.n >= pr.of || st === 'done') txt = t.stopped ? 'Stopped · report of what was searched' : 'Report ready';
@@ -175,7 +226,9 @@ V.bigtest = async () => {
     BT.open = t.id;
     const st = btState(t);
     let body = '';
-    if (BT.busyId === t.id) {
+    if (BT.busyId === t.id && t.sorted && !t.started && !BT.go[t.id]) {
+      body = await btPlanHtml(t);          // 5: the photos get ready behind the plan
+    } else if (BT.busyId === t.id) {
       body = `<section class="card btrun" id="btRun" data-busy="${esc(t.id)}">${kSq(KC.blue, BTI.folder, 36)}<div><b id="btBusyTxt">${esc(btBusyLine())}</b><span id="btBusyWhy">${esc(BT.why || '')} You can use other pages meanwhile; keep PageProof open until step 2 is done. After that the searches run in the background.</span><div class="kbarline"><i id="btBusyBar" style="width:${btPct(BT.n, BT.of)}%"></i></div></div><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop</button></section>`;
     } else if (BT.line.includes(t.id)) {
       body = `<section class="card btrun" id="btRun">${kSq(KC.grey, BTI.list, 36)}<div><b>Waiting its turn to be read</b><span>Another test is reading its photos. This one starts by itself after it. Keep this page open.</span></div><button class="btn kbtn" data-act="btunline" data-v="${esc(t.id)}">Take it out of the line</button></section>`;
@@ -186,8 +239,12 @@ V.bigtest = async () => {
       const fin = pr.of && pr.n >= pr.of;
       if (fin && t.state !== 'done') { t.state = 'done'; t.done = new Date().toISOString(); await PP_BIGTEST.put(t); await PP_BIGTEST.setFirst(t.id, false); }
       const first = await PP_BIGTEST.isFirst(t.id);
-      const rate = (await FC.meta.get('bigTestRate').catch(() => 0)) || BT_RATE;
-      body = `${fin || st === 'done' ? '' : `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done · about ${btMin((pr.of - pr.n) * rate)} left</b><span>${first ? 'Keep searching is waiting. It starts again by itself when this test is done.' : 'The Smart frames go first, then the other frames. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.'}</span><div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><label class="achk btsw"><input type="checkbox" data-act="btfirst" id="btFirstRun" ${first ? 'checked' : ''}> Test goes first</label><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
+      const rate = (await FC.meta.get('bigTestRate').catch(() => 0)) || BT_RATE, H = await btHours();
+      const left = (pr.of - pr.n) * rate, left1 = (pr.of1 - pr.n1) * rate;
+      // 4: overnight pauses, and when each side is done in work hours. 7: Smart's answer first.
+      const gap = pr.gap && Date.now() - pr.gap.to < 3 * 86400000 ? `<span class="btgap">Paused from ${btWhen(new Date(pr.gap.from))} to ${btWhen(new Date(pr.gap.to))} while the PC or browser was off, then carried on by itself.</span>` : '';
+      const side1 = pr.of1 && pr.n1 >= pr.of1 ? `<span class="tag ok">Smart side done</span> Its answer is in the report below. ` : pr.of1 ? `Smart side: ${pr.n1.toLocaleString()} of ${pr.of1.toLocaleString()}, ${btEta(left1, H)}. ` : '';
+      body = `${fin || st === 'done' ? '' : `<section class="card btrun" id="btRun">${kSq(KC.blue, BTI.play, 36)}<div><b>Searching: ${pr.n.toLocaleString()} of ${pr.of.toLocaleString()} photos done · about ${btMin(left)} of searching left, ${btEta(left, H)}</b><span>${side1}${first ? 'Keep searching is waiting. It starts again by itself when this test is done.' : 'The Smart frames go first, then the other frames. It runs in the background like any big search (see All searches), so this page can be closed. Keep the browser open.'}</span>${gap}<div class="kbarline"><i style="width:${btPct(pr.n, pr.of)}%"></i></div></div><label class="achk btsw"><input type="checkbox" data-act="btfirst" id="btFirstRun" ${first ? 'checked' : ''}> Test goes first</label><button class="btn kbtn" data-act="btstop">${BTI.stop}Stop the test</button></section>`}
         ${await btReportHtml(t)}`;
     } else {
       const remembered = !!(await PP_BIGTEST.folderOf(t.id));
@@ -205,7 +262,7 @@ V.bigtest = async () => {
     <section class="card btstart" id="btStart">${kSq(KC.blue, BTI.test, 48)}<div class="btst"><b>Start a test</b>
       <ol class="btul"><li>Pick a folder with one big shoot (for example a celebrity shoot from Drive). PageProof only reads it.</li><li>PageProof sorts it the Smart way and shows you the plan: how many searches and about how long.</li><li>You press Start. It searches the Smart frames first, then the other frames once.</li><li>You get a report you can print: searches saved, time and cost saved, and any copy Smart would have missed.</li></ol>
       <label class="btlab">Name for the report <input id="btName" type="text" maxlength="60" placeholder="e.g. Red carpet test A" value="${esc(BT.name)}"></label>
-      <div class="btradios"><label class="btradio${q ? ' sel' : ''}"><input type="radio" name="btStartMode" value="quick" ${q ? 'checked' : ''}><span><b>Quick check</b><span class="kfaint">The Smart frames, then 1 in ${BT_SAMPLE} of the other frames. About a third of the time; the misses are an estimate.</span></span></label>
+      <div class="btradios"><label class="btradio${q ? ' sel' : ''}"><input type="radio" name="btStartMode" value="quick" ${q ? 'checked' : ''}><span><b>Quick check</b><span class="kfaint">The Smart frames, then 1 in 5 or 1 in 10 of the other frames (you pick on the plan). Much faster; the misses are an estimate.</span></span></label>
         <label class="btradio${q ? '' : ' sel'}"><input type="radio" name="btStartMode" value="full" ${q ? '' : 'checked'}><span><b>Full check</b><span class="kfaint">Every frame. Exact numbers, and you can replay it with other Smart settings.</span></span></label></div>
       <label class="achk btauto"><input type="checkbox" id="btAuto" ${BT.auto ? 'checked' : ''}> Start searching by itself once it is sorted (skip the plan)</label>
       <p class="kfaint">${BT.busy ? 'Another test is reading its photos. A folder you pick now waits its turn, then starts by itself.' : 'You can pick more folders while a test runs: they line up and run one after another.'} Keep searching carries on at half speed meanwhile, unless a test goes first.</p>
@@ -260,17 +317,22 @@ async function btRun(t, handles) {
       t.sort = await PP_BIGTEST.sortFrames(t.frames); t.sorted = 1; t.state = 'sorted';
       await PP_BIGTEST.put(t);
     }
-    if (btState(t) === 'sorted' && !t.auto) return;          // the plan waits for Start (pick 2)
-    t.state = 'preparing'; PP_BIGTEST.sample(t); await PP_BIGTEST.put(t);
-    if (t.first) await PP_BIGTEST.setFirst(t.id, true);
-    BT.busy = 'Step 2 of 2: getting each photo ready to search'; BT.why = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.'; BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad || f.ph === 3).length; BT.of = t.frames.length; BT.t0 = Date.now(); btPaint(true);
+    // The plan waits for Start (pick 2), but the photos get ready behind it (speed pick 5): their
+    // searches are made and held, and Start queues them at once. "Skip the plan" starts by itself.
+    if (t.auto && !t.started && !BT.go[t.id]) BT.go[t.id] = { auto: 1 };
+    const go = () => { const g = BT.go[t.id]; if (g && !t.started) { BT.why = BT_WHY2; } return g || null; };
+    BT.busy = t.started || BT.go[t.id] ? 'Step 2 of 2: getting each photo ready to search' : 'Getting the photos ready while you look at the plan';
+    BT.why = t.started || BT.go[t.id] ? BT_WHY2 : 'Nothing is searched until you press Start. Getting the photos ready now means the searching starts at once.';
+    BT.n = BT.n0 = t.frames.filter(f => f.job || f.bad).length; BT.of = t.frames.length; BT.t0 = Date.now(); btPaint(true);
     let last = 0;
-    const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); btPaint(); } }, stop);
-    if (ok) t.state = 'running';
+    const ok = await PP_BIGTEST.prepareAndStart(t, handles, () => { BT.n++; if (Date.now() - last > 700) { last = Date.now(); btPaint(); } }, stop, go);
+    if (ok) { t.state = 'running'; delete BT.go[t.id]; }
+    else if (!t.started && !BT.stopAsk) t.state = 'sorted';
     await PP_BIGTEST.put(t);
   } catch (e) { BT.err = String(e.message || e); await PP_BIGTEST.put(t).catch(() => {}); }
   finally { BT.busy = ''; BT.busyId = ''; btPaint(true); }
 }
+const BT_WHY2 = 'Slower: each full photo is downloaded from Drive to make its search copy. The Smart frames go first and start searching right away (see All searches); the other frames join the line as they get ready.';
 // 3: tests line up. One test reads its folder at a time; their searches line up behind each other.
 function btQueue(t, handles) {
   BT.hmap[t.id] = handles;
@@ -318,7 +380,7 @@ function btCsv(name, head, rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const BT_NUM_HEAD = ['Test', 'Check', 'Photos', 'Look-alike sets', 'Searches, every frame', 'Searches with Smart', 'Copy pages found', 'Caught by Smart', 'Missed by Smart', 'Missed, estimate for the whole folder', 'Seconds per photo', 'Started', 'Finished'];
-const btNumRow = (t, r, i) => [t.hide ? 'Test shoot' + (i ? ' ' + i : '') : t.name || t.folder || 'Test shoot', r.quick ? 'Quick (1 in ' + BT_SAMPLE + ')' : 'Full', r.frames, r.sets, r.all, r.smartN, r.pages, r.caught, r.missed, r.quick ? r.est.low + ' to ' + r.est.high : r.missed, r.perPhoto ? Math.round(r.perPhoto / 1000) : '', t.created || '', r.finished ? (t.done || '') : 'still running'];
+const btNumRow = (t, r, i) => [t.hide ? 'Test shoot' + (i ? ' ' + i : '') : t.name || t.folder || 'Test shoot', r.quick ? 'Quick (' + btRateTxt(r.rate) + ')' : 'Full', r.frames, r.sets, r.all, r.smartN, r.pages, r.caught, r.missed, r.quick ? r.est.low + ' to ' + r.est.high : r.missed, r.perPhoto ? Math.round(r.perPhoto / 1000) : '', t.created || '', r.finished ? (t.done || '') : 'still running'];
 Object.assign(ACTS, {
   btpick: async () => {
     BT.err = '';
@@ -342,8 +404,17 @@ Object.assign(ACTS, {
   btgo: async () => {
     const t = await PP_BIGTEST.get(BT.open); if (!t) return;
     const m = document.querySelector('input[name="btMode"]:checked'), f = document.getElementById('btFirst');
-    t.mode = m ? m.value : (t.mode || 'quick'); t.first = f && f.checked ? 1 : 0; t.auto = 1;
-    await PP_BIGTEST.put(t);
+    const [mode, rate] = (m ? m.value : (t.mode || 'quick') + ':' + (t.rate || BT_SAMPLE)).split(':');
+    const g = { mode: mode === 'full' ? 'full' : 'quick', rate: +rate || BT_SAMPLE, first: f && f.checked ? 1 : 0, auto: 1 };
+    // 5: the photos are getting ready right now: Start queues their searches as soon as this chunk is ready.
+    if (BT.busyId === t.id) { BT.go[t.id] = g; BT.busy = 'Step 2 of 2: getting each photo ready to search'; BT.why = BT_WHY2; toast('Starting. The ready photos start searching in a moment.'); return render(true); }
+    // Every photo this test needs is ready already: start the searches without the folder.
+    if (PP_BIGTEST.needs(t, g).every(x => x.job)) {
+      Object.assign(t, g); await PP_BIGTEST.release(t); await PP_BIGTEST.put(t);
+      toast('Started. The searches run in the background.'); return render(true);
+    }
+    BT.go[t.id] = g;
+    Object.assign(t, g); await PP_BIGTEST.put(t);
     if (BT.hmap[t.id]) return btQueue(t, BT.hmap[t.id]);
     const dir = await btReopen(t.id) || await btPickFolder().catch(() => null);
     if (dir) await btUseFolder(t, dir); else { BT.err = 'PageProof needs to read the test folder again to start. Press Start and allow it.'; render(true); }
@@ -376,16 +447,23 @@ Object.assign(ACTS, {
   btlist: async () => { BT.open = ''; BT.err = ''; btGo('bigtest'); },
   btsel: async (v, el) => { if (el && el.checked) BT.sel.add(v); else BT.sel.delete(v); render(true); },
   btall: async () => { if (BT.sel.size < 2) return; location.hash = 'bigtest?all=' + [...BT.sel].map(encodeURIComponent).join(','); },
-  btdel: async v => { BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
+  btdel: async v => { if (BT.busyId === v) BT.stopAsk = true; delete BT.go[v]; BT.line = BT.line.filter(x => x !== v); delete BT.hmap[v]; BT.sel.delete(v); await PP_BIGTEST.drop(v); BT.open = ''; history.replaceState(null, '', '#bigtest'); toast('Test deleted. Its photos in Drive are untouched.'); render(true); },
   bthide: async () => { const t = await PP_BIGTEST.get(BT.open); if (!t) return; t.hide = !t.hide; await PP_BIGTEST.put(t); render(true); },
   btexp: async v => { BT.exp[v] = !BT.exp[v]; render(true); },
   btwhat: async v => { BT.what[BT.open] = +v; render(true); },
+  btwsets: async v => { if (BT_SETS[v]) BT.whatSets[BT.open] = v; render(true); },
   btuse: async v => {
-    const n = [1, 2, 3].includes(+v) ? +v : 1;
-    await FC.setKeep({ bigLeads: n });
-    toast('Big shoots now search ' + plural(n, 'lead frame') + ' per look-alike set. Sorting your shoots again…');
+    const [a, b] = String(v).split(':'), n = [1, 2, 3].includes(+a) ? +a : 1, sets = BT_SETS[b] ? b : null;
+    await FC.setKeep(sets ? { bigLeads: n, bigSets: sets } : { bigLeads: n });
+    toast('Big shoots now use ' + (sets ? BT_SETS[sets].toLowerCase() + ' look-alike sets and ' : '') + plural(n, 'lead frame') + ' per set. Sorting your shoots again…');
     try { await FC.sortShoots(true); } catch (e) { /* sorted again on the next client page */ }
     render(true);
+  },
+  bthours: async (v, el) => {
+    const H = await btHours(), x = +(el && el.value);
+    if (v === 'btFrom') H.from = x; else if (v === 'btTo') H.to = x; else H.wk = x === 1;
+    if (H.to <= H.from) H.to = Math.min(24, H.from + 1);
+    await FC.meta.set('bigTestHours', H); render(true);
   },
   btprice: async (v, el) => { const n = Math.max(0, parseFloat(el && el.value) || 0); await FC.meta.set('bigTestPrice', n); render(true); },
   btyear: async (v, el) => { const n = Math.max(0, Math.round(parseFloat(el && el.value) || 0)); await FC.meta.set('bigTestYear', n); render(true); },

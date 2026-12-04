@@ -465,7 +465,7 @@ async function btTold(jobId) {
   if (!job || !job.bigTest) return;
   const x = await PP_BIGTEST.finishCheck(job.bigTest.id);
   if (!x || !api.notifications) return;
-  api.notifications.create('btDone:' + x.t.id, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof · Big shoots test finished',
+  api.notifications.create('btDone:' + x.t.id, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: x.smart ? 'PageProof · Big shoots test: Smart side done' : 'PageProof · Big shoots test finished',
     message: (x.t.hide ? 'Test shoot' : x.t.name || x.t.folder || 'Test shoot') + ': ' + PP_BIGTEST.headline(x.r) + ' Click to open the report.', priority: 1 });
 }
 // 4.126 (Ben's pick 2): a big search that skipped a search site because it rested goes back in
@@ -479,7 +479,10 @@ async function restRetryDue() {
   for (const r of list) {
     if ((rest[r.engine] || 0) + 2 * 60000 > now || (r.at || 0) + 2 * 60000 > now) { keep.push(r); continue; }
     const job = await RS_DB.get('jobs', r.job).catch(() => null);
-    if (!job || job.stoppedAt || (job.restRetry || 0) >= 3 || !(job.engines || []).includes(r.engine)) continue;
+    // Big shoots test searches (2026-12-04, Ben): every photo that missed a resting site is searched
+    // with it again when the rest is over, as often as it takes, at the normal pace from then on.
+    if (!job || job.stoppedAt || (job.restRetry || 0) >= (job.bigTest ? 20 : 3) || !(job.engines || []).includes(r.engine)) continue;
+    if (job.bigTest) job.speed = 'normal';
     let n = 0;
     for (const p of job.pics) {
       const run = p.runs && p.runs[r.engine];
