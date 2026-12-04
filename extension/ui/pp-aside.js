@@ -135,6 +135,24 @@
     if (SPOT.ids.every(x => SPOT.ans[x]) && !SPOT.finished) SPOT.finished = Date.now();
     await spotSave();
   }
+  // 2026-12-04 (Ben: "5 of 10 done" but none were left): a picked copy can leave Set aside some
+  // other way (brought back or answered elsewhere, its site hidden, ...). Then nothing is left to
+  // answer, so it counts as done ('gone', or 'back' when it was brought back) and never shows again.
+  // live(id) = the copy is still on the Set aside tab. Gives true when something changed.
+  function spotPrune(live, byId) {
+    if (!spotOn()) return false;
+    let ch = false;
+    for (const id of SPOT.ids) {
+      if (SPOT.ans[id] || live(id)) continue;
+      const c = byId ? byId(id) : null;
+      SPOT.ans[id] = c && c.backIn ? 'back' : 'gone';
+      ch = true;
+    }
+    if (ch && SPOT.ids.every(x => SPOT.ans[x]) && !SPOT.finished) SPOT.finished = Date.now();
+    if (ch) spotSave();
+    return ch;
+  }
+  const spotRight = () => SPOT.ids.filter(id => SPOT.ans[id] === 'right').length;
 
   // ---------------------------------------------------------------- 4. suggested answer
   const VERB = { stolen: 'Stolen', licensed: 'Licensed', removed: 'Remove' };
@@ -161,9 +179,18 @@
   // ---------------------------------------------------------------- Copies found
   const when = t => { if (!t) return ''; const d = new Date(t), days = Math.floor((Date.now() - t) / 864e5); return days < 1 ? 'today' : days < 2 ? 'yesterday' : days < 7 ? days + ' days ago' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
   globalThis.ppAsideOf = c => asideOf(c, undefined, !!state.fRepost);
-  globalThis.ppSpotHas = id => spotOn() && SPOT.ids.includes(id);
+  // Only the ones still to answer show in the spot check (answered ones never come back).
+  globalThis.ppSpotHas = id => spotOn() && SPOT.ids.includes(id) && !SPOT.ans[id];
+  // Copies found: count every picked copy that is no longer on the Set aside tab as done.
+  const fcPrune = () => {
+    if (!spotOn() || typeof FCD === 'undefined' || !FCD) return;
+    const byId = id => FCD.copies.find(c => c.id === id);
+    const shown = typeof ppAsideShown === 'function' ? ppAsideShown : c => !!ppAsideOf(c);
+    spotPrune(id => { const c = byId(id); return !!c && shown(c); }, byId);
+  };
   globalThis.ppSpotTab = cur => {
     if (!spotOn() || typeof FCD === 'undefined' || !FCD) return cur;
+    fcPrune();
     const left = SPOT.ids.filter(id => !SPOT.ans[id]).map(id => FCD.copies.find(c => c.id === id)).filter(Boolean);
     const soc = left.filter(isSocC).length;
     return soc > left.length - soc ? 'social' : left.length ? 'web' : cur;
@@ -188,10 +215,11 @@
   globalThis.ppAsideBar = xs => {
     if (state.fFilter !== 'Set aside') return '';
     if (state.fSpot && spotOn()) {
+      fcPrune();
       const n = SPOT.ids.length, done = spotDone(), back = SPOT.ids.filter(id => SPOT.ans[id] === 'back');
       const other = typeof FCD !== 'undefined' && FCD ? SPOT.ids.filter(id => !SPOT.ans[id]).map(id => FCD.copies.find(c => c.id === id)).filter(c => c && (isSocC(c) !== (state.fTab === 'social'))).length : 0;
       const backWhy = [...new Set(back.map(id => KINDS[SPOT.kinds[id]] || 'Other'))];
-      return `<div class="banner info asidebar" role="status"><div style="flex:1 1 300px;min-width:0"><b>Weekly spot check · ${done} of ${n} done</b><div style="font-size:13.5px">${done >= n ? `Done. ${plural(n - back.length, 'was', 'were')} right${back.length ? `, ${back.length} brought back (${esc(backWhy.join(', '))}). Claude can see which rule that was in Save stats for Claude.` : '. The rules are doing their job.'}` : 'Was PageProof right to set each one aside? Press <b>Right</b>, or <b>Bring back</b> if it is a real copy.'}${other ? ` ${other} more on the ${state.fTab === 'social' ? 'Websites' : 'Social media'} tab.` : ''}</div></div>${other ? `<button class="btn sm" data-act="ftab" data-v="${state.fTab === 'social' ? 'web' : 'social'}">${state.fTab === 'social' ? 'Websites' : 'Social media'}</button>` : ''}<button class="btn sm" data-act="spotoff">Show everything set aside</button></div>`;
+      return `<div class="banner info asidebar" role="status"><div style="flex:1 1 300px;min-width:0"><b>Weekly spot check · ${done} of ${n} done</b><div style="font-size:13.5px">${done >= n ? `All done, nothing left to check this week. ${spotRight()} right${back.length ? `, ${back.length} brought back (${esc(backWhy.join(', '))}). Claude can see which rule that was in Save stats for Claude.` : '. The rules are doing their job.'}` : 'Was PageProof right to set each one aside? Press <b>Right</b>, or <b>Bring back</b> if it is a real copy.'}${other ? ` ${other} more on the ${state.fTab === 'social' ? 'Websites' : 'Social media'} tab.` : ''}</div></div>${other ? `<button class="btn sm" data-act="ftab" data-v="${state.fTab === 'social' ? 'web' : 'social'}">${state.fTab === 'social' ? 'Websites' : 'Social media'}</button>` : ''}<button class="btn sm" data-act="spotoff">Show everything set aside</button></div>`;
     }
     if (!xs.length) return '';
     const by = {};
@@ -226,14 +254,20 @@
       const left = ((await api.storage.local.get('ppHomeSum')).ppHomeSum || {}).nNew;
       const add = [];
       const sp = await spotEnsure();
+      if (spotOn() && spotDone() < sp.ids.length) {
+        const live = new Set((await asideList()).map(x => x.c.id));
+        const got = await FC.DB.getMany('copies', sp.ids.filter(id => !sp.ans[id])).catch(() => []);
+        const m = new Map(got.filter(Boolean).map(c => [c.id, c]));
+        spotPrune(id => live.has(id), id => m.get(id));
+      }
       if (spotOn()) {
         const n = sp.ids.length, done = spotDone();
         if (done < n) add.push({ lvl: 'info', id: 'jobSpot', icon: 'check', title: 'Weekly spot check: was PageProof right to set these ' + n + ' aside?',
           sub: (done ? done + ' of ' + n + ' done. ' : '') + 'Picked at random from this week\'s set-aside copies. About 2 minutes. If you bring one back, PageProof notes which rule set it aside so it can be fixed.',
           btn: { href: '#found?spot=1', label: done ? 'Carry on' : 'Start' }, btn2: { act: 'spotskip', label: 'Not this week' } });
-        else if (sp.finished && Date.now() - sp.finished < 3 * 864e5) {
+        else if (sp.finished && Date.now() - sp.finished < 864e5) {   // says it is done for a day, then goes away
           const back = sp.ids.filter(id => sp.ans[id] === 'back');
-          add.push({ lvl: 'ok', id: 'jobSpot', icon: 'check', title: 'Spot check done: ' + (n - back.length) + ' of ' + n + ' were right', sub: back.length ? 'You brought back ' + plural(back.length, 'copy', 'copies') + ' (' + esc([...new Set(back.map(id => KINDS[sp.kinds[id]] || 'Other'))].join(', ')) + '). It is in Save stats for Claude, so that rule can be looked at.' : 'Every one was right to set aside.' });
+          add.push({ lvl: 'ok', id: 'jobSpot', icon: 'check', title: 'Spot check done for this week: ' + spotRight() + ' right' + (back.length ? ', ' + back.length + ' brought back' : ''), sub: back.length ? 'You brought back ' + plural(back.length, 'copy', 'copies') + ' (' + esc([...new Set(back.map(id => KINDS[sp.kinds[id]] || 'Other'))].join(', ')) + '). It is in Save stats for Claude, so that rule can be looked at.' : 'Nothing was brought back.' });
         }
       }
       if (s && s.n) {

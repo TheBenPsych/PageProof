@@ -80,6 +80,24 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   await page.click(`[data-act="spotright"]`); await page.waitForTimeout(1200);
   t = await page.evaluate(() => ({ body: document.querySelector('#view').innerText, ans: Object.values(PP_ASIDE.spot.ans) }));
   ok(/1 of 3 done/.test(t.body) && t.ans.join() === 'right', 'Right is saved and counted');
+  ok(await page.evaluate(() => document.querySelectorAll('.frow.crow').length) === 2, 'the answered copy leaves the spot check list');
+  // 2026-12-04 (Ben): a picked copy that left Set aside some other way (here: marked Stolen) counts
+  // as done, so the spot check never says copies are left when none show.
+  await page.evaluate(async () => {
+    const sp = PP_ASIDE.spot, id = sp.ids.find(x => !sp.ans[x]);
+    const c = await FC.DB.get('copies', id); c.status = 'stolen'; c.answered = new Date().toISOString();
+    await FC.DB.putMany('copies', [c]); FC.touch('copies');
+  });
+  await page.goto(url('app.html#home')); await page.goto(url('app.html#found?spot=1')); await page.waitForTimeout(2500);
+  t = await page.evaluate(() => ({ rows: document.querySelectorAll('.frow.crow').length, body: document.querySelector('#view').innerText }));
+  ok(t.rows === 1 && /2 of 3 done/.test(t.body) && !/more on the/.test(t.body), 'a copy no longer set aside counts as done ' + JSON.stringify({ rows: t.rows }));
+  await page.click(`[data-act="spotright"]`); await page.waitForTimeout(1200);
+  t = await page.evaluate(() => ({ rows: document.querySelectorAll('.frow.crow').length, body: document.querySelector('#view').innerText, fin: !!PP_ASIDE.spot.finished }));
+  ok(t.rows === 0 && /3 of 3 done/.test(t.body) && /All done, nothing left to check this week/.test(t.body) && t.fin, 'the last answer finishes it');
+  await page.goto(url('app.html#home')); await page.reload();
+  home = '';
+  for (let i = 0; i < 20 && !/Spot check done/.test(home); i++) { await page.waitForTimeout(500); home = await page.evaluate(() => (document.getElementById('homeJobs') || document.body).innerText); }
+  ok(/Spot check done for this week: 2 right/.test(home) && !/Carry on/.test(home), 'Home says it is done (no Carry on)');
 
   // ---- 4. the suggested answer
   await page.goto(url('app.html#found?filter=New')); await page.waitForTimeout(2500);
