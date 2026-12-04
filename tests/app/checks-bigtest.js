@@ -298,7 +298,9 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
     const q2 = await PP_BIGTEST.get('btshoot');
     render(true); await new Promise(r => setTimeout(r, 1200));
     o.after = { state: q2.state, n: q2.frames.length, of: q2.shootsAll, picked: q2.shootsPicked, plan: !!document.querySelector('#btPlan #btWhy'), tile: /1 of 2 shoots/.test((document.querySelector('#btPlan') || {}).textContent || '') };
-    await PP_BIGTEST.drop('btshoot'); delete BT.go.btshoot;
+    await ACTS.btdel('btshoot');                                   // stops its getting-ready run too
+    for (let i = 0; i < 240 && (BT.busy || BT.pumping); i++) await new Promise(r => setTimeout(r, 250));
+    o.gone = !(await PP_BIGTEST.get('btshoot')); delete BT.go.btshoot;
     BT.open = 'btcheck'; location.hash = 'bigtest?id=btcheck'; await new Promise(r => setTimeout(r, 1500));
     o.report = !!document.querySelector('#btReport #btWhy') && /Why Smart searches these/.test(document.querySelector('#btWhy').textContent);
     return o;
@@ -309,6 +311,7 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   ok(sh.picker.state === 'shoots' && JSON.stringify(sh.picker.shoots) === '[100,50]' && sh.picker.rows === 2 && sh.picker.ticked[0] && !sh.picker.ticked[1] && sh.picker.tb, 'One shoot per test: after reading, a folder with 2 shoots asks which to test, big ones ticked, with small pictures (' + JSON.stringify(sh.picker) + ')');
   ok(sh.after.state === 'sorted' && sh.after.n === 100 && sh.after.of === 2 && sh.after.picked === 1 && sh.after.plan && sh.after.tile, 'One shoot per test: the ticked shoot alone is sorted and planned (' + JSON.stringify(sh.after) + ')');
   ok(sh.report, 'Why Smart searches these shows on the report');
+  ok(sh.gone, 'Deleting a test while its photos get ready keeps it deleted');
   // ---- Savings across the whole library (Ben, 2026-12-04: "we have millions of images")
   const lib = await page.evaluate(async () => {
     const hs = [...window.__handles.entries()].filter(([k]) => !k.startsWith('Selects/'));

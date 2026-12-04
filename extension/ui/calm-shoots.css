@@ -130,7 +130,11 @@
   body.btprinting .btrep { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; }
   body.btprinting .bttab tr { break-inside: avoid; }
   body.btsummary .btfull { display: none !important; }
-  body.btprinting .ktiles2.bttiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  /* 2026-12-04 (Ben's printed report cut tile text: "5% fe…", "at th…"): 3 tiles a row on paper,
+     and tile text wraps instead of being cut. */
+  body.btprinting .ktiles2.bttiles, body.btprinting .ktiles2.bttiles5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  body.btprinting .btrep .kt2 b, body.btprinting .btrep .kt2 .l, body.btprinting .btrep .kt2 .s { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  body.btprinting .btrep .kt2 b { font-size: 20px !important; }
   body.btprinting .btsets img { break-inside: avoid; }
 }
 /* Big shoots test speed picks (2026-12-04): photos getting ready behind the plan, work hours, overnight pause */
