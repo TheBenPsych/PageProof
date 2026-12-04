@@ -378,6 +378,7 @@ async function socQueue() {
   socQueueOn = true;
   try {
     if (await cardSweep().catch(() => 0)) socRedrawSoon();     // 4.35: link preview cards out first
+    if (await earlySweep().catch(() => 0)) socRedrawSoon();    // 2026-12-04: posts made before the photo was taken
     for (;;) {
       if (route() !== 'found' && route() !== 'review') break;
       // Pause stops these page checks too (4.30.2); Resume starts them again.

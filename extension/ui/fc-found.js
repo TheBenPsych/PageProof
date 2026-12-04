@@ -666,6 +666,8 @@ async function postCheckNow(c, opts = {}) {
     // (4.30): only the post's own pictures count, never a picture in its comments or links.
     // Removed by itself only when every picture of the post was looked at and none is the photo.
     if (res.state === 'card' && c.status === 'new' && !c.cardV && !/by hand/.test(c.by || '')) await cardRemove(c);
+    // 2026-12-04: the post went up before your client's photo was taken, so it can't hold it.
+    else if (c.status === 'new' && earlyOut(c)) await earlyRemove(c);
     else if (c.status === 'new' && !/by hand/.test(c.by || '') && ((res.state === 'notSeen' && res.browser === 'notSeen' && notInPost(c))
       // 4.52 : a post whose cover is another picture stays only if the post check finds the photo.
       || (c.cover && res.state !== 'seen' && !/^https?:/i.test(c.img || '')))) {
@@ -703,8 +705,42 @@ const WEAK_MAYBE = 60;
 const weakMaybe = c => c.status === 'new' && c.match === 'maybe' && c.pct != null && c.pct >= 0 && c.pct < WEAK_MAYBE && !isSoc(c) && !c.repeat && !c.known && !c.rescued && !c.cover;
 const coverWait = c => !!c.cover && isSoc(c) && (!c.postChk || c.postChk.v !== POSTCHK_V);
 const COVER_WAIT = 'The search site listed this post for your photo, but its first picture is a different one. PageProof looks at every picture of the post in your browser, and keeps it only if your photo is one of them.';
-const notInPost = c => isSoc(c) && !acctPageLink(c) && c.postChk && c.postChk.state === 'notSeen' && !/^https?:/i.test(c.img || '');
-const NOT_IN_POST = c => `${c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
+const notInPost = c => isSoc(c) && !acctPageLink(c) && ((c.early && c.removedBy === 'postcheck') || (c.postChk && c.postChk.state === 'notSeen' && !/^https?:/i.test(c.img || '')));
+// 2026-12-04 (Ben's B/R Walk-Off posts): Google listed two Instagram posts for a client's photo,
+// but both posts went up months BEFORE the photo was taken (the date is in the post's own link,
+// and the photo's date is in its file name). Google had matched one of the account's newer posts
+// in the "More posts" row under them. Such a post can't hold the photo, so it is set aside by itself
+// (Copies found › Set aside, with Bring back, and the weekly spot check), never deleted.
+// A day of room is left for time zones. A match made on their real picture (Yandex, Bing) and a
+// post whose own picture matches are never set aside this way.
+function postedBefore(c) {
+  if (!c || !isSoc(c) || acctPageLink(c) || /^https?:/i.test(c.img || '') || typeof PP_POSTDATE === 'undefined') return null;
+  const pd = PP_POSTDATE.fromLink(c.url);
+  const p = FCD && FCD.photos && FCD.photos.get(c.photo);
+  const pub = pd && p ? PP_CHECKS.pubDate(p) : null;
+  if (!pub || !(pd.ms < pub.date.getTime() - 864e5)) return null;
+  return { post: pd.ms, photo: pub.date.getTime(), from: pub.from, site: pd.site };
+}
+const earlyOut = c => !/by hand/.test(c.by || '') && !c.backIn && !c.earlyV && !c.rescued && c.status === 'new'
+  && !!c.postChk && c.postChk.state !== 'seen' && c.postChk.state !== 'card' && !!postedBefore(c);
+async function earlyRemove(c) {
+  const e = postedBefore(c);
+  const cc = await FC.DB.get('copies', c.id);
+  if (cc) { cc.earlyV = 1; cc.early = e; await FC.DB.put('copies', cc); }
+  c.earlyV = 1; c.early = e;
+  await FC.answer([c.id], 'removed', { removedBy: 'postcheck' });
+  c.status = 'removed'; c.removedBy = 'postcheck'; FCD_STALE = true;
+}
+// Copies checked before this version: set aside once each (earlyV), so Bring back sticks.
+async function earlySweep() {
+  if (!FCD) return 0;
+  const xs = FCD.copies.filter(earlyOut);
+  for (const c of xs) await earlyRemove(c).catch(() => {});
+  return xs.length;
+}
+const earlyDay = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const EARLY_WHY = c => c.early ? `This post went up on ${earlyDay(c.early.post)}, before your client's photo was taken (${earlyDay(c.early.photo)}, from ${c.early.from}). It can't hold the photo: Google matched a picture elsewhere on that page, often one of the account's newer posts in the "More posts" row.` : '';
+const NOT_IN_POST = c => c.early ? EARLY_WHY(c) + (c.removedBy === 'postcheck' ? ' So PageProof set it aside. Bring it back if you see the photo in the post.' : '') : `${c.postChk.browser === 'notSeen' ? `None of the post's ${c.postChk.n > 1 ? c.postChk.n + ' pictures' : 'pictures'} is your client's photo` : `The post's own ${c.postChk.video ? 'video cover' : 'picture'} is a different photo`}. Google matched a picture somewhere else on that page (a comment, a link preview, a suggested post), and only the post's own pictures count.${c.removedBy === 'postcheck' ? ' So PageProof moved it to Removed. Put it back if you see the photo in the post.' : ' Open the post and look before marking Stolen.'}`;
 const ruleRow = h => `<div class="rrow ${h.lvl}"><span class="tag ${PP_CHECKS.LVL[h.lvl][1]}">${PP_CHECKS.LVL[h.lvl][0]}</span><span>${esc(h.text)}</span></div>`;
 function kindSelect(c, kind, id) {
   const guess = kind ? '' : PP_CHECKS.guessKind(c, c.pf, FCD && FCD.facts.get(c.site));

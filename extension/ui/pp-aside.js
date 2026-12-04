@@ -35,7 +35,7 @@
       return one(k, {
         notsame: c.otherShot ? 'The photo check found another shot of the same place or moment, not your client\'s photo.' : 'The photo check found too few matching details to call it the same photo.',
         notonpage: 'Their picture is on another website, and none of the pictures on their own page is your client\'s photo.',
-        notinpost: 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
+        notinpost: c.early && c.early.post ? 'The post went up on ' + new Date(c.early.post).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ', before your client\'s photo was taken (' + new Date(c.early.photo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '), so it can\'t hold it. Google matched a picture elsewhere on that page.' : 'None of the post\'s own pictures is your client\'s photo (Google matched a comment, a link preview or a suggested post).',
         linkcard: 'The photo is only in a link preview of another site\'s article. The account didn\'t post it.',
         weak: 'A Maybe under ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_PCT : 50) + '% that nobody answered for ' + (typeof FC_RULES !== 'undefined' ? FC_RULES.WEAK_DAYS : 30) + ' days.',
       }[k]);
