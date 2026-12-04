@@ -177,7 +177,7 @@ async function btPlanHtml(t) {
   return `${readyLine}<section class="card btrep" id="btPlan"><div class="kh2">Sorted. Ready to search?</div>
     <div class="ktiles2 cltiles4 bttiles">
       ${clTile(KC.blue, KI.photo, P.photos.toLocaleString(), 'Photos', P.bad ? plural(P.bad, 'photo') + ' could not be opened' : 'all could be opened')}
-      ${clTile(KC.teal, BTI.list, P.sets.toLocaleString(), 'Look-alike sets', (BT_SETS[t.sort && t.sort.setMode] || 'Strict').toLowerCase() + ', one lead frame each')}
+      ${clTile(KC.teal, BTI.list, P.sets.toLocaleString(), 'Look-alike sets', 'grouped ' + (BT_SETS[t.sort && t.sort.setMode] || 'Strict').toLowerCase())}
       ${clTile(KC.green, BTI.play, P.smart.toLocaleString(), 'Smart searches', 'about ' + btMin(P.msSmart))}
       ${clTile(KC.grey, KI.photo, P.other.toLocaleString(), 'Other frames', 'about ' + btMin(P.msFull) + ' for all of them')}</div>
     <div class="kh3">How thorough should this test be?</div>
