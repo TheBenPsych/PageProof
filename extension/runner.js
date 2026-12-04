@@ -239,6 +239,11 @@ async function step() {
   const big = !!BG.id || fiftyRunning(st.fcFifty);
   // A search that runs over 12 minutes is stopped (its photo stays due).
   for (const j of S.jobs.slice()) if (Date.now() - j.started > 12 * 60000) await stopJob('took too long', j);
+  // Big shoots test with "Test goes first" on (2026-12-04, Ben's pick 5): Keep searching starts
+  // nothing new while that test searches. It carries on by itself when the test is done.
+  if (BG.id && BG.bt && ((await api.storage.local.get('fcTestFirst')).fcTestFirst || []).includes(BG.bt)) {
+    return status(S.jobs.length ? 'running' : 'fifty', 'Keep searching is waiting: a Big shoots test goes first' + (BG.text ? ' (' + BG.text + ')' : '') + '. It starts again by itself when the test is done.', { current: firstCurrent() });
+  }
   const hw = await ppHardware();
   const most = big || (hw.limits.tabs || 1) < 2 ? 1 : 2;
   if (S.jobs.length >= most) return status('running', runningText(tally), { current: firstCurrent() });
@@ -438,18 +443,30 @@ async function selfTestStart(engines, tally) {
 // Searches you start yourself (New search, the daily batch, photos picked in Your photos) run here, in a
 // hidden frame, one at a time, in the order they were started. Nothing opens in front of you, and
 // the page you started them from can be closed. All searches shows how far each one is.
-const BG = { id: null, frame: null, since: 0, text: '' };
+const BG = { id: null, frame: null, since: 0, text: '', bt: '' };
 async function bgList() { return (await api.storage.local.get('fcBgJobs')).fcBgJobs || []; }
 async function bgDrop(id) { const q = (await bgList()).filter(x => x !== id); await api.storage.local.set({ fcBgJobs: q }); }
 function bgDone() {
   if (BG.frame) BG.frame.remove();
   const id = BG.id;
-  Object.assign(BG, { id: null, frame: null, text: '' });
+  Object.assign(BG, { id: null, frame: null, text: '', bt: '' });
   S.bgSkip = new Set();
+  btTold(id).catch(e => console.warn('PageProof big shoots test notice:', e));
   $('big').hidden = true;
   api.storage.local.set({ fcFifty: { id, beat: 0, running: false } }).catch(() => {});
   FC.backupCopiesSoon();
   bgDrop(id).then(() => RCLOCK.after(2000, () => { bgNext(); tick(); }));
+}
+// Big shoots test (2026-12-04, Ben's pick 6): when the last search of a test is done, a Windows
+// notice says so with the headline result. Clicking it opens the report.
+async function btTold(jobId) {
+  if (typeof PP_BIGTEST === 'undefined' || !jobId) return;
+  const job = await RS_DB.get('jobs', jobId).catch(() => null);
+  if (!job || !job.bigTest) return;
+  const x = await PP_BIGTEST.finishCheck(job.bigTest.id);
+  if (!x || !api.notifications) return;
+  api.notifications.create('btDone:' + x.t.id, { type: 'basic', iconUrl: api.runtime.getURL('icons/icon128.png'), title: 'PageProof · Big shoots test finished',
+    message: (x.t.hide ? 'Test shoot' : x.t.name || x.t.folder || 'Test shoot') + ': ' + PP_BIGTEST.headline(x.r) + ' Click to open the report.', priority: 1 });
 }
 // 4.126 (Ben's pick 2): a big search that skipped a search site because it rested goes back in
 // the line once the rest is over (2 minutes after), and searches only that site's skipped photos.
@@ -494,7 +511,7 @@ async function bgNext() {
       // 4.42: Keep searching carries on (at half speed) and leaves this search's photos alone.
       S.bgSkip = new Set(job.pics.map(p => p.fcId).filter(Boolean));
       if ((await api.storage.local.get('fcPause')).fcPause) return;
-      Object.assign(BG, { id, since: Date.now(), text: '' });
+      Object.assign(BG, { id, since: Date.now(), text: '', bt: (job.bigTest && job.bigTest.id) || '' });
       const f = document.createElement('iframe');
       f.src = 'revsearch.html?job=' + encodeURIComponent(id) + '&bg=1';
       f.title = 'Big search'; f.style.display = 'none';

@@ -1320,5 +1320,6 @@ if (api.notifications) {
     if (id === 'fcAllow') api.tabs.create({ url: api.runtime.getURL('app.html#reconnect') });
     if (id === 'fcDrive') api.tabs.create({ url: api.runtime.getURL('app.html#keep') });
     if (id.startsWith('fcEngine:')) api.tabs.create({ url: api.runtime.getURL('app.html#health') });
+    if (id.startsWith('btDone:')) api.tabs.create({ url: api.runtime.getURL('app.html#bigtest?id=' + encodeURIComponent(id.slice(7))) });
   });
 }

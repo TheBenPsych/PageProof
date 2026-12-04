@@ -80,10 +80,56 @@
 .bttab tr.miss { background: rgba(194,124,0,.08); }
 .btu { font-size: 12px; word-break: break-all; }
 @media (max-width: 900px) { .btgrid { grid-template-columns: 1fr; } .btstart { flex-direction: column; } }
+/* 2026-12-04 Big shoots test improvements (Ben's picks 1-14) */
+.ktiles2.bttiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1900px) { .ktiles2.bttiles5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .ktiles2.bttiles5 { grid-template-columns: minmax(0, 1fr); } }
+.btsec { display: flex; flex-direction: column; gap: 10px; }
+.btwrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btinp { font: inherit; width: 110px; padding: 6px 9px; border: 1px solid var(--line, #d6dbe3); border-radius: 6px; background: var(--surface, #fff); color: inherit; }
+.btra .btdd > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.btradios { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.btradio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, #d6dbe3); border-radius: 8px; cursor: pointer; }
+.btradio.sel { border-color: var(--accent, #0067C0); background: rgba(0,103,192,.07); }
+.btradio input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent, #0067C0); flex: none; }
+.btradio > span { display: flex; flex-direction: column; gap: 2px; }
+.btfirst, .btauto, .btsw { margin-left: 0; white-space: normal; }
+.btrun .btsw { flex: none; }
+.btseg { display: inline-flex; border: 1px solid var(--line, #d6dbe3); border-radius: 6px; overflow: hidden; }
+.btseg button { font: inherit; padding: 6px 16px; border: 0; border-right: 1px solid var(--line, #d6dbe3); background: var(--surface, #fff); color: inherit; cursor: pointer; }
+.btseg button:last-child { border-right: 0; }
+.btseg button[aria-pressed="true"] { background: var(--accent, #0067C0); color: #fff; font-weight: 600; }
+.btsets { display: flex; flex-direction: column; gap: 12px; }
+.btset { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btset > .kfaint:first-child { width: 120px; flex: none; }
+.btfr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted, #5c6675); }
+.btfr img, .btfr i { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; display: block; background: var(--line, #e3e7ee); }
+.btfr.lead img, .btfr.lead i { outline: 3px solid var(--accent, #0067C0); outline-offset: 1px; }
+.btfr.dim img { opacity: .45; }
+.bthid .btsets img { filter: blur(6px); }
+.bttab tr.btclick { cursor: pointer; }
+.bttab tr.btclick:hover td { background: rgba(194,124,0,.14); }
+.btwhyin { display: flex; gap: 14px; align-items: flex-start; padding: 6px 0; }
+.btwhyin > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bttab .r { text-align: right; }
+.bttab tr.tot td { font-weight: 700; border-top: 2px solid var(--line, #d6dbe3); border-bottom: 0; }
+.btyear { max-width: 720px; }
+.btlh { display: flex; align-items: center; gap: 12px; }
+.btlh .sp { flex: 1; }
+.btlh .kh2 { margin: 0; }
+.btrow2 { display: flex; align-items: center; gap: 8px; }
+.btrow2 .btsel { width: 18px; height: 18px; flex: none; accent-color: var(--accent, #0067C0); }
+.btrow2 .btrow { flex: 1; min-width: 0; }
+.btrow .kn1 .kbarline { height: 5px; border-radius: 3px; background: var(--line, #e3e7ee); overflow: hidden; margin-top: 5px; max-width: 360px; display: block; }
+.btrow .kn1 .kbarline i { display: block; height: 100%; background: #0067C0; }
+
 /* Print or save as PDF: only the report, on white paper. */
 @media print {
   body.btprinting .side, body.btprinting .top, body.btprinting .noprint, body.btprinting #btRun, body.btprinting .head, body.btprinting #ppStatus, body.btprinting .ppstat { display: none !important; }
   body.btprinting, body.btprinting .app, body.btprinting .main, body.btprinting .content { background: #fff !important; color: #111 !important; display: block !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; }
   body.btprinting .btrep { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; }
   body.btprinting .bttab tr { break-inside: avoid; }
+  body.btsummary .btfull { display: none !important; }
+  body.btprinting .ktiles2.bttiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  body.btprinting .btsets img { break-inside: avoid; }
 }
