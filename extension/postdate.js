@@ -15,6 +15,7 @@
 (() => {
   const DAY = 864e5;
   const X_EPOCH = 1288834974657n;
+  const IG_EPOCH = 1314220021721;
   const sane = ms => typeof ms === 'number' && isFinite(ms) && ms > Date.UTC(2004, 0, 1) && ms < Date.now() + DAY;
   const big = s => { try { return BigInt(s); } catch (e) { return null; } };
   const host = u => { try { return new URL(u).hostname.replace(/^(www\.|m\.|mobile\.|web\.)/, '').toLowerCase(); } catch (e) { return ''; } };
@@ -32,6 +33,19 @@
     if (/(^|\.)(x|twitter)\.com$/.test(h)) {
       m = /\/status(?:es)?\/(\d{15,20})/.exec(u);
       if (m) { const n = big(m[1]); const ms = n == null ? NaN : Number((n >> 22n) + X_EPOCH); if (sane(ms) && ms > Date.UTC(2010, 10, 4)) return { ms, from: 'link', site: 'X', how: 'the X post number ' + m[1] + ' (it holds the time it was posted)' }; }
+      return null;
+    }
+    // 2026-12-04: Instagram. The code in a post link (/p/Dbl7QdlyABq/) is the post number written
+    // in 64 letters (A-Z a-z 0-9 - _); its first 41 bits are thousandths of a second since
+    // 24 Aug 2011 (Instagram's own start), so it holds the moment the post was made.
+    if (/(^|\.)instagram\.com$/.test(h)) {
+      m = /\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{10,11})(?:[/?#]|$)/.exec(u);
+      if (m) {
+        const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        let n = 0n; for (const ch of m[1]) n = n * 64n + BigInt(A.indexOf(ch));
+        const ms = Number(n >> 23n) + IG_EPOCH;
+        if (sane(ms) && ms > IG_EPOCH) return { ms, from: 'link', site: 'Instagram', how: 'the Instagram post code ' + m[1] + ' (it holds the time the post was made, to the thousandth of a second)' };
+      }
       return null;
     }
     if (/(^|\.)tiktok\.com$/.test(h)) {
