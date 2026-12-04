@@ -149,6 +149,8 @@ async function check(ctx, rec, markers, save) {
     let r;
     try {
       const { rec, info } = await capture(page); r = await check(ctx, rec, markers, !!process.env.SAVE); r.info = info;
+      const maxSW = await page.evaluate(() => +(document.querySelector('meta[name="pp-max-section-width"]') || {}).content || 0);
+      if (maxSW) for (const [w] of r.sections) if (w > maxSW) r.problems.push('a section is ' + w + 'px wide, should be at most ' + maxSW + ' (empty strip beside it)');
       if (maxH && r.size[1] > maxH) r.problems.push('main capture is ' + r.size[1] + 'px tall, should be at most ' + maxH + ' (blank space added)');
     }
     catch (e) { r = { problems: ['capture failed: ' + e.message.split('\n')[0]] }; }
