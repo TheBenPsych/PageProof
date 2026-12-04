@@ -250,6 +250,42 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const us = await page.evaluate(async () => { await ACTS.btuse('1:loose'); const k = await FC.keep(); await ACTS.btuse('1:moment'); return k.bigSets; });
   ok(us === 'loose', 'Speed pick 1: "Use these settings" changes how real big shoots are grouped');
   await page.evaluate(() => { BT.whatSets = {}; BT.what = {}; render(true); }); await page.waitForTimeout(600);
+  // ---- 2026-12-04 one shoot per test, and why Smart searches these (Ben picked both)
+  const sh = await page.evaluate(async () => {
+    const o = {};
+    const T0 = new Date(2026, 10, 14, 14, 0).getTime();
+    const fr = (id, folder, at) => ({ id, folder, info: at ? { at } : {} });
+    const S = PP_BIGTEST.shootsOf([fr('A/1.jpg', 'A/', T0), fr('A/2.jpg', 'A/', T0 + 60000), fr('A/Selects/3.jpg', 'A/Selects/', T0 + 120000), fr('A/4.jpg', 'A/', T0 + 3 * 3600000), fr('B/5.jpg', 'B/', 0), fr('B/6.jpg', 'B/', 0)]);
+    o.split = S.map(s => s.n);
+    // why: every Smart photo counted once
+    const t = await PP_BIGTEST.get('btcheck'), w = PP_BIGTEST.whyCounts(t);
+    o.why = w; o.sum = w.lead + w.lead2 + w.small + w.other + Object.values(w.likely).reduce((a, b) => a + b, 0);
+    o.smart = t.frames.filter(f => !f.bad && f.ph === 1).length;
+    // the shoot picker on a real run: 100 photos one afternoon, 50 photos 5 hours later
+    const q = JSON.parse(JSON.stringify(t)); q.id = 'btshoot'; q.auto = 0; q.state = 'reading'; q.sorted = 0; delete q.sort; delete q.shootsDone; q.jobs = { 1: [], 2: [] }; delete q.held; delete q.started; delete q.sampled; delete q.told; delete q.told1; delete q.done;
+    q.frames.forEach((f, i) => { ['job', 'ji', 'ph', 'tb', 'bigSet', 'lead', 'lead2', 'why', 'setN'].forEach(k => delete f[k]); f.read = 1; f.info = { ...(f.info || {}), at: i < 100 ? T0 + i * 5000 : T0 + 5 * 3600000 + i * 5000 }; });
+    await PP_BIGTEST.put(q); BT.open = 'btshoot'; location.hash = 'bigtest?id=btshoot';
+    await btRun(q, window.__handles);
+    const q1 = await PP_BIGTEST.get('btshoot');
+    render(true); await new Promise(r => setTimeout(r, 1200));
+    o.picker = { state: q1.state, shoots: (q1.shoots || []).map(s => s.n), rows: document.querySelectorAll('#btShoots .btshoot').length, ticked: [...document.querySelectorAll('#btShoots .btshootck')].map(x => x.checked), tb: (q1.shoots || []).every(s => s.tb && s.tb.some(Boolean)) };
+    BT.hmap.btshoot = window.__handles;
+    await ACTS.btshoots('pick');
+    for (let i = 0; i < 60 && (BT.busy || BT.pumping); i++) await new Promise(r => setTimeout(r, 250));
+    const q2 = await PP_BIGTEST.get('btshoot');
+    render(true); await new Promise(r => setTimeout(r, 1200));
+    o.after = { state: q2.state, n: q2.frames.length, of: q2.shootsAll, picked: q2.shootsPicked, plan: !!document.querySelector('#btPlan #btWhy'), tile: /1 of 2 shoots/.test((document.querySelector('#btPlan') || {}).textContent || '') };
+    await PP_BIGTEST.drop('btshoot'); delete BT.go.btshoot;
+    BT.open = 'btcheck'; location.hash = 'bigtest?id=btcheck'; await new Promise(r => setTimeout(r, 1500));
+    o.report = !!document.querySelector('#btReport #btWhy') && /Why Smart searches these/.test(document.querySelector('#btWhy').textContent);
+    return o;
+  });
+  console.log(JSON.stringify(sh));
+  ok(JSON.stringify(sh.split) === JSON.stringify([3, 1, 2]), 'One shoot per test: a folder splits by camera time (2+ hours apart) and subfolder; a Selects subfolder stays with its shoot');
+  ok(sh.sum === sh.smart && sh.why.lead > 0, 'Why Smart searches these: every Smart photo counts once, under its first reason');
+  ok(sh.picker.state === 'shoots' && JSON.stringify(sh.picker.shoots) === '[100,50]' && sh.picker.rows === 2 && sh.picker.ticked[0] && !sh.picker.ticked[1] && sh.picker.tb, 'One shoot per test: after reading, a folder with 2 shoots asks which to test, big ones ticked, with small pictures (' + JSON.stringify(sh.picker) + ')');
+  ok(sh.after.state === 'sorted' && sh.after.n === 100 && sh.after.of === 2 && sh.after.picked === 1 && sh.after.plan && sh.after.tile, 'One shoot per test: the ticked shoot alone is sorted and planned (' + JSON.stringify(sh.after) + ')');
+  ok(sh.report, 'Why Smart searches these shows on the report');
   // 2026-12-04 Ben: moving between pages was very slow during step 1 (every progress tick redrew the open page)
   const pt = await page.evaluate(async () => {
     const t = JSON.parse(JSON.stringify(await PP_BIGTEST.get('btcheck'))); t.id = 'btbusy'; t.state = 'reading'; t.sorted = 0; await PP_BIGTEST.put(t);
