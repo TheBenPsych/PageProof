@@ -761,7 +761,11 @@ async function ppSearchWindow() { return (await ppSearchPlaces()).sw; }
 // Safety net: if the browser pops the minimized window open when a tab is added (a test browser
 // did, a normal one with a desktop did not), it is minimized again at once and your own window
 // gets the focus back.
-async function ppOpenSearchTab(url, fallbackWin) {
+// 4.138 (Ben, 2026-12-04): a daily batch put a search page pinned in his own window and another
+// said "Could not open a tab": the searching window had just closed (or was being made again), so
+// the page went to the fallback. Now it asks for the searching window once more (it is made again
+// if needed) before falling back, and the fallback tries your window, then any window.
+async function ppOpenSearchTab(url, fallbackWin, again) {
   const api = typeof browser !== 'undefined' ? browser : chrome;
   const { sw, own } = await ppSearchPlaces();
   if (sw != null) {
@@ -783,11 +787,24 @@ async function ppOpenSearchTab(url, fallbackWin) {
         await fix(); setTimeout(fix, 300); setTimeout(fix, 1200);
       }
       return t;
-    } catch (e) { /* window just closed: pinned below */ }
+    } catch (e) {
+      // The window just closed: ask again (a new searching window is made) before falling back.
+      if (!again) { await new Promise(r => setTimeout(r, 700)); return ppOpenSearchTab(url, fallbackWin, true); }
+    }
   }
-  const win = fallbackWin != null && fallbackWin !== sw ? fallbackWin : own;
-  const opts = { url, active: false, ...(win != null ? { windowId: win } : {}) };
-  try { return await api.tabs.create({ ...opts, pinned: true }); } catch (e) { return api.tabs.create(opts); }
+  if (sw == null && !again) {
+    // Being made right now, or a moment's hiccup: one more look before using your window.
+    let place = 'window'; try { place = (await api.storage.local.get('ppSearchPlace')).ppSearchPlace === 'pinned' ? 'pinned' : 'window'; } catch (e) { /* window */ }
+    if (place === 'window') { await new Promise(r => setTimeout(r, 700)); return ppOpenSearchTab(url, fallbackWin, true); }
+  }
+  const tries = [...new Set([fallbackWin != null && fallbackWin !== sw ? fallbackWin : null, own].filter(x => x != null)), null];
+  let last = null;
+  for (const win of tries) {
+    const opts = { url, active: false, ...(win != null ? { windowId: win } : {}) };
+    try { return await api.tabs.create({ ...opts, pinned: true }); } catch (e) { last = e; }
+    try { return await api.tabs.create(opts); } catch (e) { last = e; }
+  }
+  throw last || new Error('Could not open a tab');
 }
 // Brings a tab to the front, opening its window if it is minimized (the robot check, "Show me").
 async function ppShowTab(tabId) {
