@@ -250,6 +250,29 @@ const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m)
   const us = await page.evaluate(async () => { await ACTS.btuse('1:loose'); const k = await FC.keep(); await ACTS.btuse('1:moment'); return k.bigSets; });
   ok(us === 'loose', 'Speed pick 1: "Use these settings" changes how real big shoots are grouped');
   await page.evaluate(() => { BT.whatSets = {}; BT.what = {}; render(true); }); await page.waitForTimeout(600);
+  // Live updates (Ben: "I had to refresh the page to see what it has searched")
+  const lv = await page.evaluate(async () => {
+    const t = await PP_BIGTEST.get('btcheck'); t.state = 'running'; t.started = t.started || t.created; delete t.told; delete t.done; await PP_BIGTEST.put(t);
+    const j = await RS_DB.get('jobs', t.jobs[2][0]), keep = JSON.parse(JSON.stringify(j.pics));
+    j.pics.slice(0, 5).forEach(p => Object.values(p.runs || {}).forEach(r => { r.state = 'wait'; })); j.finished = 0; await RS_DB.put('jobs', j.id, j);
+    BT.open = 'btcheck'; location.hash = 'bigtest?id=btcheck'; await new Promise(r => setTimeout(r, 1500)); render(true); await new Promise(r => setTimeout(r, 1000));
+    const before = (document.querySelector('#btRun b') || {}).textContent || '';
+    j.pics = keep; j.pics.slice(0, 5).forEach(p => Object.values(p.runs || {}).forEach(r => { r.state = 'wait'; })); j.pics.slice(0, 2).forEach(p => Object.values(p.runs || {}).forEach(r => { r.state = 'done'; })); await RS_DB.put('jobs', j.id, j);
+    await new Promise(r => setTimeout(r, 16000));
+    const after = (document.querySelector('#btRun b') || {}).textContent || '';
+    j.pics = keep; await RS_DB.put('jobs', j.id, j);
+    return { before, after };
+  });
+  console.log(JSON.stringify(lv));
+  const bt2 = await page.evaluate(async () => {
+    Object.assign(BT, { busy: 'Step 2 of 2: getting each photo ready to search', busyId: 'btcheck', why: 'Slower.', n: 100, of: 150, t0: 0 });
+    render(true); await new Promise(r => setTimeout(r, 1200));
+    const o = { top: !!document.querySelector('#btRun[data-busy="btcheck"]'), run: !!document.querySelector('#btRunS'), rep: !!document.querySelector('#btReport') };
+    Object.assign(BT, { busy: '', busyId: '' }); render(true); await new Promise(r => setTimeout(r, 800));
+    return o;
+  });
+  ok(bt2.top && bt2.run && bt2.rep, 'Started while photos still get ready: the page shows the getting-ready line, the searching card and the report (' + JSON.stringify(bt2) + ')');
+  ok(/Searching: 145 of 150/.test(lv.before) && /Searching: 147 of 150/.test(lv.after), 'The running test page updates by itself as searches finish (no refresh needed)');
   // ---- 2026-12-04 one shoot per test, and why Smart searches these (Ben picked both)
   const sh = await page.evaluate(async () => {
     const o = {};
