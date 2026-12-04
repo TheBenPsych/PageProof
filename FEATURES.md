@@ -8,7 +8,7 @@ It is grouped by **what the tool does**, then there is a **version timeline** at
 > one line in the timeline, with the version number. Plain words only. No client names, real photos or real
 > case details (this repository is public).
 
-Last updated: version **4.136.1** (4 Dec 2026).
+Last updated: version **4.136.2** (4 Dec 2026).
 
 ---
 
@@ -412,6 +412,7 @@ Last updated: version **4.136.1** (4 Dec 2026).
 - **Clearer folder notices.** A too-long folder says how long its address is and which name is longest; a new folder shows its own name with its client ID. (4.132.1)
 - **Breaking News never guesses after a robot check.** Clients Google did not search get no No Image Found row and the day stays unfinished; fewer, calmer Google searches. (4.132.3)
 - **Try anyway.** Breaking News can search during a Google rest; a robot check opens for you to answer, then the search carries on. (4.134)
+- **Posts made before the photo was taken are set aside.** A social post whose own date (from its link) is before the photo's date (file name) goes to Set aside, never deleted. (4.136.2)
 
 ---
 
@@ -680,3 +681,4 @@ PNG output (1.4), carousels / fold-outs / sideways scroll (1.8), Wayback Machine
 | 4.135.1 | 4 Dec | Fix: Big shoots test: live updates while searching |
 | 4.136 | 4 Dec | Savings across the whole library (sampled, no searching) |
 | 4.136.1 | 4 Dec | Fix: Big shoots test: print tiles fixed |
+| 4.136.2 | 4 Dec | Fix: Posts made before the photo was taken are set aside; Instagram post dates read from the link |
