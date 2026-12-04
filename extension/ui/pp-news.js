@@ -93,7 +93,7 @@ function bnDoneCard(d, cls) {
         <span><b>${arts}</b> ${arts === 1 ? 'article' : 'articles'} with their credit</span><span><b>${pics}</b> credited ${pics === 1 ? 'photo' : 'photos'}</span>${nw ? `<span><b>${nw}</b> not searched yet</span>` : ''}
         ${(d.left || []).length ? `<span><b>${d.left.length}</b> left out: published on another day</span>` : ''}${empty ? `<span><b>${empty}</b> had nothing: No Image Found rows ready</span>` : ''}</div>
       ${note ? `<p class="kmuted" style="margin:6px 0 0">${esc(note)}</p>` : ''}</div>
-    <button class="btn kbtn" data-act="bnsearch" data-v="${esc(d.day)}">${KI.search}Search again</button></section>`;
+    <div class="bnbtns" style="display:flex;flex-direction:column;gap:6px;align-items:stretch">${nw && d.retryAt > Date.now() ? `<button class="btn primary kbtn" data-act="bntry" data-v="${esc(d.day)}" title="Search now, while Google rests. If Google asks 'are you a robot?', it opens in a tab for you to answer.">${KI.search}Try anyway</button>` : ''}<button class="btn kbtn" data-act="bnsearch" data-v="${esc(d.day)}">${KI.search}Search again</button></div></section>`;
 }
 
 // ---------------------------------------------------------------- the day tab
@@ -492,7 +492,18 @@ Object.assign(ACTS, {
     setTimeout(() => { bnWatch(); render(true); }, 300);
     const r = await p;
     if (r && r.why === 'none') toast('No client is due that day. Add news sites on the Clients tab.');
-    if (r && r.why === 'resting') toast('Google is resting after a robot check until ' + kClock(r.until) + '. Nothing was searched; it searches this day by itself at ' + kClock(r.retryAt) + '.');
+    if (r && r.why === 'resting') toast('Google is resting after a robot check until ' + kClock(r.until) + '. Nothing was searched; it searches this day by itself at ' + kClock(r.retryAt) + '. Press Try anyway to search now.');
+    render(true);
+  },
+  // Try anyway (Ben, 2026-12-04): search while Google rests; a robot check opens for you to answer.
+  bntry: async v => {
+    const day = v || PP_NEWS.yesterday();
+    if (await PP_NEWS.runActive()) { toast('A Breaking News search is already running.'); return; }
+    bnGo('day', { day: day === PP_NEWS.yesterday() ? '' : day });
+    const p = PP_NEWS.runDay(day, { by: 'you', force: true });
+    setTimeout(() => { bnWatch(); render(true); }, 300);
+    const r = await p;
+    if (r && r.robot) toast('Google still wants a robot check answered. It searches by itself after its rest, or press Try anyway again.');
     render(true);
   },
   bnone: async v => {
